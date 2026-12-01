@@ -874,7 +874,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- PAGE 3: DECKSLOTS VAULT (16 EMPTY STARTING SLOTS)                     -->
+  <!-- PAGE 3: DECKSLOTS VAULT                                               -->
   <!-- ===================================================================== -->
   <div id="pageVault" class="hidden max-w-[1600px] mx-auto p-4 sm:p-8 space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4 bg-abyss-900 border border-abyss-700 rounded-2xl p-5">
@@ -882,11 +882,11 @@
         <div class="flex items-center gap-2.5 flex-wrap">
           <h2 class="font-display text-xl sm:text-2xl font-bold text-starlight-50">ECG Deckslots Vault</h2>
           <span id="vaultCapacityBadge" class="px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold">
-            16 Deckslots
+            1 Deckslot
           </span>
         </div>
         <p class="text-xs sm:text-sm text-slate-300 mt-1">
-          Starts with 16 clean deckslots (<code class="text-starlight-300">ECG deck #1</code> through <code class="text-starlight-300">ECG deck #16</code>). Add or remove deckslots freely; all slots sync across your signed-in devices.
+          Starts with one clean deckslot. Add or remove deckslots freely; your slots sync across your signed-in devices.
         </p>
       </div>
 
@@ -1842,6 +1842,7 @@
     const state = {
       currentUser: null,
       cloudSyncTimer: null,
+      cloudUserStateReady: true,
       isApplyingCloudSnapshot: false,
       sharedViewData: null, // populated when ?uid=...&deck=... is opened
       activePage: 'home',
@@ -1901,12 +1902,13 @@
     // =========================================================================
     // 5. FIREBASE CLOUD SYNC ENGINE (users/{uid} & publicDecks/{shareId})
     // =========================================================================
-    function setCloudSyncIndicator(status, label) {
+    function setCloudSyncIndicator(status, label, detail = '') {
       const dot = document.getElementById('cloudSyncDot');
       const text = document.getElementById('cloudSyncStatusText');
       if (!dot || !text) return;
 
       text.textContent = label;
+      text.title = detail;
       if (status === 'synced') {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
         text.className = 'text-emerald-300';
@@ -1930,11 +1932,12 @@
     }
 
     async function pushCurrentStateToFirestore() {
-      if (!state.currentUser || state.isApplyingCloudSnapshot) return;
+      const user = state.currentUser;
+      if (!user || !state.cloudUserStateReady || state.isApplyingCloudSnapshot) return;
       setCloudSyncIndicator('syncing', 'Syncing...');
 
       try {
-        const userRef = doc(db, 'users', state.currentUser.uid);
+        const userRef = doc(db, 'users', user.uid);
         // Compact card versions arrays before Firestore upload so 1 MiB document limit is never exceeded
         const compactDecks = JSON.parse(JSON.stringify(state.decks)).map(deck => ({
           ...deck,
@@ -1952,9 +1955,9 @@
         }));
 
         const payload = {
-          email: state.currentUser.email || '',
-          displayName: state.currentUser.displayName || '',
-          username: state.currentUser.displayName || state.currentUser.email?.split('@')[0] || 'Player',
+          email: user.email || '',
+          displayName: user.displayName || '',
+          username: user.displayName || user.email?.split('@')[0] || 'Player',
           activeDeckId: state.activeDeckId,
           activeFormatId: state.activeFormatId,
           decks: compactDecks,
@@ -1966,16 +1969,18 @@
           bookmarkedCards: JSON.parse(JSON.stringify(state.bookmarkedCards)),
           updatedAt: serverTimestamp()
         };
+        if (state.currentUser?.uid !== user.uid || !state.cloudUserStateReady) return;
         await setDoc(userRef, payload, { merge: true });
-        setCloudSyncIndicator('synced', 'Synced to Cloud');
+        if (state.currentUser?.uid === user.uid) setCloudSyncIndicator('synced', 'Synced to Cloud');
       } catch (err) {
+        if (state.currentUser?.uid !== user.uid) return;
         console.error('Firestore push error:', err);
-        setCloudSyncIndicator('error', 'Sync Error');
+        setCloudSyncIndicator('error', 'Sync Error', err instanceof Error ? err.message : String(err));
       }
     }
 
     function scheduleCloudSync() {
-      if (!state.currentUser || state.isApplyingCloudSnapshot) return;
+      if (!state.currentUser || !state.cloudUserStateReady || state.isApplyingCloudSnapshot) return;
       setCloudSyncIndicator('syncing', 'Syncing...');
       if (state.cloudSyncTimer) clearTimeout(state.cloudSyncTimer);
       state.cloudSyncTimer = setTimeout(() => {
@@ -1986,11 +1991,11 @@
     function applyCloudPayloadToState(data) {
       state.isApplyingCloudSnapshot = true;
       try {
-        if (Array.isArray(data.decks) && data.decks.length > 0) {
-          state.decks = data.decks.map(normalizeDeck);
-          state.activeDeckId = data.activeDeckId && data.decks.some(d => d.id === data.activeDeckId)
+        if (Array.isArray(data.decks)) {
+          state.decks = data.decks.length > 0 ? data.decks.map(normalizeDeck) : buildInitialDeckslots();
+          state.activeDeckId = data.activeDeckId && state.decks.some(d => d.id === data.activeDeckId)
             ? data.activeDeckId
-            : data.decks[0].id;
+            : state.decks[0].id;
         }
         if (Array.isArray(data.formats) && data.formats.length > 0) {
           state.formats = data.formats.map(normalizeFormat);
@@ -2023,6 +2028,9 @@
 
     async function handleUserSignedIn(user) {
       state.currentUser = user;
+      state.cloudUserStateReady = false;
+      loadDeckStateFromStorage(getUserDeckStorageKey(user.uid));
+      syncAllViews();
       document.getElementById('authSignedOutBar').classList.add('hidden');
       document.getElementById('authSignedInBar').classList.remove('hidden');
       document.getElementById('signOutBtn').classList.toggle('hidden', state.activePage !== 'home');
@@ -2031,11 +2039,13 @@
 
       try {
         if (!user.displayName) await updateProfile(user, { displayName: username });
+        if (state.currentUser?.uid !== user.uid) return;
         state.currentUser = user;
         document.getElementById('authUserLabel').textContent = `${username}${isAdministrator() ? ' · Admin' : ''}`;
         syncAllViews();
         const userRef = doc(db, 'users', user.uid);
         const snap = await getDoc(userRef);
+        if (state.currentUser?.uid !== user.uid) return;
         if (snap.exists()) {
           const cloudData = snap.data();
           applyCloudPayloadToState(cloudData);
@@ -2043,6 +2053,7 @@
         const sharedFormatRef = doc(db, 'sharedFormats', 'ouroboros');
         try {
           const sharedFormatSnap = await getDoc(sharedFormatRef);
+          if (state.currentUser?.uid !== user.uid) return;
           if (sharedFormatSnap.exists()) {
             const sharedData = sharedFormatSnap.data();
             const sharedFormat = sharedData.format;
@@ -2066,20 +2077,27 @@
             }
           }
         } catch (error) {
+          if (state.currentUser?.uid !== user.uid) return;
           console.error('Shared Ouroboros format could not be loaded:', error);
           showToast('Ouroboros shared settings are unavailable; check Firestore read rules.', 'error');
         }
+        if (state.currentUser?.uid !== user.uid) return;
+        state.cloudUserStateReady = true;
+        saveLocalCacheOnly();
         await pushCurrentStateToFirestore();
       } catch (err) {
+        if (state.currentUser?.uid !== user.uid) return;
         console.error('Error loading user cloud document:', err);
-        setCloudSyncIndicator('error', 'Cloud Load Error');
+        setCloudSyncIndicator('error', 'Cloud Load Error', err instanceof Error ? err.message : String(err));
         showToast('Could not load cloud profile. Check Firestore rules.', 'error');
       }
     }
 
     function handleUserSignedOut() {
       state.currentUser = null;
+      state.cloudUserStateReady = true;
       if (state.cloudSyncTimer) clearTimeout(state.cloudSyncTimer);
+      loadDeckStateFromStorage(STORAGE_DECKS_KEY);
       document.getElementById('authSignedInBar').classList.add('hidden');
       document.getElementById('authSignedOutBar').classList.remove('hidden');
       syncAllViews();
@@ -4675,18 +4693,39 @@
     // =========================================================================
     // 13. STORAGE, FORMATS ("OUROBOROS" WITH GRANULAR POINTS SPECS), & DECKS
     // =========================================================================
-    function buildInitial16EmptyDeckslots() {
-      const slots = [];
-      for (let i = 1; i <= 16; i++) {
-        slots.push({
-          id: `ecg_slot_${i}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          name: `ECG deck #${i}`,
-          isPublic: false,
-          shareId: '',
-          cards: []
-        });
+    function buildInitialDeckslots() {
+      return [{
+        id: `ecg_slot_1_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: 'ECG deck #1',
+        isPublic: false,
+        shareId: '',
+        cards: []
+      }];
+    }
+
+    function getUserDeckStorageKey(uid) {
+      return `${STORAGE_DECKS_KEY}_${uid}`;
+    }
+
+    function loadDeckStateFromStorage(storageKey) {
+      try {
+        const rawDecks = localStorage.getItem(storageKey);
+        if (rawDecks) {
+          const parsed = JSON.parse(rawDecks);
+          if (Array.isArray(parsed.decks) && parsed.decks.length > 0) {
+            state.decks = parsed.decks.map(normalizeDeck);
+            state.activeDeckId = parsed.activeDeckId && state.decks.some(deck => deck.id === parsed.activeDeckId)
+              ? parsed.activeDeckId
+              : state.decks[0].id;
+            return;
+          }
+        }
+      } catch (error) {
+        console.warn('Could not load local deck cache:', error);
       }
-      return slots;
+
+      state.decks = buildInitialDeckslots();
+      state.activeDeckId = state.decks[0].id;
     }
 
     function normalizeFormat(format) {
@@ -4735,7 +4774,10 @@
 
     function saveLocalCacheOnly() {
       try {
-        localStorage.setItem(STORAGE_DECKS_KEY, JSON.stringify({ activeDeckId: state.activeDeckId, decks: state.decks }));
+        const deckStorageKey = state.currentUser
+          ? getUserDeckStorageKey(state.currentUser.uid)
+          : STORAGE_DECKS_KEY;
+        localStorage.setItem(deckStorageKey, JSON.stringify({ activeDeckId: state.activeDeckId, decks: state.decks }));
         localStorage.setItem(STORAGE_FORMATS_KEY, JSON.stringify({ activeFormatId: state.activeFormatId, formats: state.formats }));
         localStorage.setItem(STORAGE_CUSTOM_CARDS_KEY, JSON.stringify(state.customCardPool));
         localStorage.setItem(STORAGE_PREFERRED_VERSIONS_KEY, JSON.stringify(state.preferredVersions));
@@ -4772,14 +4814,7 @@
         const rawCustom = localStorage.getItem(STORAGE_CUSTOM_CARDS_KEY);
         if (rawCustom) state.customCardPool = JSON.parse(rawCustom) || [];
 
-        const rawDecks = localStorage.getItem(STORAGE_DECKS_KEY);
-        if (rawDecks) {
-          const parsed = JSON.parse(rawDecks);
-          if (Array.isArray(parsed.decks) && parsed.decks.length > 0) {
-            state.decks = parsed.decks.map(normalizeDeck);
-            state.activeDeckId = parsed.activeDeckId || parsed.decks[0].id;
-          }
-        }
+        loadDeckStateFromStorage(STORAGE_DECKS_KEY);
 
         const rawFormats = localStorage.getItem(STORAGE_FORMATS_KEY);
         if (rawFormats) {
@@ -4792,7 +4827,7 @@
       } catch (e) { console.warn(e); }
 
       if (state.decks.length === 0) {
-        state.decks = buildInitial16EmptyDeckslots();
+        state.decks = buildInitialDeckslots();
         state.activeDeckId = state.decks[0].id;
       }
       if (state.formats.length === 0 || !state.formats.some(f => f.id === 'ouroboros')) {
@@ -7747,6 +7782,7 @@
             const imported = JSON.parse(ev.target.result);
             if (Array.isArray(imported.decks)) {
               state.decks = imported.decks.map(normalizeDeck);
+              if (state.decks.length === 0) state.decks = buildInitialDeckslots();
               state.activeDeckId = state.decks[0]?.id;
               if (Array.isArray(imported.formats)) {
                 if (isAdministrator()) {
