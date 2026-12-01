@@ -1843,6 +1843,7 @@
       currentUser: null,
       cloudSyncTimer: null,
       cloudUserStateReady: true,
+      lastCloudSyncError: null,
       isApplyingCloudSnapshot: false,
       sharedViewData: null, // populated when ?uid=...&deck=... is opened
       activePage: 'home',
@@ -1971,11 +1972,21 @@
         };
         if (state.currentUser?.uid !== user.uid || !state.cloudUserStateReady) return;
         await setDoc(userRef, payload, { merge: true });
-        if (state.currentUser?.uid === user.uid) setCloudSyncIndicator('synced', 'Synced to Cloud');
+        if (state.currentUser?.uid === user.uid) {
+          state.lastCloudSyncError = null;
+          setCloudSyncIndicator('synced', 'Synced to Cloud');
+        }
       } catch (err) {
         if (state.currentUser?.uid !== user.uid) return;
         console.error('Firestore push error:', err);
-        setCloudSyncIndicator('error', 'Sync Error', err instanceof Error ? err.message : String(err));
+        const detail = err instanceof Error ? err.message : String(err);
+        const code = err && typeof err.code === 'string' ? `${err.code}: ` : '';
+        const errorMessage = `${code}${detail}`;
+        setCloudSyncIndicator('error', 'Sync Error', errorMessage);
+        if (state.lastCloudSyncError !== errorMessage) {
+          showToast(`Cloud sync failed: ${errorMessage}`, 'error');
+          state.lastCloudSyncError = errorMessage;
+        }
       }
     }
 
@@ -2029,6 +2040,7 @@
     async function handleUserSignedIn(user) {
       state.currentUser = user;
       state.cloudUserStateReady = false;
+      state.lastCloudSyncError = null;
       loadDeckStateFromStorage(getUserDeckStorageKey(user.uid));
       syncAllViews();
       document.getElementById('authSignedOutBar').classList.add('hidden');
@@ -2096,6 +2108,7 @@
     function handleUserSignedOut() {
       state.currentUser = null;
       state.cloudUserStateReady = true;
+      state.lastCloudSyncError = null;
       if (state.cloudSyncTimer) clearTimeout(state.cloudSyncTimer);
       loadDeckStateFromStorage(STORAGE_DECKS_KEY);
       document.getElementById('authSignedInBar').classList.add('hidden');
