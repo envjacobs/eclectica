@@ -1385,6 +1385,7 @@
       getDoc,
       setDoc,
       deleteDoc,
+      deleteField,
       serverTimestamp
     } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
@@ -1408,6 +1409,7 @@
     const googleProvider = new GoogleAuthProvider();
 
     const STORAGE_DECKS_KEY = 'ecg_multiverse_decks_v5';
+    const CLOUD_STATE_ENCODING = 'gzip-base64-v1';
     const STORAGE_FORMATS_KEY = 'ecg_multiverse_formats_v5';
     const STORAGE_ORIENTATION_METRON_KEY = 'ecg_orientation_metron_settings_v1';
     const STORAGE_RECORD_POINT_CONFIG_KEY = 'ecg_record_point_config_v1';
@@ -1932,6 +1934,42 @@
       }
     }
 
+    async function encodeCloudState(data) {
+      if (typeof CompressionStream === 'undefined') {
+        throw new Error('This browser does not support compressed cloud sync.');
+      }
+      const source = new Blob([JSON.stringify(data)]).stream();
+      const compressedStream = source.pipeThrough(new CompressionStream('gzip'));
+      const compressedBytes = new Uint8Array(await new Response(compressedStream).arrayBuffer());
+      let binary = '';
+      for (let offset = 0; offset < compressedBytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...compressedBytes.subarray(offset, offset + 0x8000));
+      }
+      const base64 = btoa(binary);
+      if (base64.length > 1000000) {
+        throw new Error('Compressed account data still exceeds the safe Firestore document size.');
+      }
+      return base64;
+    }
+
+    async function decodeCloudState(data) {
+      if (data.stateDataEncoding !== CLOUD_STATE_ENCODING) return data;
+      if (typeof data.stateData !== 'string') {
+        throw new Error('The saved cloud profile is missing its compressed state.');
+      }
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('This browser does not support compressed cloud sync.');
+      }
+      const binary = atob(data.stateData);
+      const compressedBytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index++) {
+        compressedBytes[index] = binary.charCodeAt(index);
+      }
+      const source = new Blob([compressedBytes]).stream();
+      const decompressedStream = source.pipeThrough(new DecompressionStream('gzip'));
+      return JSON.parse(await new Response(decompressedStream).text());
+    }
+
     async function pushCurrentStateToFirestore() {
       const user = state.currentUser;
       if (!user || !state.cloudUserStateReady || state.isApplyingCloudSnapshot) return;
@@ -1939,7 +1977,7 @@
 
       try {
         const userRef = doc(db, 'users', user.uid);
-        // Compact card versions arrays before Firestore upload so 1 MiB document limit is never exceeded
+        // Keep only the original and selected printing when a card has many versions.
         const compactDecks = JSON.parse(JSON.stringify(state.decks)).map(deck => ({
           ...deck,
           cards: (deck.cards || []).map(c => {
@@ -1955,10 +1993,7 @@
           })
         }));
 
-        const payload = {
-          email: user.email || '',
-          displayName: user.displayName || '',
-          username: user.displayName || user.email?.split('@')[0] || 'Player',
+        const cloudState = {
           activeDeckId: state.activeDeckId,
           activeFormatId: state.activeFormatId,
           decks: compactDecks,
@@ -1967,7 +2002,23 @@
           preferredVersions: JSON.parse(JSON.stringify(state.preferredVersions)),
           orientationMetronSettings: JSON.parse(JSON.stringify(state.orientationMetronSettings)),
           recordPointConfig: JSON.parse(JSON.stringify(state.recordPointConfig)),
-          bookmarkedCards: JSON.parse(JSON.stringify(state.bookmarkedCards)),
+          bookmarkedCards: JSON.parse(JSON.stringify(state.bookmarkedCards))
+        };
+        const payload = {
+          email: user.email || '',
+          displayName: user.displayName || '',
+          username: user.displayName || user.email?.split('@')[0] || 'Player',
+          stateDataEncoding: CLOUD_STATE_ENCODING,
+          stateData: await encodeCloudState(cloudState),
+          activeDeckId: deleteField(),
+          activeFormatId: deleteField(),
+          decks: deleteField(),
+          formats: deleteField(),
+          customCardPool: deleteField(),
+          preferredVersions: deleteField(),
+          orientationMetronSettings: deleteField(),
+          recordPointConfig: deleteField(),
+          bookmarkedCards: deleteField(),
           updatedAt: serverTimestamp()
         };
         if (state.currentUser?.uid !== user.uid || !state.cloudUserStateReady) return;
@@ -2059,7 +2110,8 @@
         const snap = await getDoc(userRef);
         if (state.currentUser?.uid !== user.uid) return;
         if (snap.exists()) {
-          const cloudData = snap.data();
+          const cloudData = await decodeCloudState(snap.data());
+          if (state.currentUser?.uid !== user.uid) return;
           applyCloudPayloadToState(cloudData);
         }
         const sharedFormatRef = doc(db, 'sharedFormats', 'ouroboros');
@@ -2101,7 +2153,7 @@
         if (state.currentUser?.uid !== user.uid) return;
         console.error('Error loading user cloud document:', err);
         setCloudSyncIndicator('error', 'Cloud Load Error', err instanceof Error ? err.message : String(err));
-        showToast('Could not load cloud profile. Check Firestore rules.', 'error');
+        showToast(`Could not load cloud profile: ${err instanceof Error ? err.message : String(err)}`, 'error');
       }
     }
 
