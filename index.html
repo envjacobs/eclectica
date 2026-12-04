@@ -343,7 +343,7 @@
     <aside id="studioLeftSidebar" class="w-full lg:w-[440px] xl:w-[470px] shrink-0 bg-abyss-900/95 border-b lg:border-b-0 lg:border-r border-abyss-700 flex flex-col">
       <div class="p-3 border-b border-abyss-700 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-starlight-200">13 Supported Databases + Custom</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-starlight-200">15 Supported Databases + Custom</span>
           <span class="text-[11px] font-mono text-emerald-300 flex items-center gap-1">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 1st Printing Default
           </span>
@@ -386,12 +386,12 @@
             </button>
           </form>
 
-          <!-- ALL 14 ACTIVE GAMES + CUSTOM DATABASE TOGGLE MATRIX -->
+          <!-- ALL 15 ACTIVE GAMES + CUSTOM DATABASE TOGGLE MATRIX -->
           <div class="space-y-1">
             <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-starlight-200 font-semibold">
-              <span>Active Game Databases (<span id="selectedGameCountLabel">15</span> / 15)</span>
+              <span>Active Game Databases (<span id="selectedGameCountLabel">16</span> / 16)</span>
               <div class="flex items-center gap-2">
-                <button type="button" id="selectAllGamesBtn" class="text-starlight-300 hover:underline cursor-pointer">All 15</button>
+                <button type="button" id="selectAllGamesBtn" class="text-starlight-300 hover:underline cursor-pointer">All 16</button>
                 <span>·</span>
                 <button type="button" id="clearGamesBtn" class="text-slate-400 hover:text-starlight-100 cursor-pointer">None</button>
               </div>
@@ -408,7 +408,7 @@
             </div>
 
             <div class="bg-abyss-900 border border-abyss-700 rounded-lg p-2 text-[10px] font-mono text-starlight-100 space-y-1">
-              <div class="text-starlight-300 font-bold">Unified Operators (Works on ALL 14 Games + Custom):</div>
+              <div class="text-starlight-300 font-bold">Unified Operators (Works on ALL 15 Games + Custom):</div>
               <div><code>t:</code>type/trait · <code>o:</code>rules · <code>c:</code>color/aspect · <code>a:</code>aspect · <code>g:</code>game</div>
               <div><code>cost&lt;=N</code> / <code>cmc=N</code> · <code>pow&gt;=N</code> / <code>atk&gt;=N</code> · <code>hp&gt;=N</code> / <code>def&gt;=N</code></div>
               <div><code>s:</code>set · <code>r:</code>rarity · <code>is:legendary</code> / <code>is:unit</code> / <code>-</code>negate / <code>OR</code></div>
@@ -483,7 +483,7 @@
         <div id="searchResultsContainer" class="flex-1 overflow-y-auto p-3 max-h-[560px] lg:max-h-[calc(100vh-300px)] space-y-2.5">
           <div id="searchResultCountsBar" class="hidden flex flex-wrap items-center gap-1.5 pb-2 border-b border-abyss-800 text-[10px] font-mono"></div>
           <div id="searchStatusMsg" class="text-xs text-slate-300 text-center py-4 px-3 leading-relaxed">
-            Use Scryfall/SWUDB syntax across <strong class="text-starlight-300">all 13 active supported games</strong>—or search <code class="text-starlight-300">g:swu</code>, <code class="text-starlight-300">g:chaotic</code>, <code class="text-starlight-300">g:gwent</code>, <code class="text-starlight-300">g:fab</code>, or leave blank to browse full pools.<br/>
+            Use Scryfall/SWUDB syntax across <strong class="text-starlight-300">all 15 active supported games</strong>—or search <code class="text-starlight-300">g:swu</code>, <code class="text-starlight-300">g:chaotic</code>, <code class="text-starlight-300">g:gwent</code>, <code class="text-starlight-300">g:fab</code>, or leave blank to browse full pools.<br/>
             Click <strong class="text-starlight-300">★</strong> on any card to bookmark it without adding it to a deck!
           </div>
           <div id="searchResultsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5"></div>
@@ -1430,7 +1430,7 @@
     const ARCHIVE_ZONE_IDS = new Set(['main', 'sideboard', 'extraDeck', 'commandZone']);
     const DEFAULT_GAME_RECORD_VALUES = {
       MTG: 420, YGO: 630, PKM: 420, HS: 840, SWU: 504, CHAOTIC: null,
-      GWENT: 1008, LOR: 420, ANR: 630, FAB: 630, AHC: 840, LOTR: 504, MC: 630
+      GWENT: 1008, LOR: 420, ANR: 630, FAB: 630, AHC: 840, LOTR: 504, MC: 630, CONQUEST: 504, WARPFORGE: 840
     };
 
     function createDefaultRecordPointConfig() {
@@ -1669,22 +1669,25 @@
     }
 
     // =========================================================================
-    // 1. ALL 13 COMPLETE-DATABASE SUPPORTED GAMES + CUSTOM POOL
+    // 1. ALL 15 COMPLETE-DATABASE SUPPORTED GAMES + CUSTOM POOL
     // =========================================================================
+    const getGameLogoUrl = domain => `https://www.google.com/s2/favicons?domain_url=https://${domain}&sz=64`;
     const ALL_SUPPORTED_GAMES = [
-      { id: 'MTG', label: 'MTG', fullName: 'Magic: the Gathering', badgeStyle: 'background:#4f46e5;color:#ffffff;border-color:#a5b4fc;', pillStyle: 'background:rgba(79,70,229,0.22);color:#c7d2fe;border-color:rgba(129,140,248,0.45);', accentHex: '#6366f1', isDigitalOnly: false },
-      { id: 'YGO', label: 'YGO', fullName: 'Yu-Gi-Oh!', badgeStyle: 'background:#d97706;color:#ffffff;border-color:#fcd34d;', pillStyle: 'background:rgba(217,119,6,0.22);color:#fde68a;border-color:rgba(251,191,36,0.45);', accentHex: '#d97706', isDigitalOnly: false },
-      { id: 'PKM', label: 'PKM', fullName: 'Pokémon TCG', badgeStyle: 'background:#e11d48;color:#ffffff;border-color:#fda4af;', pillStyle: 'background:rgba(225,29,72,0.22);color:#fecdd3;border-color:rgba(251,113,133,0.45);', accentHex: '#e11d48', isDigitalOnly: false },
-      { id: 'HS', label: 'HS', fullName: 'Hearthstone', badgeStyle: 'background:#0284c7;color:#ffffff;border-color:#7dd3fc;', pillStyle: 'background:rgba(2,132,199,0.22);color:#bae6fd;border-color:rgba(56,189,248,0.45);', accentHex: '#0284c7', isDigitalOnly: true },
-      { id: 'SWU', label: 'SWU', fullName: 'Star Wars: Unlimited', badgeStyle: 'background:#b91c1c;color:#ffffff;border-color:#fca5a5;', pillStyle: 'background:rgba(185,28,28,0.22);color:#fecaca;border-color:rgba(248,113,113,0.45);', accentHex: '#dc2626', isDigitalOnly: false },
-      { id: 'CHAOTIC', label: 'Chaotic', fullName: 'Chaotic TCG', badgeStyle: 'background:#ea580c;color:#ffffff;border-color:#fdba74;', pillStyle: 'background:rgba(234,88,12,0.22);color:#fed7aa;border-color:rgba(251,146,60,0.45);', accentHex: '#ea580c', isDigitalOnly: false },
-      { id: 'GWENT', label: 'GWENT', fullName: 'GWENT (The Witcher 3 / Tabletop)', badgeStyle: 'background:#0d9488;color:#ffffff;border-color:#5eead4;', pillStyle: 'background:rgba(13,148,136,0.22);color:#99f6e4;border-color:rgba(45,212,191,0.45);', accentHex: '#0d9488', isDigitalOnly: false },
-      { id: 'LOR', label: 'Lorcana', fullName: 'Disney Lorcana', badgeStyle: 'background:#9333ea;color:#ffffff;border-color:#d8b4fe;', pillStyle: 'background:rgba(147,51,234,0.22);color:#e9d5ff;border-color:rgba(192,132,252,0.45);', accentHex: '#9333ea', isDigitalOnly: false },
-      { id: 'ANR', label: 'Netrunner', fullName: 'Android: Netrunner', badgeStyle: 'background:#059669;color:#ffffff;border-color:#6ee7b7;', pillStyle: 'background:rgba(5,150,105,0.22);color:#a7f3d0;border-color:rgba(52,211,153,0.45);', accentHex: '#059669', isDigitalOnly: false },
-      { id: 'FAB', label: 'FaB', fullName: 'Flesh and Blood', badgeStyle: 'background:#b45309;color:#ffffff;border-color:#fcd34d;', pillStyle: 'background:rgba(180,83,9,0.22);color:#fde68a;border-color:rgba(245,158,11,0.45);', accentHex: '#b45309', isDigitalOnly: false },
-      { id: 'AHC', label: 'Arkham', fullName: 'Arkham Horror LCG', badgeStyle: 'background:#4d7c0f;color:#ffffff;border-color:#bef264;', pillStyle: 'background:rgba(77,124,15,0.22);color:#d9f99d;border-color:rgba(163,230,53,0.45);', accentHex: '#4d7c0f', isDigitalOnly: false },
-      { id: 'LOTR', label: 'LOTR LCG', fullName: 'Lord of the Rings LCG', badgeStyle: 'background:#a16207;color:#ffffff;border-color:#fde047;', pillStyle: 'background:rgba(161,98,7,0.22);color:#fef08a;border-color:rgba(250,204,21,0.45);', accentHex: '#a16207', isDigitalOnly: false },
-      { id: 'MC', label: 'Marvel', fullName: 'Marvel Champions LCG', badgeStyle: 'background:#be123c;color:#ffffff;border-color:#fda4af;', pillStyle: 'background:rgba(190,18,60,0.22);color:#fecdd3;border-color:rgba(251,113,133,0.45);', accentHex: '#be123c', isDigitalOnly: false },
+      { id: 'MTG', label: 'MTG', fullName: 'Magic: the Gathering', badgeStyle: 'background:#4f46e5;color:#ffffff;border-color:#a5b4fc;', pillStyle: 'background:rgba(79,70,229,0.22);color:#c7d2fe;border-color:rgba(129,140,248,0.45);', accentHex: '#6366f1', isDigitalOnly: false, logoUrl: getGameLogoUrl('magic.wizards.com') },
+      { id: 'YGO', label: 'YGO', fullName: 'Yu-Gi-Oh!', badgeStyle: 'background:#d97706;color:#ffffff;border-color:#fcd34d;', pillStyle: 'background:rgba(217,119,6,0.22);color:#fde68a;border-color:rgba(251,191,36,0.45);', accentHex: '#d97706', isDigitalOnly: false, logoUrl: getGameLogoUrl('yugioh.com') },
+      { id: 'PKM', label: 'PKM', fullName: 'Pokémon TCG', badgeStyle: 'background:#e11d48;color:#ffffff;border-color:#fda4af;', pillStyle: 'background:rgba(225,29,72,0.22);color:#fecdd3;border-color:rgba(251,113,133,0.45);', accentHex: '#e11d48', isDigitalOnly: false, logoUrl: getGameLogoUrl('pokemon.com') },
+      { id: 'HS', label: 'HS', fullName: 'Hearthstone', badgeStyle: 'background:#0284c7;color:#ffffff;border-color:#7dd3fc;', pillStyle: 'background:rgba(2,132,199,0.22);color:#bae6fd;border-color:rgba(56,189,248,0.45);', accentHex: '#0284c7', isDigitalOnly: true, logoUrl: getGameLogoUrl('hearthstone.blizzard.com') },
+      { id: 'SWU', label: 'SWU', fullName: 'Star Wars: Unlimited', badgeStyle: 'background:#b91c1c;color:#ffffff;border-color:#fca5a5;', pillStyle: 'background:rgba(185,28,28,0.22);color:#fecaca;border-color:rgba(248,113,113,0.45);', accentHex: '#dc2626', isDigitalOnly: false, logoUrl: getGameLogoUrl('starwarsunlimited.com') },
+      { id: 'CHAOTIC', label: 'Chaotic', fullName: 'Chaotic TCG', badgeStyle: 'background:#ea580c;color:#ffffff;border-color:#fdba74;', pillStyle: 'background:rgba(234,88,12,0.22);color:#fed7aa;border-color:rgba(251,146,60,0.45);', accentHex: '#ea580c', isDigitalOnly: false, logoUrl: getGameLogoUrl('chaoticgame.com') },
+      { id: 'GWENT', label: 'GWENT', fullName: 'GWENT (The Witcher 3 / Tabletop)', badgeStyle: 'background:#0d9488;color:#ffffff;border-color:#5eead4;', pillStyle: 'background:rgba(13,148,136,0.22);color:#99f6e4;border-color:rgba(45,212,191,0.45);', accentHex: '#0d9488', isDigitalOnly: false, logoUrl: getGameLogoUrl('playgwent.com') },
+      { id: 'LOR', label: 'Lorcana', fullName: 'Disney Lorcana', badgeStyle: 'background:#9333ea;color:#ffffff;border-color:#d8b4fe;', pillStyle: 'background:rgba(147,51,234,0.22);color:#e9d5ff;border-color:rgba(192,132,252,0.45);', accentHex: '#9333ea', isDigitalOnly: false, logoUrl: getGameLogoUrl('lorcana.com') },
+      { id: 'ANR', label: 'Netrunner', fullName: 'Android: Netrunner', badgeStyle: 'background:#059669;color:#ffffff;border-color:#6ee7b7;', pillStyle: 'background:rgba(5,150,105,0.22);color:#a7f3d0;border-color:rgba(52,211,153,0.45);', accentHex: '#059669', isDigitalOnly: false, logoUrl: getGameLogoUrl('nullsignal.games') },
+      { id: 'FAB', label: 'FaB', fullName: 'Flesh and Blood', badgeStyle: 'background:#b45309;color:#ffffff;border-color:#fcd34d;', pillStyle: 'background:rgba(180,83,9,0.22);color:#fde68a;border-color:rgba(245,158,11,0.45);', accentHex: '#b45309', isDigitalOnly: false, logoUrl: getGameLogoUrl('fabtcg.com') },
+      { id: 'AHC', label: 'Arkham', fullName: 'Arkham Horror LCG', badgeStyle: 'background:#4d7c0f;color:#ffffff;border-color:#bef264;', pillStyle: 'background:rgba(77,124,15,0.22);color:#d9f99d;border-color:rgba(163,230,53,0.45);', accentHex: '#4d7c0f', isDigitalOnly: false, logoUrl: getGameLogoUrl('arkhamdb.com') },
+      { id: 'LOTR', label: 'LOTR LCG', fullName: 'Lord of the Rings LCG', badgeStyle: 'background:#a16207;color:#ffffff;border-color:#fde047;', pillStyle: 'background:rgba(161,98,7,0.22);color:#fef08a;border-color:rgba(250,204,21,0.45);', accentHex: '#a16207', isDigitalOnly: false, logoUrl: getGameLogoUrl('ringsdb.com') },
+      { id: 'MC', label: 'Marvel', fullName: 'Marvel Champions LCG', badgeStyle: 'background:#be123c;color:#ffffff;border-color:#fda4af;', pillStyle: 'background:rgba(190,18,60,0.22);color:#fecdd3;border-color:rgba(251,113,133,0.45);', accentHex: '#be123c', isDigitalOnly: false, logoUrl: getGameLogoUrl('marvel.com') },
+      { id: 'CONQUEST', label: 'CONQUEST', fullName: 'Warhammer 40,000: Conquest', badgeStyle: 'background:#7f1d1d;color:#ffffff;border-color:#fca5a5;', pillStyle: 'background:rgba(127,29,29,0.24);color:#fecaca;border-color:rgba(248,113,113,0.45);', accentHex: '#991b1b', isDigitalOnly: false, logoUrl: 'https://raw.githubusercontent.com/C-C-Coalback/Conquest-LCG-Site/main/media/images/favicon.png', startingDeckSize: 50 },
+      { id: 'WARPFORGE', label: 'WARPFORGE', fullName: 'Warhammer 40,000: Warpforge', badgeStyle: 'background:#7c2d12;color:#ffffff;border-color:#fdba74;', pillStyle: 'background:rgba(124,45,18,0.24);color:#fed7aa;border-color:rgba(251,146,60,0.45);', accentHex: '#c2410c', isDigitalOnly: true, logoUrl: 'https://cdn.cloudflare.steamstatic.com/steam/apps/1985170/logo.png', startingDeckSize: 30 },
       { id: 'CUSTOM', label: 'Custom', fullName: 'Custom Card Pool', badgeStyle: 'background:#fde047;color:#040812;border-color:#fef9c3;', pillStyle: 'background:rgba(253,224,71,0.22);color:#fef08a;border-color:rgba(253,224,71,0.45);', accentHex: '#fde047', isDigitalOnly: false }
     ];
     const SUPPORTED_GAME_COUNT = ALL_SUPPORTED_GAMES.filter(game => game.id !== 'CUSTOM').length;
@@ -1776,7 +1779,6 @@
           { tag: 'AGOT', name: 'A Game of Thrones: The Card Game (1st & 2nd Ed)', era: '2008–2020 · Fantasy Flight Games', reason: 'ThronesDB CORS integration queued', c1: '#eab308', c2: '#18181b', shape: 'crown' },
           { tag: 'L5R_LCG', name: 'Legend of the Five Rings: The Card Game (FFG)', era: '2017–2021 · Fantasy Flight Games', reason: 'EmeraldDB CORS integration queued', c1: '#dc2626', c2: '#f59e0b', shape: 'rings5' },
           { tag: 'SW_LCG', name: 'Star Wars: The Card Game (FFG)', era: '2012–2018 · Fantasy Flight Games', reason: 'CardGameDB lacks open JSON API', c1: '#3b82f6', c2: '#111827', shape: 'star' },
-          { tag: 'W40KC', name: 'Warhammer 40,000: Conquest', era: '2014–2016 · Fantasy Flight Games', reason: 'No public CORS JSON endpoint', c1: '#b91c1c', c2: '#eab308', shape: 'aquila' },
           { tag: 'WHI', name: 'Warhammer: Invasion', era: '2009–2013 · Fantasy Flight Games', reason: 'No public CORS JSON endpoint', c1: '#d97706', c2: '#3f3f46', shape: 'hammer' },
           { tag: 'COC_LCG', name: 'Call of Cthulhu: The Card Game', era: '2008–2015 · Fantasy Flight Games', reason: 'No public CORS JSON endpoint', c1: '#10b981', c2: '#064e3b', shape: 'elder' },
           { tag: 'ASHES', name: 'Ashes Reborn: Rise of the Phoenixborn', era: '2015–Present · Plaid Hat Games', reason: 'Ashes.live API integration queued', c1: '#f97316', c2: '#facc15', shape: 'phoenix' },
@@ -1883,6 +1885,7 @@
         arkham: null,
         lotr: null,
         mc: null,
+        conquest: null,
         swu: null,
         chaotic: null,
         fab: null,
@@ -2291,8 +2294,30 @@
         badgeStyle: 'background:#059669;color:#ffffff;border-color:#6ee7b7;',
         pillStyle: 'background:rgba(5,150,105,0.22);color:#a7f3d0;border-color:rgba(52,211,153,0.45);',
         accentHex: '#10b981',
-        isDigitalOnly: false
+        isDigitalOnly: false,
+        logoUrl: ''
       };
+    }
+
+    function renderGameLogo(gameCode, classes = 'h-3 w-3') {
+      const game = getBadgeStyleForGame(gameCode);
+      return game.logoUrl
+        ? `<img src="${escapeXml(game.logoUrl)}" alt="" aria-hidden="true" class="${classes} shrink-0 rounded-sm bg-white/90 p-px object-contain" onerror="this.remove()" />`
+        : '';
+    }
+
+    function renderGameBadge(gameCode, classes = '') {
+      const game = getBadgeStyleForGame(gameCode);
+      const logo = renderGameLogo(game.id);
+      return `<span title="${escapeXml(game.fullName)}" style="${game.badgeStyle}" class="${classes} inline-flex items-center gap-1 border">${logo}${escapeXml(gameCode)}</span>`;
+    }
+
+    function getStartingDeckFractionPercent(gameCode, cardCount = 1) {
+      const startingDeckSize = Number(ALL_SUPPORTED_GAMES.find(game => game.id === gameCode)?.startingDeckSize);
+      const count = Number(cardCount);
+      return Number.isFinite(startingDeckSize) && startingDeckSize > 0 && Number.isFinite(count)
+        ? (count / startingDeckSize) * 100
+        : null;
     }
 
     function getCardPreferenceKey(card) {
@@ -2442,13 +2467,25 @@
       };
     }
 
-    function buildGeneratedCardSvg(card, activeVer) {
+    function buildGeneratedCardSvg(card, activeVer, includeCardArt = false) {
       const game = (card.sourceGame || 'CUSTOM').toUpperCase();
       const accent = getBadgeStyleForGame(game).accentHex || '#fde047';
       const name = escapeXml(card.name || 'Unnamed Card');
       const typeLine = escapeXml(card.typeLine || card.category || 'Universal Card');
-      const stats = escapeXml(card.statsText || `Cost ${card.numericCost ?? 0}`);
+      const rawStats = includeCardArt
+        ? card.typeCode === 'Stratagem'
+          ? [`E ${card.numericCost ?? 0}`, card.rarity].filter(Boolean).join(' · ')
+          : [
+            `E ${card.numericCost ?? 0}`,
+            `M ${card.meleeAttack ?? card.atkNum ?? '-'}`,
+            `R ${card.rangedAttack ?? '-'}`,
+            `HP ${card.defNum ?? '-'}`,
+            `ARM ${card.armour ?? '-'}`
+          ].join(' · ')
+        : card.statsText || `Cost ${card.numericCost ?? 0}`;
+      const stats = escapeXml(rawStats);
       const verText = escapeXml(activeVer?.setInfo || '1st Printing');
+      const artImageUrl = includeCardArt ? card.artImageUrl || activeVer?.artImageUrl || activeVer?.imageUrl || '' : '';
       const rawRules = String(card.rulesText || 'No rules text.');
 
       const words = rawRules.split(/\s+/);
@@ -2479,6 +2516,9 @@
               <stop offset="0%" stop-color="${accent}" stop-opacity="0.58"/>
               <stop offset="100%" stop-color="#0a1124" stop-opacity="0.96"/>
             </linearGradient>
+            <clipPath id="art-clip-${uid}">
+              <rect x="14" y="56" width="272" height="172" rx="10"/>
+            </clipPath>
           </defs>
           <rect x="2" y="2" width="296" height="416" rx="16" fill="url(#bg-${uid})" stroke="${accent}" stroke-width="4"/>
           <rect x="14" y="14" width="272" height="34" rx="8" fill="#060b19" stroke="${accent}" stroke-opacity="0.6"/>
@@ -2491,15 +2531,17 @@
           <circle cx="150" cy="142" r="46" fill="none" stroke="${accent}" stroke-opacity="0.5" stroke-width="2" stroke-dasharray="6 4"/>
           <text x="150" y="140" text-anchor="middle" fill="#fefce8" font-family="Cinzel, serif" font-size="14" font-weight="700">${escapeXml(game)}</text>
           <text x="150" y="158" text-anchor="middle" fill="#fef9c3" font-family="JetBrains Mono, monospace" font-size="9.5" opacity="0.9">${verText.slice(0, 28)}</text>
+          ${artImageUrl ? `<image href="${escapeXml(artImageUrl)}" x="14" y="56" width="272" height="172" preserveAspectRatio="xMidYMid meet" clip-path="url(#art-clip-${uid})"/>` : ''}
 
           <rect x="14" y="236" width="272" height="28" rx="7" fill="#0a1124" stroke="#243766"/>
-          <text x="24" y="254" fill="#fef9c3" font-family="Inter, sans-serif" font-size="11" font-weight="600">${typeLine.slice(0, 35)}</text>
+          <text x="24" y="${includeCardArt ? 249 : 254}" fill="#fef9c3" font-family="Inter, sans-serif" font-size="${includeCardArt ? 9.5 : 11}" font-weight="600">${typeLine.slice(0, 35)}</text>
+          ${includeCardArt ? `<text x="24" y="261" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="8.5">${escapeXml([card.faction, card.army].filter(Boolean).join(' · ') || 'Neutral')}</text>` : ''}
 
           <rect x="14" y="272" width="272" height="106" rx="8" fill="#060b19" stroke="#18264a"/>
           <text x="24" y="293" fill="#f8fafc" font-family="Inter, sans-serif" font-size="11.5">${textSpans}</text>
 
           <rect x="14" y="385" width="272" height="23" rx="7" fill="#0f1933" stroke="${accent}" stroke-opacity="0.65"/>
-          <text x="150" y="400" text-anchor="middle" fill="#fde047" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">${stats.slice(0, 34)}</text>
+          <text x="150" y="400" text-anchor="middle" fill="#fde047" font-family="JetBrains Mono, monospace" font-size="${includeCardArt ? 9 : 10.5}" font-weight="700">${stats.slice(0, includeCardArt ? 46 : 34)}</text>
         </svg>
       `;
     }
@@ -2630,6 +2672,169 @@
     }
     window.fitCardImageToAlpha = fitCardImageToAlpha;
 
+    function handleWarpforgeImageError(img) {
+      const fallbackUrl = img.dataset.fallbackSrc;
+      if (fallbackUrl && img.getAttribute('src') !== fallbackUrl) {
+        img.dataset.fallbackSrc = '';
+        img.src = fallbackUrl;
+        return;
+      }
+      img.style.display = 'none';
+      const placeholder = img.parentElement?.querySelector('[data-warpforge-art-fallback]');
+      if (placeholder) placeholder.style.display = 'flex';
+    }
+    window.handleWarpforgeImageError = handleWarpforgeImageError;
+
+    const WARPFORGE_CARD_LAYOUTS = {
+      Aeldari: {
+        textTop: '51.8%', stratagemTextTop: '61%', textLeft: '8%', textRight: '6.5%',
+        melee: { left: '2.2%', bottom: '8.5%', width: '15%' },
+        ranged: { left: '14.2%', bottom: '1.6%', width: '15%' },
+        health: { right: '2.5%', bottom: '4%', width: '20%' },
+        armour: { right: '2.5%', bottom: '13.2%', width: '15%' },
+        typeBottom: '7.6%', rarityLeft: '44.5%'
+      },
+      'Chaos Space Marines': {
+        textTop: '55.2%', stratagemTextTop: '58.6%', textLeft: '8%', textRight: '13%',
+        melee: { left: '1.5%', bottom: '9.1%', width: '15%' },
+        ranged: { left: '13.2%', bottom: '2.2%', width: '14%' },
+        health: { right: '7.5%', bottom: '4.1%', width: '20.5%' },
+        armour: { right: '2.5%', bottom: '13.8%', width: '15%' },
+        typeBottom: '7.9%', rarityLeft: '41.5%'
+      },
+      Tyranids: {
+        textTop: '54.8%', stratagemTextTop: '59.2%', textLeft: '5%', textRight: '8.5%',
+        melee: { left: '2%', bottom: '8.2%', width: '15%' },
+        ranged: { left: '14%', bottom: '1.1%', width: '15%' },
+        health: { right: '3.5%', bottom: '3%', width: '20%' },
+        armour: { right: '2.5%', bottom: '13.7%', width: '15%' },
+        typeBottom: '7.2%', rarityLeft: '43.8%'
+      },
+      Necrons: {
+        textTop: '53%', stratagemTextTop: '60.3%', textLeft: '6.5%', textRight: '6.5%',
+        melee: { left: '2%', bottom: '8.3%', width: '15%' },
+        ranged: { left: '19.2%', bottom: '1.1%', width: '15%' },
+        health: { right: '3%', bottom: '3%', width: '20%' },
+        armour: { right: '2.5%', bottom: '13.2%', width: '15%' },
+        typeBottom: '7.3%', rarityLeft: '44.5%'
+      },
+      Orks: {
+        textTop: '57.5%', stratagemTextTop: '60.9%', textLeft: '7%', textRight: '9.5%',
+        melee: { left: '2%', bottom: '8.2%', width: '14%' },
+        ranged: { left: '14%', bottom: '1%', width: '14%' },
+        health: { right: '5%', bottom: '2.9%', width: '20%' },
+        armour: { right: '2.5%', bottom: '13.1%', width: '15%' },
+        typeBottom: '6.9%', rarityLeft: '43%'
+      },
+      'Space Marines': {
+        textTop: '57.9%', stratagemTextTop: '62.1%', textLeft: '10%', textRight: '8.5%',
+        melee: { left: '1.7%', bottom: '8.2%', width: '15%' },
+        ranged: { left: '14.2%', bottom: '1.1%', width: '15%' },
+        health: { right: '3%', bottom: '3.3%', width: '20%' },
+        armour: { right: '2.5%', bottom: '13.2%', width: '15%' },
+        typeBottom: '7.2%', rarityLeft: '44.5%'
+      },
+      Tau: {
+        textTop: '48.6%', stratagemTextTop: '59.8%', textLeft: '11%', textRight: '11%',
+        melee: { left: '5.7%', bottom: '8.4%', width: '14.3%' },
+        ranged: { left: '16.5%', bottom: '1.1%', width: '14.3%' },
+        health: { right: '6%', bottom: '3.4%', width: '19%' },
+        armour: { right: '2.5%', bottom: '13.2%', width: '14.3%' },
+        typeBottom: '7.5%', rarityLeft: '44.8%'
+      },
+      Sororitas: {
+        textTop: '46.3%', stratagemTextTop: '58.7%', textLeft: '11%', textRight: '11%',
+        melee: { left: '5.7%', bottom: '8.4%', width: '14.3%' },
+        ranged: { left: '16.5%', bottom: '1.1%', width: '14.3%' },
+        health: { right: '7%', bottom: '3.4%', width: '19%' },
+        armour: { right: '2.5%', bottom: '13.2%', width: '14.3%' },
+        typeBottom: '7.5%', rarityLeft: '44.5%'
+      }
+    };
+
+    function renderWarpforgeInlineText(value) {
+      return escapeXml(String(value || '')).replace(/\{([a-z0-9_-]+)\}/gi, (token, traitName) => {
+        const iconName = traitName.toLowerCase();
+        const iconUrl = `https://warpforge-deck.com/img/traits/trait_icon_${encodeURIComponent(iconName)}.png`;
+        return `<img src="${iconUrl}" alt="${escapeXml(iconName)}" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" style="display:inline-block;width:1.1em;height:1.1em;object-fit:contain;vertical-align:-0.2em">`;
+      });
+    }
+
+    function buildWarpforgeCardHtml(card, activeVer) {
+      const artImageUrl = card.artImageUrl || activeVer?.artImageUrl || activeVer?.imageUrl || '';
+      const fallbackImageUrl = card.artFallbackImageUrl || '';
+      const frameUrl = card.officialCardFrameUrl || '';
+      const maskUrl = card.officialCardMaskUrl || '';
+      const rarityIconUrl = card.rarityId
+        ? `https://warpforge-deck.com/img/rarity/${card.rarityId}.png`
+        : '';
+      const name = escapeXml(card.name || 'Unnamed Card');
+      const rules = card.rulesText === 'No rules text available.' ? '' : String(card.rulesText || '');
+      const cost = Number(card.numericCost);
+      const showCost = card.hasPrintedCost !== false && Number.isFinite(cost) && cost >= 0;
+      const isStratagem = card.typeCode === 'Stratagem';
+      const layout = WARPFORGE_CARD_LAYOUTS[card.faction] || WARPFORGE_CARD_LAYOUTS['Space Marines'];
+      const textTop = isStratagem ? layout.stratagemTextTop : layout.textTop;
+      const textMaxHeight = `${Math.max(12, 89 - Number.parseFloat(textTop))}%`;
+      const traitDetails = Array.isArray(card.traitDetails) ? card.traitDetails : [];
+      const traitRows = traitDetails.map(trait => {
+        const traitName = String(trait.name || '').trim();
+        if (!traitName) return '';
+        const iconUrl = `https://warpforge-deck.com/img/traits/trait_icon_${encodeURIComponent(traitName.toLowerCase())}.png`;
+        const label = `${traitName.charAt(0).toUpperCase()}${traitName.slice(1)}${trait.value ? ` ${trait.value}` : ''}`;
+        const traitText = trait.text ? `<span>${renderWarpforgeInlineText(trait.text)}</span>` : '';
+        return `<span style="display:inline-flex;align-items:center;justify-content:center;gap:0.15em;max-width:100%;"><img src="${iconUrl}" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" style="width:1.5em;height:1.5em;object-fit:contain;flex:0 0 auto"><span>${renderWarpforgeInlineText(label)}${traitText ? `<br>${traitText}` : ''}</span></span>`;
+      }).filter(Boolean).join('');
+      const unitType = card.unitType || (isStratagem ? card.spellType || 'Stratagem' : '');
+      const showMelee = !isStratagem && card.meleeAttack !== null && card.meleeAttack !== undefined;
+      const showRanged = !isStratagem && card.rangedAttack !== null && card.rangedAttack !== undefined;
+      const showHealth = !isStratagem && card.defNum !== null && card.defNum !== undefined;
+      const showArmour = !isStratagem && Number(card.armour) > 0;
+      const fallbackAttr = fallbackImageUrl ? `data-fallback-src="${escapeXml(fallbackImageUrl)}"` : '';
+      const artMaskStyle = maskUrl
+        ? `-webkit-mask-image:url('${escapeXml(maskUrl)}');mask-image:url('${escapeXml(maskUrl)}');-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;`
+        : '';
+      const statHtml = (value, position) => `<div class="absolute z-20 font-bold text-white" style="left:${position.left || 'auto'};right:${position.right || 'auto'};bottom:${position.bottom};width:${position.width};text-align:center;line-height:1.2;font-size:clamp(7px, 3.2vw, 15px);text-shadow:1px 1px 2px #000,-1px -1px 2px #000">${escapeXml(String(value))}</div>`;
+      const armourHtml = showArmour
+        ? `<div class="absolute z-20 flex items-center justify-center font-bold text-white" style="right:${layout.armour.right};bottom:${layout.armour.bottom};width:${layout.armour.width};aspect-ratio:1;text-align:center;font-size:clamp(7px, 2.8vw, 13px);text-shadow:1px 1px 2px #000"><img src="https://warpforge-deck.com/img/ui/pedestal_icon_armor.png" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="absolute inset-0 h-full w-full object-contain"><span class="relative z-10">${escapeXml(String(card.armour))}</span></div>`
+        : '';
+      const baseArtHtml = fallbackImageUrl && fallbackImageUrl !== artImageUrl
+        ? `<img src="${escapeXml(fallbackImageUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute inset-0 z-[1] h-full w-full object-cover"/>`
+        : '';
+      const costHtml = showCost
+        ? `<div class="absolute right-0 top-[18%] z-20 flex aspect-square w-[19%] items-center justify-center font-bold text-white" style="font-size:clamp(10px, 5vw, 20px);line-height:1;text-shadow:1px 1px 2px #000"><img src="https://warpforge-deck.com/img/ui/mana_cost.png" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="absolute inset-0 h-full w-full object-contain"><span class="relative z-10">${escapeXml(String(cost))}</span></div>`
+        : '';
+      const rarityHtml = rarityIconUrl
+        ? `<img src="${rarityIconUrl}" alt="${escapeXml(card.rarity || '')}" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute z-20 h-[7%] object-contain" style="left:${layout.rarityLeft};bottom:0">`
+        : '';
+
+      return `
+        <div class="relative w-full h-full overflow-hidden select-none bg-[#100c0c] text-white" aria-label="${name}">
+          <div class="absolute inset-0 bg-gradient-to-br from-slate-800 via-[#171522] to-black"></div>
+          <div data-warpforge-art-fallback class="absolute inset-x-[12%] top-[35%] z-[1] hidden items-center justify-center text-center text-xs text-slate-300/80">Artwork unavailable<br>${escapeXml(card.army || card.faction || 'Warpforge')}</div>
+          ${baseArtHtml}
+          ${artImageUrl ? `<img src="${escapeXml(artImageUrl)}" ${fallbackAttr} alt="${name}" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="window.handleWarpforgeImageError(this)" class="absolute inset-0 z-[2] h-full w-full object-cover" style="${artMaskStyle}"/>` : ''}
+          ${frameUrl ? `<img src="${escapeXml(frameUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-fill z-10"/>` : ''}
+          <div class="absolute inset-x-0 z-20 overflow-hidden text-center text-white" style="top:${textTop};max-height:${textMaxHeight}">
+            <div style="padding-left:${layout.textLeft};padding-right:${layout.textRight};font-size:clamp(7px, 3.2vw, 14px);line-height:1.15;text-shadow:1px 1px 2px #000,-1px -1px 2px #000">
+              <div class="font-serif font-bold" style="font-size:clamp(10px, 5vw, 19px);line-height:1.05">${name}</div>
+              ${traitRows ? `<div class="flex flex-wrap justify-center" style="gap:0.15em 0.35em;margin-top:0.25em;font-size:clamp(7px, 3vw, 13px);line-height:1.1">${traitRows}</div>` : ''}
+              ${rules ? `<div style="margin-top:0.45em;font-size:clamp(7px, 3vw, 13px);line-height:1.2">${renderWarpforgeInlineText(rules).replace(/\n/g, '<br>')}</div>` : ''}
+            </div>
+          </div>
+          ${costHtml}
+          ${showMelee ? statHtml(card.meleeAttack, layout.melee) : ''}
+          ${showRanged ? statHtml(card.rangedAttack, layout.ranged) : ''}
+          ${showHealth ? statHtml(card.defNum, layout.health) : ''}
+          ${armourHtml}
+          ${unitType ? `<div class="absolute z-20 w-full text-center font-bold text-[#df874d]" style="bottom:${layout.typeBottom};font-size:clamp(6px, 2.5vw, 11px);line-height:1;text-shadow:1px 1px 1px #000">${escapeXml(unitType)}</div>` : ''}
+          ${rarityHtml}
+          ${!artImageUrl ? `<div class="absolute inset-x-[12%] top-[42%] z-20 text-center text-xs text-slate-200">Artwork unavailable</div>` : ''}
+          <div class="absolute inset-x-0 bottom-0 z-30 h-[2px] bg-black/70"></div>
+        </div>
+      `;
+    }
+
     function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null, faceIdx = 0) {
       const ver = getActiveVersion(card, explicitVersionIdx);
       const face = ver.faces?.[faceIdx] || card.faces?.[faceIdx];
@@ -2637,6 +2842,12 @@
       const faceCard = face
         ? { ...card, name: face.name || card.name, rulesText: face.rulesText || card.rulesText, typeLine: face.typeLine || card.typeLine, statsText: face.statsText || card.statsText }
         : card;
+      if (card.sourceGame === 'WARPFORGE') {
+        const warpforgeFace = faceCard.rulesText === 'Warhammer 40,000: Warpforge card.'
+          ? { ...faceCard, rulesText: 'No rules text available.' }
+          : faceCard;
+        return `<div class="w-full h-full ${extraClasses}">${buildWarpforgeCardHtml(warpforgeFace, ver)}</div>`;
+      }
       if (!imgUrl) {
         return `<div class="w-full h-full ${extraClasses}">${buildGeneratedCardSvg(faceCard, ver)}</div>`;
       }
@@ -3497,6 +3708,354 @@
       return card;
     }
 
+    const CONQUEST_JSON_FILES = [
+      'champions.json',
+      'core.json',
+      'deathworld.json',
+      'legion_of_death.json',
+      'markers_and_planets.json',
+      'planet_fall.json',
+      'the_great_devourer.json',
+      'warlord.json'
+    ];
+
+    const CONQUEST_CARD_IMAGE_ALIASES = {
+      strakenscunning: "Straken's_Cunning",
+      heraldofthewaaagh: 'Herald_of_the_WAAGH!',
+      biggaisbetta: 'Bigga_Is_Betta',
+      kabalitestrikeforce: 'Kabalite_Strike_Force',
+      gorguldaslaya: 'Gorgul_Da_Slaya',
+      corruptedclawedfiend: 'Corrupted_Clawed_Fiend',
+      repent: 'Repent!',
+      hotshotlaspistol: 'Hot-Shot_Laspistol',
+      towerofworhship: 'Tower_of_Worship',
+      acceptanychallenge: 'Accept_Any_Challenge',
+      bloodforthebloodgod: 'Blood_For_The_Blood_God!',
+      frontlineardboyz: "Front_Line_'Ard_Boyz",
+      subjectox62113: 'Subject_Omega-X62113',
+      reclusiantemplars: 'Reclusiam_Templars',
+      deathguardinfantry: 'Death_Guard_Infantry',
+      launchdasnots: 'Launch_da_Snots',
+      ksimyenorbitalcity: "Ksi'm'yen_Orbital_City",
+      ancientkeeperofsecrets: 'Ancient_Keeper_of_Secrets'
+    };
+
+    function getConquestCardImageUrl(name, type) {
+      if (!name || ['Planet', 'Dial', 'Skull', 'Initiative'].includes(type)) return '';
+      const imageKey = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const imageName = CONQUEST_CARD_IMAGE_ALIASES[imageKey] || name.replace(/\s+/g, '_');
+      return `https://raw.githubusercontent.com/C-C-Coalback/Conquest-LCG-Site/main/staticfiles/images/CardImages/${encodeURIComponent(imageName).replace(/'/g, '%27')}.jpg`;
+    }
+
+    function normalizeConquestCard(raw, index) {
+      const readNumber = value => value !== undefined && value !== null && String(value).trim() !== '' && Number.isFinite(Number(value))
+        ? Number(value)
+        : null;
+      const name = String(raw.Name || '').trim();
+      const type = String(raw.Type || 'Card').trim();
+      const faction = String(raw.Faction || '').trim();
+      const traits = Array.isArray(raw.Traits) ? raw.Traits.join('. ') : String(raw.Traits || '').trim();
+      const setName = String(raw.Set || raw.Cycle || 'Conquest').trim();
+      const cardNumber = String(raw.CardNumber || '').trim();
+      const lowerType = type.toLowerCase();
+      const rawId = String(raw.OctgnId || `${setName}_${cardNumber || index}`).trim();
+      const id = `conquest_${rawId.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`;
+      const squadValue = String(raw.Squad || '').trim();
+      const signatureSquadId = squadValue
+        ? `conquest_squad_${squadValue.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`
+        : '';
+      const imageUrl = getConquestCardImageUrl(name, type);
+      const cost = readNumber(raw.Cost);
+      const command = readNumber(raw.Command);
+      const attack = readNumber(raw.Attack);
+      const health = readNumber(raw.Health);
+      const shields = readNumber(raw.Shield);
+      const bloodiedAttack = readNumber(raw.Alt?.Attack);
+      const bloodiedHealth = readNumber(raw.Alt?.Health);
+      const stats = [
+        `Cost ${cost ?? '-'}`,
+        command !== null && `Command ${command}`,
+        attack !== null && `ATK ${attack}`,
+        health !== null && `HP ${health}`,
+        shields !== null && `Shields ${shields}`,
+        raw.Alt?.AltType && bloodiedAttack !== null && `Bloodied ATK ${bloodiedAttack}`,
+        raw.Alt?.AltType && bloodiedHealth !== null && `Bloodied HP ${bloodiedHealth}`,
+        type === 'Planet' && raw.PlanetMaterial && `Material ${raw.PlanetMaterial}`,
+        type === 'Planet' && raw.PlanetTech && `Tech ${raw.PlanetTech}`,
+        type === 'Planet' && raw.PlanetStrongpoint && `Strongpoint ${raw.PlanetStrongpoint}`
+      ].filter(Boolean);
+      const rulesText = [
+        raw.Text,
+        raw.ErrataText && `Errata: ${raw.ErrataText}`,
+        raw.Alt?.Text && `${raw.Alt.AltType || 'Alternate'} side: ${raw.Alt.Text}`,
+        raw.Flavor && `Flavor: ${raw.Flavor}`
+      ].filter(Boolean).join('\n\n');
+      const card = {
+        id,
+        sourceGame: 'CONQUEST',
+        name: name || `Conquest Card ${index + 1}`,
+        category: lowerType === 'warlord'
+          ? 'Hero / Leader'
+          : lowerType === 'army' || lowerType === 'synapse'
+            ? 'Creature / Entity'
+            : lowerType === 'planet'
+              ? 'Land / Location'
+              : inferEclecticaCategory(type),
+        colorText: faction || 'Neutral',
+        rarity: 'Fixed',
+        numericCost: Math.max(0, cost ?? 0),
+        atkNum: attack,
+        defNum: health,
+        originalYear: 2014,
+        isDigitalOnly: false,
+        statsText: stats.join(' · ') || type,
+        typeLine: `${type}${traits ? ` — ${traits}` : ''}`,
+        rulesText: stripHtmlTags(rulesText) || 'Warhammer 40,000: Conquest card.',
+        typeCode: type,
+        faction,
+        traits,
+        commandIcons: command,
+        shields,
+        signatureSquadId,
+        signatureWarlordId: '',
+        signatureSquadCardIds: [],
+        nativeRole: lowerType === 'warlord' ? 'Warlord' : '',
+        nativeCornerboardEligible: lowerType === 'warlord',
+        startingDeckSize: 50,
+        startingDeckFractionPercent: getStartingDeckFractionPercent('CONQUEST'),
+        selectedVersionIdx: 0,
+        versions: [{
+          label: `1st: ${setName}${cardNumber ? ` (#${cardNumber})` : ''}`,
+          setInfo: `Warhammer 40,000: Conquest (${setName})`,
+          year: 2014,
+          imageUrl
+        }]
+      };
+      card.selectedVersionIdx = getPreferredVersionIdx(card);
+      return card;
+    }
+
+    async function getCompleteConquestPool() {
+      if (state.apiCaches.conquest && state.apiCaches.conquest.length > 0) return state.apiCaches.conquest;
+      const fromIdb = await idbGetDataset('norm_conquest_v2');
+      if (Array.isArray(fromIdb) && fromIdb.length > 0) {
+        state.apiCaches.conquest = fromIdb;
+        return fromIdb;
+      }
+
+      const groups = await Promise.all(CONQUEST_JSON_FILES.map(async file => {
+        const path = `fantasy_flight_games/${file}`;
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        const cards = await fetchWithCorsMirrorFallback([
+          `https://raw.githubusercontent.com/rgmc4/warhammer_40K_conquest_card_data/master/${encodedPath}`,
+          `https://cdn.jsdelivr.net/gh/rgmc4/warhammer_40K_conquest_card_data@master/${encodedPath}`
+        ]);
+        if (!Array.isArray(cards)) {
+          throw new Error(`Could not load Conquest card data file "${file}".`);
+        }
+        return cards;
+      }));
+
+      const uniqueCards = new Map();
+      groups.flat().forEach((raw, index) => {
+        if (!raw || typeof raw !== 'object' || !raw.Name) return;
+        const card = normalizeConquestCard(raw, index);
+        if (!uniqueCards.has(card.id)) uniqueCards.set(card.id, card);
+      });
+      const cards = Array.from(uniqueCards.values());
+      const squadGroups = new Map();
+      cards.forEach(card => {
+        if (!card.signatureSquadId) return;
+        if (!squadGroups.has(card.signatureSquadId)) squadGroups.set(card.signatureSquadId, []);
+        squadGroups.get(card.signatureSquadId).push(card);
+      });
+      squadGroups.forEach(squadCards => {
+        const warlord = squadCards.find(card => card.nativeCornerboardEligible);
+        const squadCardIds = squadCards.map(card => card.id);
+        squadCards.forEach(card => {
+          card.signatureWarlordId = warlord?.id || '';
+          card.signatureSquadCardIds = squadCardIds.filter(id => id !== card.id);
+        });
+      });
+      cards.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      if (cards.length === 0) {
+        throw new Error('Conquest card source returned no valid card records.');
+      }
+
+      state.apiCaches.conquest = cards;
+      idbSetDataset('norm_conquest_v2', cards);
+      return cards;
+    }
+
+    function decodeWarpforgeText(value) {
+      return new DOMParser()
+        .parseFromString(String(value ?? ''), 'text/html')
+        .documentElement.textContent.trim();
+    }
+
+    function normalizeWarpforgeCard(raw, index) {
+      const readNumber = value => value !== undefined && value !== null && String(value).trim() !== '' && Number.isFinite(Number(value))
+        ? Number(value)
+        : null;
+      const rawId = String(raw.id ?? `card-${index + 1}`).trim();
+      const name = decodeWarpforgeText(raw.name) || `Warpforge Card ${index + 1}`;
+      const sourceImageUrl = String(raw.image || '').trim();
+      const faction = decodeWarpforgeText(raw.faction);
+      const army = decodeWarpforgeText(raw.army);
+      const imageFileName = sourceImageUrl.split(/[/?#]/).pop();
+      const imageUrl = sourceImageUrl.startsWith('https://warpforge-deck.com/img/CardImages/') && faction && army && imageFileName
+        ? `https://warpforge-deck.com/img/CardImages/${encodeURIComponent(faction)}/${encodeURIComponent(army.replace(/\s+/g, ''))}/${imageFileName}`
+        : sourceImageUrl;
+      const imageFile = imageFileName.toLowerCase();
+      const imageType = imageFile.match(/_(warlord|war|strat|offensive|inf|veh|mon|monster|drone|battlesuit)_/)?.[1] || '';
+      const type = imageType === 'war' || imageType === 'warlord'
+        ? 'Warlord'
+        : imageType === 'strat' || imageType === 'offensive'
+          ? 'Stratagem'
+          : 'Troop';
+      const traitDetails = Array.isArray(raw.traits)
+        ? raw.traits.map(trait => ({
+          name: decodeWarpforgeText(trait?.name || trait?.trait?.name).toLowerCase(),
+          value: decodeWarpforgeText(trait?.value ?? trait?.pivot?.value),
+          text: decodeWarpforgeText(trait?.text ?? trait?.pivot?.text)
+        })).filter(trait => trait.name)
+        : [];
+      const traits = traitDetails.map(trait => [trait.name, trait.value, trait.text].filter(Boolean).join(' '));
+      const cost = readNumber(raw.cost);
+      const meleeAttack = readNumber(raw.melee_attack);
+      const rangedAttack = readNumber(raw.range_attack);
+      const health = readNumber(raw.max_health);
+      const armour = readNumber(raw.armour);
+      const rarity = decodeWarpforgeText(raw.rarity) || 'Unknown';
+      const description = decodeWarpforgeText(raw.description);
+      const rarityId = { Common: 1, Rare: 2, Epic: 3, Legendary: 4, Special: 5 }[rarity] || 5;
+      const armyFrameName = army.replace(/\s+/g, '');
+      const frameKind = type === 'Stratagem' ? 'stratagem' : 'troop';
+      const officialCardFrameUrl = faction && armyFrameName
+        ? `https://warpforge-deck.com/img/cardFrame/${encodeURIComponent(faction)}/40k_Cardframe_${frameKind}_${encodeURIComponent(armyFrameName)}_tier1.png`
+        : '';
+      const officialCardMaskUrl = faction && armyFrameName
+        ? `https://warpforge-deck.com/img/cardFrame/${encodeURIComponent(faction)}/40k_Cardframe_${frameKind}_${encodeURIComponent(armyFrameName)}_tier1_mask.png`
+        : '';
+      const artFallbackImageUrl = imageUrl.replace(/_full(?=\.png(?:\.webp)?(?:[?#]|$))/i, '');
+      const unitType = {
+        inf: 'Infantry',
+        veh: 'Vehicle',
+        mon: 'Monster',
+        monster: 'Monster',
+        drone: 'Drone',
+        battlesuit: 'Battlesuit'
+      }[imageType] || '';
+      const rawSpellType = decodeWarpforgeText(raw.spell_type || raw.spellType || '');
+      const spellTrait = traitDetails.find(trait => ['offensive', 'defensive'].includes(trait.name));
+      const spellType = imageType === 'offensive'
+        ? 'Offensive'
+        : /^(offensive|defensive)$/i.test(rawSpellType)
+          ? rawSpellType
+          : spellTrait?.name
+            ? spellTrait.name.charAt(0).toUpperCase() + spellTrait.name.slice(1)
+            : '';
+      const stats = [
+        `Energy ${cost ?? '-'}`,
+        meleeAttack !== null && `Melee ${meleeAttack}`,
+        rangedAttack !== null && `Ranged ${rangedAttack}`,
+        health !== null && `HP ${health}`,
+        armour !== null && `Armour ${armour}`
+      ].filter(Boolean);
+
+      const card = {
+        id: `warpforge_${rawId.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`,
+        sourceGame: 'WARPFORGE',
+        name,
+        category: type === 'Warlord'
+          ? 'Hero / Leader'
+          : type === 'Troop'
+            ? 'Creature / Entity'
+            : 'Spell / Action',
+        colorText: [faction, army].filter(Boolean).join(' · ') || 'Neutral',
+        rarity,
+        rarityId,
+        numericCost: Math.max(0, cost ?? 0),
+        hasPrintedCost: cost !== null && cost >= 0,
+        atkNum: meleeAttack,
+        defNum: health,
+        originalYear: 2023,
+        isDigitalOnly: true,
+        statsText: stats.join(' · ') || type,
+        typeLine: `${type}${traits.length ? ` — ${traits.join(', ')}` : ''}`,
+        rulesText: description || 'No rules text available.',
+        typeCode: type,
+        artImageUrl: imageUrl,
+        artFallbackImageUrl,
+        officialCardFrameUrl,
+        officialCardMaskUrl,
+        faction,
+        army,
+        traits: traits.join(', '),
+        traitDetails,
+        unitType,
+        spellType,
+        meleeAttack,
+        rangedAttack,
+        armour,
+        nativeRole: type === 'Warlord' ? 'Warlord' : '',
+        nativeCornerboardEligible: type === 'Warlord',
+        startingDeckSize: 30,
+        startingDeckFractionPercent: getStartingDeckFractionPercent('WARPFORGE'),
+        selectedVersionIdx: 0,
+        versions: [{
+          label: `1st: Warpforge (${rarity})`,
+          setInfo: `Warhammer 40,000: Warpforge (${faction || army || 'All factions'})`,
+          year: 2023,
+          imageUrl,
+          artImageUrl: imageUrl,
+          artFallbackImageUrl,
+          officialCardFrameUrl,
+          officialCardMaskUrl
+        }]
+      };
+      card.selectedVersionIdx = getPreferredVersionIdx(card);
+      return card;
+    }
+
+    async function getCompleteWarpforgePool() {
+      if (state.apiCaches.warpforge && state.apiCaches.warpforge.length > 0) return state.apiCaches.warpforge;
+      const fromIdb = await idbGetDataset('norm_warpforge_v4');
+      if (Array.isArray(fromIdb) && fromIdb.length > 0) {
+        state.apiCaches.warpforge = fromIdb;
+        return fromIdb;
+      }
+
+      const metadata = await fetchWithCorsMirrorFallback([
+        'https://raw.githubusercontent.com/dragogodev/cgs/master/Warpforge/cgs.json',
+        'https://cdn.jsdelivr.net/gh/dragogodev/cgs@master/Warpforge/cgs.json'
+      ]);
+      if (!metadata || typeof metadata.allCardsUrl !== 'string' || typeof metadata.cardDataIdentifier !== 'string') {
+        throw new Error('Warpforge metadata did not include a valid card-data URL and identifier.');
+      }
+
+      const data = await fetchWithCorsMirrorFallback([
+        metadata.allCardsUrl,
+        'https://cdn.jsdelivr.net/gh/dragogodev/cgs@master/Warpforge/AllCards.json'
+      ]);
+      const rawCards = data?.[metadata.cardDataIdentifier];
+      if (!Array.isArray(rawCards)) {
+        throw new Error('Warpforge card data did not include the expected cards array.');
+      }
+
+      const cards = rawCards
+        .filter(raw => raw && typeof raw === 'object' && raw.id)
+        .map(normalizeWarpforgeCard)
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      if (cards.length === 0) {
+        throw new Error('Warpforge card source returned no valid card records.');
+      }
+
+      state.apiCaches.warpforge = cards;
+      idbSetDataset('norm_warpforge_v4', cards);
+      return cards;
+    }
+
     // =========================================================================
     // 10. UNIFIED SCRYFALL & SWUDB SEARCH SYNTAX PARSER ACROSS ALL GAMES
     // =========================================================================
@@ -4284,6 +4843,16 @@
       } else if (gameId === 'FAB') {
         const pool = await getCompleteFabPool();
         rawResults = pool.filter(c => cardMatchesUnifiedSyntax(c, clauses));
+      } else if (gameId === 'CONQUEST') {
+        const pool = await getCompleteConquestPool();
+        rawResults = pool
+          .filter(c => cardMatchesUnifiedSyntax(c, clauses))
+          .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      } else if (gameId === 'WARPFORGE') {
+        const pool = await getCompleteWarpforgePool();
+        rawResults = pool
+          .filter(c => cardMatchesUnifiedSyntax(c, clauses))
+          .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
       } else {
         try {
           if (gameId === 'MTG') {
@@ -4484,7 +5053,6 @@
       }
 
       grid.innerHTML = visibleCards.map((card, index) => {
-        const theme = getBadgeStyleForGame(card.sourceGame);
         const versions = card.versions || [{ label: '1st: Original Printing' }];
         const activeIdx = Math.min(card.versions.length - 1, Math.max(0, Number(card.searchVersionIdx) || 0));
         const bookmarked = isCardBookmarked(card);
@@ -4493,9 +5061,7 @@
           <div class="group relative bg-transparent border border-abyss-700 hover:border-starlight-300/70 rounded-xl overflow-hidden flex flex-col shadow-md transition">
             <div class="relative tcg-aspect w-full bg-transparent overflow-hidden cursor-pointer" data-inspect-search-idx="${index}">
               ${renderCardVisualHtml(card, '', activeIdx)}
-              <span style="${theme.badgeStyle}" class="absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider border shadow-md">
-                ${escapeXml(card.sourceGame)}
-              </span>
+              ${renderGameBadge(card.sourceGame, 'absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider shadow-md')}
               <button type="button" data-bookmark-search-idx="${index}" title="${bookmarked ? 'Remove Bookmark' : 'Bookmark Card (Without Adding to Deck)'}" class="absolute top-1.5 right-1.5 z-10 w-7 h-7 rounded-lg bg-abyss-950/90 hover:bg-abyss-800 border ${bookmarked ? 'border-starlight-300 text-starlight-300' : 'border-abyss-600 text-slate-300'} font-bold text-sm flex items-center justify-center shadow transition cursor-pointer">
                 ${bookmarked ? '★' : '☆'}
               </button>
@@ -5038,7 +5604,10 @@
         }
       }
 
-      const distinctGames = new Set(archiveCards.map(c => c.sourceGame));
+      const distinctGames = new Set(archiveCards
+        .filter(card => !(getCardZone(card) === 'commandZone' &&
+          card.nativeCornerboardEligible))
+        .map(card => card.sourceGame));
       const thresh = Number(format.crossGameTaxThreshold) || 0;
       const perExtra = Number(format.crossGameTaxPerExtraGame) || 0;
       if (format.id !== 'ouroboros' && thresh > 0 && perExtra > 0 && distinctGames.size > thresh) {
@@ -5197,7 +5766,7 @@
               ? config.gamePointValues[game.id]
               : 0;
             return `<div class="grid grid-cols-[1fr_5.5rem_5.5rem] items-center gap-2 rounded-lg bg-abyss-950 border border-abyss-700 p-2">
-              <span class="text-xs font-semibold text-starlight-100" title="${escapeXml(game.fullName)}">${escapeXml(game.label)}</span>
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-starlight-100" title="${escapeXml(game.fullName)}">${renderGameLogo(game.id, 'h-4 w-4')}${escapeXml(game.label)}</span>
               <label class="text-[9px] text-slate-400">Record
                 <input type="number" min="1" data-game-record-value="${game.id}" value="${recordValue ?? ''}" aria-label="${escapeXml(game.label)} Record value" class="mt-1 w-full bg-abyss-900 border border-abyss-600 rounded px-1.5 py-1 text-xs font-mono text-starlight-100" />
               </label>
@@ -5727,11 +6296,10 @@
 
       const grid = document.getElementById('sampleHandCardsGrid');
       grid.innerHTML = state.sampleHandCards.map((c, idx) => {
-        const theme = getBadgeStyleForGame(c.sourceGame);
         return `
           <div data-sample-hand-idx="${idx}" title="${escapeXml(c.name)} [${escapeXml(c.sourceGame)}]" class="relative tcg-aspect rounded-xl overflow-hidden bg-transparent border border-abyss-600 hover:border-sky-300 shadow-md cursor-pointer transition hover:scale-105">
             ${renderCardVisualHtml(c)}
-            <span style="${theme.badgeStyle}" class="absolute top-1 left-1 z-10 px-1.5 py-0.2 rounded text-[8px] font-mono font-extrabold border">${escapeXml(c.sourceGame)}</span>
+            ${renderGameBadge(c.sourceGame, 'absolute top-1 left-1 z-10 px-1.5 py-0.2 rounded text-[8px] font-mono font-extrabold')}
           </div>
         `;
       }).join('');
@@ -5827,7 +6395,6 @@
     }
 
     function buildSpoilerCardTile(card) {
-      const theme = getBadgeStyleForGame(card.sourceGame);
       const badgeVisibility = state.showOverlayBadges ? '' : 'opacity-0 group-hover:opacity-100';
       const activeFmt = getActiveFormat();
       const cardPts = computeSingleCardEntryPoints(card, activeFmt);
@@ -5848,9 +6415,7 @@
               ? `<div class="card-illegal-stripes" role="img" aria-label="Illegal in ${escapeXml(activeFmt.name)}: ${escapeXml(cardFormatViolationText)}"></div>`
               : ''}
 
-            <span style="${theme.badgeStyle}" class="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold uppercase tracking-wider border shadow-md transition-opacity ${badgeVisibility}">
-              ${escapeXml(card.sourceGame)}
-            </span>
+            ${renderGameBadge(card.sourceGame, `absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold uppercase tracking-wider shadow-md transition-opacity ${badgeVisibility}`)}
 
             <div class="absolute top-2 right-2 flex items-center gap-1 transition-opacity ${badgeVisibility}">
               ${cardPts > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-purple-950/95 border border-purple-400/60 text-purple-200 font-mono text-[10px] font-bold shadow">${cardPts}p</span>` : ''}
@@ -5999,13 +6564,12 @@
               </thead>
               <tbody class="divide-y divide-abyss-800 text-xs">
                 ${sortedCards.map(card => {
-                  const theme = getBadgeStyleForGame(card.sourceGame);
                   const ver = getActiveVersion(card);
                   const tags = card.tags || [];
                   return `
                     <tr class="hover:bg-abyss-850/90 transition">
                       <td class="py-2.5 px-4 font-mono font-bold text-starlight-300">${card.quantity}x</td>
-                      <td class="py-2.5 px-3"><span style="${theme.badgeStyle}" class="px-2 py-0.5 rounded font-mono text-[10px] font-extrabold border">${escapeXml(card.sourceGame)}</span></td>
+                      <td class="py-2.5 px-3">${renderGameBadge(card.sourceGame, 'px-2 py-0.5 rounded font-mono text-[10px] font-extrabold')}</td>
                       <td class="py-2.5 px-3 cursor-pointer" data-inspect-deck-id="${escapeXml(card.id)}">
                         <div class="font-semibold text-starlight-50 hover:text-starlight-300">${escapeXml(card.name)}</div>
                         <div class="text-[10px] font-mono text-slate-400">${escapeXml(ver.label)}</div>
@@ -6118,14 +6682,11 @@
 
       emptyMsg.classList.add('hidden');
       grid.innerHTML = state.bookmarkedCards.map((card, idx) => {
-        const theme = getBadgeStyleForGame(card.sourceGame);
         return `
           <div class="group relative bg-transparent border border-starlight-300/40 hover:border-starlight-300 rounded-xl overflow-hidden flex flex-col shadow-md transition">
             <div class="relative tcg-aspect w-full bg-transparent overflow-hidden cursor-pointer" data-inspect-bookmark-idx="${idx}">
               ${renderCardVisualHtml(card)}
-              <span style="${theme.badgeStyle}" class="absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded text-[10px] font-mono font-extrabold border shadow">
-                ${escapeXml(card.sourceGame)}
-              </span>
+              ${renderGameBadge(card.sourceGame, 'absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded text-[10px] font-mono font-extrabold shadow')}
               <button type="button" data-unbookmark-idx="${idx}" title="Remove Bookmark" class="absolute top-1.5 right-1.5 z-10 w-7 h-7 rounded-lg bg-abyss-950/90 hover:bg-rose-600 border border-starlight-300 text-starlight-300 hover:text-white font-bold text-sm flex items-center justify-center shadow transition cursor-pointer">
                 ★
               </button>
@@ -7115,7 +7676,10 @@
             checked ? 'shadow-sm' : 'bg-abyss-950 text-slate-400 border-abyss-700 hover:text-starlight-100'
           }">
             <span>${checked ? '✓' : '+'}</span>
-            <span>${escapeXml(src.label)}</span>
+            <span class="inline-flex items-center gap-1">
+              ${renderGameLogo(src.id)}
+              <span>${escapeXml(src.label)}</span>
+            </span>
           </button>
         `;
       }).join('');
