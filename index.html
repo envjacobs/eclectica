@@ -1964,22 +1964,34 @@
       for (let offset = 0; offset < compressedBytes.length; offset += 0x8000) {
         binary += String.fromCharCode(...compressedBytes.subarray(offset, offset + 0x8000));
       }
-      const base64 = btoa(binary);
-      if (base64.length > 1000000) {
-        throw new Error('Compressed account data still exceeds the safe Firestore document size.');
-      }
-      return base64;
+      return btoa(binary);
     }
 
-    async function decodeCloudState(data) {
+    async function decodeCloudState(data, uid) {
       if (data.stateDataEncoding !== CLOUD_STATE_ENCODING) return data;
-      if (typeof data.stateData !== 'string') {
-        throw new Error('The saved cloud profile is missing its compressed state.');
-      }
       if (typeof DecompressionStream === 'undefined') {
         throw new Error('This browser does not support compressed cloud sync.');
       }
-      const binary = atob(data.stateData);
+      let base64;
+      if (Number.isSafeInteger(data.stateChunkCount) && data.stateChunkCount > 0) {
+        if (!uid) throw new Error('The saved cloud profile is missing its account identifier.');
+        const chunks = [];
+        for (let index = 0; index < data.stateChunkCount; index++) {
+          const chunkRef = doc(db, 'users', uid, 'cloudStateChunks', `chunk_${index}`);
+          const chunkSnap = await getDoc(chunkRef);
+          if (!chunkSnap.exists() || typeof chunkSnap.data().data !== 'string') {
+            throw new Error(`The saved cloud profile is missing chunk ${index + 1} of ${data.stateChunkCount}.`);
+          }
+          chunks.push(chunkSnap.data().data);
+        }
+        base64 = chunks.join('');
+      } else {
+        if (typeof data.stateData !== 'string') {
+          throw new Error('The saved cloud profile is missing its compressed state.');
+        }
+        base64 = data.stateData;
+      }
+      const binary = atob(base64);
       const compressedBytes = new Uint8Array(binary.length);
       for (let index = 0; index < binary.length; index++) {
         compressedBytes[index] = binary.charCodeAt(index);
@@ -2024,12 +2036,35 @@
           recordPointConfig: JSON.parse(JSON.stringify(state.recordPointConfig)),
           bookmarkedCards: JSON.parse(JSON.stringify(state.bookmarkedCards))
         };
+        const encodedState = await encodeCloudState(cloudState);
+        const CLOUD_CHUNK_SIZE = 700000;
+        let stateChunkCount = 0;
+        if (encodedState.length > CLOUD_CHUNK_SIZE) {
+          stateChunkCount = Math.ceil(encodedState.length / CLOUD_CHUNK_SIZE);
+          for (let index = 0; index < stateChunkCount; index++) {
+            const chunk = encodedState.slice(index * CLOUD_CHUNK_SIZE, (index + 1) * CLOUD_CHUNK_SIZE);
+            await setDoc(doc(db, 'users', user.uid, 'cloudStateChunks', `chunk_${index}`), { data: chunk });
+          }
+        }
+
+        let previousChunkCount = 0;
+        try {
+          const existingSnap = await getDoc(userRef);
+          if (existingSnap.exists()) {
+            const existingCount = existingSnap.data().stateChunkCount;
+            if (Number.isSafeInteger(existingCount) && existingCount > 0) previousChunkCount = existingCount;
+          }
+        } catch (error) {
+          console.warn('Could not read previous cloud chunk count:', error);
+        }
+
         const payload = {
           email: user.email || '',
           displayName: user.displayName || '',
           username: user.displayName || user.email?.split('@')[0] || 'Player',
           stateDataEncoding: CLOUD_STATE_ENCODING,
-          stateData: await encodeCloudState(cloudState),
+          stateData: stateChunkCount > 0 ? deleteField() : encodedState,
+          stateChunkCount: stateChunkCount > 0 ? stateChunkCount : deleteField(),
           activeDeckId: deleteField(),
           activeFormatId: deleteField(),
           decks: deleteField(),
@@ -2044,6 +2079,15 @@
         };
         if (state.currentUser?.uid !== user.uid || !state.cloudUserStateReady) return;
         await setDoc(userRef, payload, { merge: true });
+        if (previousChunkCount > stateChunkCount) {
+          for (let index = stateChunkCount; index < previousChunkCount; index++) {
+            try {
+              await deleteDoc(doc(db, 'users', user.uid, 'cloudStateChunks', `chunk_${index}`));
+            } catch (error) {
+              console.warn(`Could not delete old cloud chunk ${index}:`, error);
+            }
+          }
+        }
         if (state.currentUser?.uid === user.uid) {
           state.lastCloudSyncError = null;
           setCloudSyncIndicator('synced', 'Synced to Cloud');
@@ -2134,7 +2178,7 @@
         const snap = await getDoc(userRef);
         if (state.currentUser?.uid !== user.uid) return;
         if (snap.exists()) {
-          const cloudData = await decodeCloudState(snap.data());
+          const cloudData = await decodeCloudState(snap.data(), user.uid);
           if (state.currentUser?.uid !== user.uid) return;
           applyCloudPayloadToState(cloudData);
         }
