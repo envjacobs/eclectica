@@ -2202,22 +2202,29 @@
       document.getElementById('signOutBtn').classList.toggle('hidden', state.activePage !== 'home');
       const username = (user.displayName || user.email?.split('@')[0] || 'Player').trim();
       setCloudSyncIndicator('syncing', 'Loading Cloud...');
+      let cloudLoadStage = 'checking account profile';
 
       try {
-        if (!user.displayName) await updateProfile(user, { displayName: username });
+        if (!user.displayName) {
+          cloudLoadStage = 'updating Firebase account profile';
+          await updateProfile(user, { displayName: username });
+        }
         if (state.currentUser?.uid !== user.uid) return;
         state.currentUser = user;
         document.getElementById('authUserLabel').textContent = `${username}${isAdministrator() ? ' · Admin' : ''}`;
         syncAllViews();
         const userRef = doc(db, 'users', user.uid);
+        cloudLoadStage = 'reading your Firestore profile document';
         const snap = await getDocWithRetry(userRef);
         if (state.currentUser?.uid !== user.uid) return;
         if (snap.exists()) {
+          cloudLoadStage = 'unpacking your saved cloud state';
           const cloudData = await decodeCloudState(snap.data(), user.uid);
           if (state.currentUser?.uid !== user.uid) return;
           applyCloudPayloadToState(cloudData);
         }
         const sharedFormatRef = doc(db, 'sharedFormats', 'ouroboros');
+        cloudLoadStage = 'loading the shared format';
         try {
           const sharedFormatSnap = await getDocWithRetry(sharedFormatRef);
           if (state.currentUser?.uid !== user.uid) return;
@@ -2251,13 +2258,14 @@
         if (state.currentUser?.uid !== user.uid) return;
         state.cloudUserStateReady = true;
         saveLocalCacheOnly();
+        cloudLoadStage = 'starting cloud sync';
         await pushCurrentStateToFirestore();
       } catch (err) {
         if (state.currentUser?.uid !== user.uid) return;
-        console.error('Error loading user cloud document:', err);
+        console.error(`Cloud profile load failed during ${cloudLoadStage}:`, err);
         const detail = formatCloudNetworkError(err);
         setCloudSyncIndicator('error', 'Cloud Load Error', detail);
-        showToast(`Could not load cloud profile: ${detail}`, 'error');
+        showToast(`Could not ${cloudLoadStage}: ${detail}`, 'error');
       }
     }
 
