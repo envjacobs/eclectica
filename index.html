@@ -2228,6 +2228,38 @@
       throw lastError;
     }
 
+    async function loadSharedFormatSettings(user) {
+      const sharedFormatRef = doc(db, 'sharedFormats', 'ouroboros');
+      try {
+        const sharedFormatSnap = await getDocWithRetry(sharedFormatRef);
+        if (state.currentUser?.uid !== user.uid || !sharedFormatSnap.exists()) return;
+        const sharedData = sharedFormatSnap.data();
+        const sharedFormat = sharedData.format;
+        if (sharedFormat && sharedFormat.id === 'ouroboros') {
+          const formatIdx = state.formats.findIndex(format => format.id === 'ouroboros');
+          if (formatIdx === -1) state.formats.unshift(normalizeFormat(sharedFormat));
+          else state.formats[formatIdx] = normalizeFormat(sharedFormat);
+          saveLocalCacheOnly();
+          syncAllViews();
+        }
+        const sharedSettings = sharedData.orientationMetronSettings;
+        if (sharedSettings && typeof sharedSettings === 'object' && !Array.isArray(sharedSettings)) {
+          state.orientationMetronSettings = sharedSettings;
+          saveLocalCacheOnly();
+          syncAllViews();
+        }
+        if (sharedData.recordPointConfig && typeof sharedData.recordPointConfig === 'object') {
+          state.recordPointConfig = normalizeRecordPointConfig(sharedData.recordPointConfig);
+          saveLocalCacheOnly();
+          syncAllViews();
+        }
+      } catch (error) {
+        if (state.currentUser?.uid !== user.uid) return;
+        console.error('Shared Ouroboros format could not be loaded:', error);
+        showToast('Ouroboros shared settings are unavailable; check Firestore read rules.', 'error');
+      }
+    }
+
     async function handleUserSignedIn(user) {
       state.currentUser = user;
       state.cloudUserStateReady = false;
@@ -2262,44 +2294,16 @@
           if (state.currentUser?.uid !== user.uid) return;
           applyCloudPayloadToState(cloudData);
         }
-        const sharedFormatRef = doc(db, 'sharedFormats', 'ouroboros');
         cloudLoadStage = 'loading the shared format';
-        try {
-          const sharedFormatSnap = await getDocWithRetry(sharedFormatRef);
-          if (state.currentUser?.uid !== user.uid) return;
-          if (sharedFormatSnap.exists()) {
-            const sharedData = sharedFormatSnap.data();
-            const sharedFormat = sharedData.format;
-            if (sharedFormat && sharedFormat.id === 'ouroboros') {
-              const formatIdx = state.formats.findIndex(format => format.id === 'ouroboros');
-              if (formatIdx === -1) state.formats.unshift(normalizeFormat(sharedFormat));
-              else state.formats[formatIdx] = normalizeFormat(sharedFormat);
-              saveLocalCacheOnly();
-              syncAllViews();
-            }
-            const sharedSettings = sharedData.orientationMetronSettings;
-            if (sharedSettings && typeof sharedSettings === 'object' && !Array.isArray(sharedSettings)) {
-              state.orientationMetronSettings = sharedSettings;
-              saveLocalCacheOnly();
-              syncAllViews();
-            }
-            if (sharedData.recordPointConfig && typeof sharedData.recordPointConfig === 'object') {
-              state.recordPointConfig = normalizeRecordPointConfig(sharedData.recordPointConfig);
-              saveLocalCacheOnly();
-              syncAllViews();
-            }
-          }
-        } catch (error) {
-          if (state.currentUser?.uid !== user.uid) return;
-          console.error('Shared Ouroboros format could not be loaded:', error);
-          showToast('Ouroboros shared settings are unavailable; check Firestore read rules.', 'error');
-        }
+        await loadSharedFormatSettings(user);
         if (state.currentUser?.uid !== user.uid) return;
         state.cloudUserStateReady = true;
         saveLocalCacheOnly();
         cloudLoadStage = 'starting cloud sync';
         await pushCurrentStateToFirestore();
       } catch (err) {
+        if (state.currentUser?.uid !== user.uid) return;
+        if (!state.cloudUserStateReady) await loadSharedFormatSettings(user);
         if (state.currentUser?.uid !== user.uid) return;
         console.error(`Cloud profile load failed during ${cloudLoadStage}:`, err);
         const detail = formatCloudNetworkError(err, cloudLoadStage);
