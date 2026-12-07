@@ -8629,13 +8629,16 @@
 
       document.getElementById('downloadAllDecksJsonBtn').addEventListener('click', () => {
         const blob = new Blob([JSON.stringify({
+          activeDeckId: state.activeDeckId,
           decks: state.decks,
+          activeFormatId: state.activeFormatId,
           formats: state.formats,
           customCardPool: state.customCardPool,
           customCardVersions: state.customCardVersions,
           preferredVersions: state.preferredVersions,
           orientationMetronSettings: state.orientationMetronSettings,
-          recordPointConfig: state.recordPointConfig
+          recordPointConfig: state.recordPointConfig,
+          bookmarkedCards: state.bookmarkedCards
         }, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -8656,7 +8659,9 @@
             if (Array.isArray(imported.decks)) {
               state.decks = imported.decks.map(normalizeDeck);
               if (state.decks.length === 0) state.decks = buildInitialDeckslots();
-              state.activeDeckId = state.decks[0]?.id;
+              state.activeDeckId = imported.activeDeckId && state.decks.some(deck => deck.id === imported.activeDeckId)
+                ? imported.activeDeckId
+                : state.decks[0]?.id;
               if (Array.isArray(imported.formats)) {
                 if (isAdministrator()) {
                   state.formats = imported.formats.map(normalizeFormat);
@@ -8665,8 +8670,12 @@
                   state.formats = imported.formats.filter(format => format.id !== 'ouroboros').map(normalizeFormat);
                   if (currentCoreFormat) state.formats.unshift(currentCoreFormat);
                 }
+                state.activeFormatId = imported.activeFormatId && state.formats.some(format => format.id === imported.activeFormatId)
+                  ? imported.activeFormatId
+                  : state.formats[0]?.id;
               }
               if (Array.isArray(imported.customCardPool)) state.customCardPool = imported.customCardPool;
+              if (Array.isArray(imported.bookmarkedCards)) state.bookmarkedCards = imported.bookmarkedCards;
               if (imported.customCardVersions && typeof imported.customCardVersions === 'object' && !Array.isArray(imported.customCardVersions)) {
                 state.customCardVersions = imported.customCardVersions;
               }
