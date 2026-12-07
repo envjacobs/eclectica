@@ -1979,7 +1979,10 @@
         const chunks = [];
         for (let index = 0; index < data.stateChunkCount; index++) {
           onStage(`reading cloud-state chunk ${index + 1} of ${data.stateChunkCount}`);
-          const chunkRef = doc(db, 'users', uid, 'cloudStateChunks', `chunk_${index}`);
+          const chunkId = typeof data.stateChunkVersion === 'string' && data.stateChunkVersion
+            ? `chunk_${data.stateChunkVersion}_${index}`
+            : `chunk_${index}`;
+          const chunkRef = doc(db, 'users', uid, 'cloudStateChunks', chunkId);
           const chunkSnap = await getDocWithRetry(chunkRef);
           if (!chunkSnap.exists() || typeof chunkSnap.data().data !== 'string') {
             throw new Error(`The saved cloud profile is missing chunk ${index + 1} of ${data.stateChunkCount}.`);
@@ -2045,20 +2048,25 @@
         const encodedState = await encodeCloudState(cloudState);
         const CLOUD_CHUNK_SIZE = 700000;
         let stateChunkCount = 0;
+        let stateChunkVersion = '';
         if (encodedState.length > CLOUD_CHUNK_SIZE) {
           stateChunkCount = Math.ceil(encodedState.length / CLOUD_CHUNK_SIZE);
+          stateChunkVersion = crypto.randomUUID();
           for (let index = 0; index < stateChunkCount; index++) {
             const chunk = encodedState.slice(index * CLOUD_CHUNK_SIZE, (index + 1) * CLOUD_CHUNK_SIZE);
-            await setDoc(doc(db, 'users', user.uid, 'cloudStateChunks', `chunk_${index}`), { data: chunk });
+            await setDoc(doc(db, 'users', user.uid, 'cloudStateChunks', `chunk_${stateChunkVersion}_${index}`), { data: chunk });
           }
         }
 
         let previousChunkCount = 0;
+        let previousChunkVersion = '';
         try {
           const existingSnap = await getDoc(userRef);
           if (existingSnap.exists()) {
-            const existingCount = existingSnap.data().stateChunkCount;
+            const existingData = existingSnap.data();
+            const existingCount = existingData.stateChunkCount;
             if (Number.isSafeInteger(existingCount) && existingCount > 0) previousChunkCount = existingCount;
+            if (typeof existingData.stateChunkVersion === 'string') previousChunkVersion = existingData.stateChunkVersion;
           }
         } catch (error) {
           console.warn('Could not read previous cloud chunk count:', error);
@@ -2071,6 +2079,7 @@
           stateDataEncoding: CLOUD_STATE_ENCODING,
           stateData: stateChunkCount > 0 ? deleteField() : encodedState,
           stateChunkCount: stateChunkCount > 0 ? stateChunkCount : deleteField(),
+          stateChunkVersion: stateChunkCount > 0 ? stateChunkVersion : deleteField(),
           activeDeckId: deleteField(),
           activeFormatId: deleteField(),
           decks: deleteField(),
@@ -2085,12 +2094,30 @@
         };
         if (state.currentUser?.uid !== user.uid || !state.cloudUserStateReady) return;
         await setDoc(userRef, payload, { merge: true });
-        if (previousChunkCount > stateChunkCount) {
-          for (let index = stateChunkCount; index < previousChunkCount; index++) {
-            try {
-              await deleteDoc(doc(db, 'users', user.uid, 'cloudStateChunks', `chunk_${index}`));
-            } catch (error) {
-              console.warn(`Could not delete old cloud chunk ${index}:`, error);
+        if (previousChunkCount > 0) {
+          let profilePointsToNewChunks = false;
+          try {
+            const currentSnap = await getDocWithRetry(userRef);
+            if (currentSnap.exists()) {
+              const currentData = currentSnap.data();
+              profilePointsToNewChunks = stateChunkCount > 0
+                ? currentData.stateChunkVersion === stateChunkVersion &&
+                  currentData.stateChunkCount === stateChunkCount
+                : !Number.isSafeInteger(currentData.stateChunkCount);
+            }
+          } catch (error) {
+            console.warn('Could not verify the current cloud chunk version before cleanup:', error);
+          }
+          if (profilePointsToNewChunks) {
+            for (let index = 0; index < previousChunkCount; index++) {
+              try {
+                const oldChunkId = previousChunkVersion
+                  ? `chunk_${previousChunkVersion}_${index}`
+                  : `chunk_${index}`;
+                await deleteDoc(doc(db, 'users', user.uid, 'cloudStateChunks', oldChunkId));
+              } catch (error) {
+                console.warn(`Could not delete old cloud chunk ${index}:`, error);
+              }
             }
           }
         }
@@ -2162,9 +2189,13 @@
       }
     }
 
-    function formatCloudNetworkError(err) {
+    function formatCloudNetworkError(err, stage = '') {
       const detail = err instanceof Error ? err.message : String(err);
       const code = err && typeof err.code === 'string' ? err.code : '';
+      if (stage === 'decompressing cloud-state data') {
+        const name = err instanceof Error ? err.name : 'Error';
+        return `Saved cloud-state bytes were received, but gzip decompression failed (${name}: ${detail}).`;
+      }
       if (
         code === 'unavailable' ||
         code === 'deadline-exceeded' ||
@@ -2271,7 +2302,7 @@
       } catch (err) {
         if (state.currentUser?.uid !== user.uid) return;
         console.error(`Cloud profile load failed during ${cloudLoadStage}:`, err);
-        const detail = formatCloudNetworkError(err);
+        const detail = formatCloudNetworkError(err, cloudLoadStage);
         setCloudSyncIndicator('error', 'Cloud Load Error', detail);
         showToast(`Cloud load failed while ${cloudLoadStage}: ${detail}`, 'error');
       }
