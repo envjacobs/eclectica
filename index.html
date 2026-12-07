@@ -1967,8 +1967,9 @@
       return btoa(binary);
     }
 
-    async function decodeCloudState(data, uid) {
+    async function decodeCloudState(data, uid, onStage = () => {}) {
       if (data.stateDataEncoding !== CLOUD_STATE_ENCODING) return data;
+      onStage('checking compressed cloud-state support');
       if (typeof DecompressionStream === 'undefined') {
         throw new Error('This browser does not support compressed cloud sync.');
       }
@@ -1977,8 +1978,9 @@
         if (!uid) throw new Error('The saved cloud profile is missing its account identifier.');
         const chunks = [];
         for (let index = 0; index < data.stateChunkCount; index++) {
+          onStage(`reading cloud-state chunk ${index + 1} of ${data.stateChunkCount}`);
           const chunkRef = doc(db, 'users', uid, 'cloudStateChunks', `chunk_${index}`);
-          const chunkSnap = await getDoc(chunkRef);
+          const chunkSnap = await getDocWithRetry(chunkRef);
           if (!chunkSnap.exists() || typeof chunkSnap.data().data !== 'string') {
             throw new Error(`The saved cloud profile is missing chunk ${index + 1} of ${data.stateChunkCount}.`);
           }
@@ -1991,6 +1993,7 @@
         }
         base64 = data.stateData;
       }
+      onStage('decoding compressed cloud-state data');
       const binary = atob(base64);
       const compressedBytes = new Uint8Array(binary.length);
       for (let index = 0; index < binary.length; index++) {
@@ -1998,7 +2001,10 @@
       }
       const source = new Blob([compressedBytes]).stream();
       const decompressedStream = source.pipeThrough(new DecompressionStream('gzip'));
-      return JSON.parse(await new Response(decompressedStream).text());
+      onStage('decompressing cloud-state data');
+      const decompressedText = await new Response(decompressedStream).text();
+      onStage('parsing cloud-state JSON');
+      return JSON.parse(decompressedText);
     }
 
     async function pushCurrentStateToFirestore() {
@@ -2219,7 +2225,9 @@
         if (state.currentUser?.uid !== user.uid) return;
         if (snap.exists()) {
           cloudLoadStage = 'unpacking your saved cloud state';
-          const cloudData = await decodeCloudState(snap.data(), user.uid);
+          const cloudData = await decodeCloudState(snap.data(), user.uid, stage => {
+            cloudLoadStage = stage;
+          });
           if (state.currentUser?.uid !== user.uid) return;
           applyCloudPayloadToState(cloudData);
         }
@@ -2265,7 +2273,7 @@
         console.error(`Cloud profile load failed during ${cloudLoadStage}:`, err);
         const detail = formatCloudNetworkError(err);
         setCloudSyncIndicator('error', 'Cloud Load Error', detail);
-        showToast(`Could not ${cloudLoadStage}: ${detail}`, 'error');
+        showToast(`Cloud load failed while ${cloudLoadStage}: ${detail}`, 'error');
       }
     }
 
