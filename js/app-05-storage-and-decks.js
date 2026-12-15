@@ -216,6 +216,89 @@
       return total;
     }
 
+    function scaleCardsToCount(cards, targetCount) {
+      const currentCount = cards.reduce((total, card) => total + Math.max(0, Math.ceil(Number(card.quantity) || 0)), 0);
+      if (currentCount <= 0 || targetCount <= 0) return [];
+
+      const scaledCards = cards.map((card, index) => {
+        const quantity = Math.max(0, Math.ceil(Number(card.quantity) || 0));
+        const exactQuantity = quantity * targetCount / currentCount;
+        const scaledQuantity = Math.floor(exactQuantity);
+        return {
+          card: { ...card, quantity: scaledQuantity },
+          quantity: scaledQuantity,
+          remainder: exactQuantity - scaledQuantity,
+          index
+        };
+      });
+      let remaining = targetCount - scaledCards.reduce((total, entry) => total + entry.quantity, 0);
+      scaledCards
+        .slice()
+        .sort((a, b) => b.remainder - a.remainder || a.index - b.index)
+        .slice(0, remaining)
+        .forEach(entry => {
+          scaledCards[entry.index].card.quantity += 1;
+        });
+
+      return scaledCards.filter(entry => entry.card.quantity > 0).map(entry => entry.card);
+    }
+
+    function getMainboardRecordCount(cards) {
+      let records = 0;
+      for (const card of cards) {
+        const recordValue = resolveCardRecordValue(card);
+        if (!recordValue) return null;
+        records += recordValue * Math.max(0, Math.ceil(Number(card.quantity) || 0));
+      }
+      return records;
+    }
+
+    function getProjectedArchivePoints(deck, format, mainboardCards) {
+      const otherArchiveCards = getArchiveCards(deck).filter(card => getCardZone(card) !== 'main');
+      const archiveCards = [...otherArchiveCards, ...mainboardCards];
+      const archiveCardCount = getArchiveCardCount({ cards: archiveCards });
+      return archiveCards.reduce(
+        (total, card) => total + computeSingleCardEntryPoints(card, format, archiveCardCount),
+        0
+      );
+    }
+
+    function getOuroborosPointsProjections(deck, format) {
+      const mainboardCards = getDeckZoneCards(deck, 'main');
+      const hundredCardMainboard = scaleCardsToCount(mainboardCards, 100);
+      const hundredCardRecords = getMainboardRecordCount(hundredCardMainboard);
+      const requiredRecords = 25200;
+      const hundredCardScaleFactor = hundredCardRecords > 0
+        ? Math.max(1, requiredRecords / hundredCardRecords)
+        : 0;
+      const proportionalAdditions = hundredCardScaleFactor > 0
+        ? hundredCardMainboard.reduce((total, card) => total +
+          Math.max(0, Math.ceil(card.quantity * hundredCardScaleFactor) - card.quantity), 0)
+        : null;
+      const hundredCardPoints = hundredCardRecords === null
+        ? 'Records not configured'
+        : hundredCardRecords < requiredRecords
+          ? `Not feasible (${hundredCardRecords} / ${requiredRecords} Records; ${proportionalAdditions === null
+            ? 'cannot scale'
+            : `+${proportionalAdditions} proportional cards needed`})`
+          : `${getProjectedArchivePoints(deck, format, hundredCardMainboard)} / ${requiredRecords}`;
+
+      const currentRecords = getMainboardRecordCount(mainboardCards);
+      let proportionalPoints = 'Records not configured';
+      if (currentRecords !== null && currentRecords > 0) {
+        const scaleFactor = Math.max(1, requiredRecords / currentRecords);
+        const proportionalMainboard = mainboardCards.map(card => ({
+          ...card,
+          quantity: Math.ceil(Math.max(0, Number(card.quantity) || 0) * scaleFactor)
+        }));
+        proportionalPoints = `${getProjectedArchivePoints(deck, format, proportionalMainboard)} / ${requiredRecords}`;
+      } else if (currentRecords === 0) {
+        proportionalPoints = 'Cannot reach 25,200 Records';
+      }
+
+      return { hundredCardPoints, proportionalPoints };
+    }
+
     function getCardFormatViolations(card, format) {
       const violations = [];
 
@@ -1034,10 +1117,19 @@
       const deck = getActiveDeck();
       const audit = evaluateDeckAgainstFormat(deck, activeFmt);
 
+      document.getElementById('formatPointsCaption').textContent = activeFmt.id === 'ouroboros' ? 'Current Archive:' : 'Points:';
       const ptsLabel = document.getElementById('formatPointsUsedLabel');
       ptsLabel.textContent = audit.unlimitedPoints ? `${audit.totalPoints} / ∞` : `${audit.totalPoints} / ${audit.pointCap}`;
       const overBudget = !audit.unlimitedPoints && audit.totalPoints > audit.pointCap;
       ptsLabel.className = overBudget ? 'font-bold text-rose-400' : 'font-bold text-emerald-300';
+
+      const projectionsContainer = document.getElementById('ouroborosPointsProjections');
+      projectionsContainer.classList.toggle('hidden', activeFmt.id !== 'ouroboros');
+      if (activeFmt.id === 'ouroboros') {
+        const projections = getOuroborosPointsProjections(deck, activeFmt);
+        document.getElementById('hundredCardPointsLabel').textContent = projections.hundredCardPoints;
+        document.getElementById('proportionalRecordsPointsLabel').textContent = projections.proportionalPoints;
+      }
 
       const statusDot = document.getElementById('formatStatusDot');
       const statusText = document.getElementById('formatStatusSummaryText');

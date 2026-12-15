@@ -534,9 +534,21 @@
               </select>
             </div>
 
-            <div class="flex items-center gap-2 bg-abyss-950 border border-abyss-700 rounded-xl px-3 py-1.5 font-mono text-xs">
-              <span class="text-slate-300">Points:</span>
-              <span id="formatPointsUsedLabel" class="font-bold text-emerald-300">0 / 100</span>
+            <div class="flex flex-col gap-1.5 bg-abyss-950 border border-abyss-700 rounded-xl px-3 py-1.5 font-mono text-xs">
+              <div class="flex items-center gap-2">
+                <span id="formatPointsCaption" class="text-slate-300">Points:</span>
+                <span id="formatPointsUsedLabel" class="font-bold text-emerald-300">0 / 100</span>
+              </div>
+              <div id="ouroborosPointsProjections" class="hidden border-t border-abyss-700 pt-1.5 space-y-1 text-[10px]">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-slate-300">100-card Mainboard (25,200 Records):</span>
+                  <span id="hundredCardPointsLabel" class="font-bold text-purple-200">—</span>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-slate-300">Records filled (current game mix):</span>
+                  <span id="proportionalRecordsPointsLabel" class="font-bold text-purple-200">—</span>
+                </div>
+              </div>
             </div>
 
             <button id="toggleFormatAuditBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-xs font-semibold text-starlight-100 transition cursor-pointer flex items-center gap-1.5">
