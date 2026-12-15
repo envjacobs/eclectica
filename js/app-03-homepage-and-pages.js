@@ -166,7 +166,7 @@
             if (!response.ok) {
               throw new Error(`Scryfall request failed with HTTP ${response.status}.`);
             }
-            return response.json();
+            return readUtf8ResponseJson(response);
           }
         };
 
@@ -560,10 +560,37 @@
       return card;
     }
 
+    function normalizeSwuVariant(raw) {
+      const rawVariant = raw.Variant ?? raw.variant ?? raw.VariantType ?? raw.variantType ?? raw.Finish ?? raw.finish ?? '';
+      const variantText = Array.isArray(rawVariant) ? rawVariant.join(' ') : String(rawVariant || '').trim();
+      const normalizedVariant = variantText.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+      const compactVariant = normalizedVariant.replace(/[^a-z0-9]/g, '');
+      const flagIsSet = value => value === true || value === 1 || ['true', 'yes', '1'].includes(String(value || '').toLowerCase());
+      const isHyperspace = ['h', 'hf'].includes(compactVariant) || compactVariant.includes('hyperspace') ||
+        [raw.Hyperspace, raw.hyperspace, raw.IsHyperspace, raw.isHyperspace].some(flagIsSet);
+      const isFoil = ['f', 'hf'].includes(compactVariant) ||
+        (compactVariant.includes('foil') && !compactVariant.includes('nonfoil')) ||
+        [raw.Foil, raw.foil, raw.IsFoil, raw.isFoil].some(flagIsSet);
+      const variantLabel = variantText || [
+        isHyperspace ? 'Hyperspace' : '',
+        isFoil ? 'Foil' : ''
+      ].filter(Boolean).join(' ') || 'Standard';
+      const variantGroup = normalizedVariant
+        .replace(/\bnon[\s-]*foil\b/g, 'standard')
+        .replace(/\bhyperspace(?:\s*foil)?\b/g, '')
+        .replace(/\b(?:normal|standard)\b/g, '')
+        .replace(/\b(?:standard|foil|hf|h|f)\b/g, '')
+        .replace(/\s+/g, ' ')
+        .trim() || 'standard';
+
+      return { variantLabel, variantGroup, isHyperspace, isFoil };
+    }
+
     function normalizeSwuRawCard(raw) {
       const name = raw.Subtitle ? `${raw.Name}, ${raw.Subtitle}` : (raw.Name || raw.name || 'SWU Card');
       const setCode = (raw.Set || raw.set || 'SOR').toUpperCase();
       const num = String(raw.Number || raw.number || '001').padStart(3, '0');
+      const swuVariant = normalizeSwuVariant(raw);
       const resolveArtUrl = art => art && art.startsWith('/') ? `https://cdn.swu-db.com${art}` : art;
       let imageUrl = resolveArtUrl(raw.FrontArt || raw.frontArt || raw.image_url || '');
       if (!imageUrl) {
@@ -606,9 +633,18 @@
       }
 
       const printingId = `${setCode}:${num}`;
+      const legacyVersionId = `Star Wars: Unlimited (${setCode} #${num})::Original: ${setCode} #${num}`;
+      const versionId = swuVariant.variantGroup === 'standard'
+        ? legacyVersionId
+        : `${legacyVersionId}::${swuVariant.variantGroup}`;
       const version = {
-        id: `Star Wars: Unlimited (${setCode} #${num})::Original: ${setCode} #${num}`,
+        id: versionId,
         printingId,
+        setCode,
+        variantGroup: swuVariant.variantGroup,
+        variantLabel: swuVariant.variantLabel,
+        isHyperspace: swuVariant.isHyperspace,
+        isFoil: swuVariant.isFoil,
         label: `${setCode} #${num}`,
         setInfo: `Star Wars: Unlimited (${setCode} #${num})`,
         year: Number(raw.ReleaseYear || raw.releaseYear || 2024),

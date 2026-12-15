@@ -32,6 +32,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
     const STORAGE_BOOKMARKS_KEY = 'eclectica_bookmarked_cards_v1';
     const IDB_NAME = 'eclectica_card_db_cache_v3';
     const IDB_STORE = 'datasets';
+    const IDB_DATASET_ENCODING_VERSION = 'utf8_v1:';
     const ADMIN_EMAILS = new Set(['envjacobs@gmail.com']);
     const DECK_ZONES = [
       { id: 'main', label: 'Mainboard' },
@@ -188,12 +189,30 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       return {
         ...deck,
         cards,
+        folderId: typeof deck.folderId === 'string' ? deck.folderId : '',
         exemplarFeatureId,
         sampleFeatureCardIds: savedSampleFeatureIds
           .filter(key => key !== exemplarFeatureId && validFeatureKeys.has(key))
           .slice(0, 16),
         featuredCardIds: undefined
       };
+    }
+
+    function normalizeDeckFolder(folder) {
+      if (!folder || typeof folder.id !== 'string' || typeof folder.name !== 'string') return null;
+      const id = folder.id.trim();
+      const name = folder.name.trim();
+      return id && name ? { id, name } : null;
+    }
+
+    function normalizeDeckFolders(folders) {
+      if (!Array.isArray(folders)) return [];
+      const foldersById = new Map();
+      folders.forEach(folder => {
+        const normalized = normalizeDeckFolder(folder);
+        if (normalized) foldersById.set(normalized.id, normalized);
+      });
+      return Array.from(foldersById.values());
     }
 
     function getFeaturedCardKey(card) {
@@ -253,13 +272,21 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       });
     }
 
+    async function readUtf8ResponseText(response) {
+      return new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer());
+    }
+
+    async function readUtf8ResponseJson(response) {
+      return JSON.parse(await readUtf8ResponseText(response));
+    }
+
     async function idbGetDataset(key) {
       const idb = await openCardCacheDb();
       if (!idb) return null;
       return new Promise((resolve) => {
         try {
           const tx = idb.transaction(IDB_STORE, 'readonly');
-          const req = tx.objectStore(IDB_STORE).get(key);
+          const req = tx.objectStore(IDB_STORE).get(`${IDB_DATASET_ENCODING_VERSION}${key}`);
           req.onsuccess = () => resolve(req.result || null);
           req.onerror = () => resolve(null);
         } catch (e) {
@@ -273,7 +300,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       if (!idb) return;
       try {
         const tx = idb.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(value, key);
+        tx.objectStore(IDB_STORE).put(value, `${IDB_DATASET_ENCODING_VERSION}${key}`);
       } catch (e) {
         console.warn('IndexedDB cache write skipped:', e);
       }
@@ -502,6 +529,8 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       formatPointsSortBy: 'alpha_asc',
       formatPageOpen: false,
       viewMode: 'grid',
+      deckFolders: [],
+      deckVaultFolderFilter: 'all',
       deckSortBy: 'alpha_asc',
       groupBy: 'game',
       activeTagFilter: '',
@@ -706,6 +735,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
           activeDeckId: state.activeDeckId,
           activeFormatId: state.activeFormatId,
           decks: compactDecks,
+          deckFolders: state.deckFolders,
           formats: JSON.parse(JSON.stringify(state.formats)),
           customCardPool: JSON.parse(JSON.stringify(state.customCardPool)),
           customCardVersions: JSON.parse(JSON.stringify(state.customCardVersions)),
@@ -752,6 +782,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
           activeDeckId: deleteField(),
           activeFormatId: deleteField(),
           decks: deleteField(),
+          deckFolders: deleteField(),
           formats: deleteField(),
           customCardPool: deleteField(),
           customCardVersions: deleteField(),
@@ -830,6 +861,13 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
             ? data.activeDeckId
             : state.decks[0].id;
         }
+        if (Array.isArray(data.deckFolders)) {
+          state.deckFolders = normalizeDeckFolders(data.deckFolders);
+        }
+        const validFolderIds = new Set(state.deckFolders.map(folder => folder.id));
+        state.decks.forEach(deck => {
+          if (deck.folderId && !validFolderIds.has(deck.folderId)) deck.folderId = '';
+        });
         if (Array.isArray(data.formats) && data.formats.length > 0) {
           state.formats = data.formats.map(normalizeFormat);
           state.activeFormatId = data.activeFormatId && data.formats.some(f => f.id === data.activeFormatId)
@@ -1134,6 +1172,8 @@ Object.assign(window, {
   STORAGE_BOOKMARKS_KEY,
   IDB_NAME,
   IDB_STORE,
+  readUtf8ResponseText,
+  readUtf8ResponseJson,
   ADMIN_EMAILS,
   DECK_ZONES,
   ARCHIVE_ZONE_IDS,
@@ -1151,6 +1191,8 @@ Object.assign(window, {
   getCardZone,
   getDeckZoneCards,
   normalizeDeck,
+  normalizeDeckFolder,
+  normalizeDeckFolders,
   getFeaturedCardKey,
   getDeckFeatureCard,
   getDeckSampleFeatureCards,

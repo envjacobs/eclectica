@@ -109,6 +109,102 @@
       });
     }
 
+    const RAW_CARD_NAME_CACHE_GAME_BY_KEY = Object.freeze({
+      ygo: 'YGO',
+      hs: 'HS',
+      anr: 'ANR',
+      arkham: 'AHC',
+      lotr: 'LOTR',
+      mc: 'MC'
+    });
+
+    function tokenizeCardName(value) {
+      return String(value || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+    }
+
+    function createParasiticCardMatcher(cardNames) {
+      const root = new Map();
+      const singleWordNames = new Set();
+      const seenNames = new Set();
+
+      cardNames.forEach(cardName => {
+        const words = tokenizeCardName(cardName);
+        const canonicalName = words.join(' ');
+        if (!canonicalName || seenNames.has(canonicalName)) return;
+        seenNames.add(canonicalName);
+        if (words.length === 1) {
+          singleWordNames.add(canonicalName);
+          return;
+        }
+
+        let node = root;
+        words.forEach(word => {
+          if (!node.has(word)) node.set(word, new Map());
+          node = node.get(word);
+        });
+        node.set(null, canonicalName);
+      });
+
+      return card => {
+        const selfName = tokenizeCardName(card.name).join(' ');
+        const rulesText = String(card.rulesText || '');
+        const words = tokenizeCardName(rulesText);
+        for (let start = 0; start < words.length; start++) {
+          let node = root;
+          let longestMatchedName = '';
+          for (let cursor = start; cursor < words.length; cursor++) {
+            node = node.get(words[cursor]);
+            if (!node) break;
+            const matchedName = node.get(null);
+            if (matchedName) longestMatchedName = matchedName;
+          }
+          if (longestMatchedName && longestMatchedName !== selfName) return true;
+        }
+
+        const quotedNamePattern = /"([^"]+)"|“([^”]+)”|‘([^’]+)’|(?:^|[^\p{L}\p{N}])'([^']+)'(?=$|[^\p{L}\p{N}])/gu;
+        let quotedName;
+        while ((quotedName = quotedNamePattern.exec(rulesText)) !== null) {
+          const wordsInQuote = tokenizeCardName(quotedName[1] || quotedName[2] || quotedName[3] || quotedName[4]);
+          const canonicalName = wordsInQuote.join(' ');
+          if (wordsInQuote.length === 1 && canonicalName !== selfName && singleWordNames.has(canonicalName)) {
+            return true;
+          }
+        }
+        return false;
+      };
+    }
+
+    function buildParasiticCardMatchers(settledResults) {
+      const namesByGame = new Map();
+      const addCard = (card, fallbackGameId = '', forceFallbackGame = false) => {
+        if (!card || typeof card.name !== 'string') return;
+        const gameId = forceFallbackGame ? fallbackGameId : card.sourceGame || fallbackGameId;
+        const name = card.name.trim();
+        if (!gameId || !name) return;
+        if (!namesByGame.has(gameId)) namesByGame.set(gameId, new Set());
+        namesByGame.get(gameId).add(name);
+      };
+      const addCards = (cards, fallbackGameId = '', forceFallbackGame = false) => {
+        if (Array.isArray(cards)) cards.forEach(card => addCard(card, fallbackGameId, forceFallbackGame));
+      };
+
+      addCards(state.searchResults);
+      addCards(state.bookmarkedCards);
+      addCards(state.customCardPool, 'CUSTOM', true);
+      state.decks.forEach(deck => addCards(deck.cards));
+      Object.entries(state.apiCaches).forEach(([cacheKey, cards]) => {
+        addCards(cards, RAW_CARD_NAME_CACHE_GAME_BY_KEY[cacheKey] || '');
+      });
+      settledResults.forEach(result => {
+        if (result.status === 'fulfilled') addCards(result.value.list);
+      });
+
+      return new Map(Array.from(namesByGame, ([gameId, names]) => [
+        gameId,
+        createParasiticCardMatcher(names)
+      ]));
+    }
+
     // =========================================================================
     // 11. FULL DATABASE FETCHERS + INDEXEDDB PERSISTENT CACHE (STRICTLY ISOLATED)
     // =========================================================================
@@ -121,7 +217,7 @@
       }
       const res = await fetch(url);
       if (!res.ok) return [];
-      const data = await res.json();
+      const data = await readUtf8ResponseJson(res);
       const arr = Array.isArray(data)
         ? data
         : (Array.isArray(data.data) ? data.data : (Array.isArray(data.cards) ? data.cards : Object.values(data.response || {})));
@@ -138,7 +234,7 @@
         try {
           const res = await fetch(u);
           if (!res.ok) continue;
-          const text = await res.text();
+          const text = await readUtf8ResponseText(res);
           if (!text || text.trim().startsWith('<')) continue;
           let parsed = JSON.parse(text);
           // Unwrap allorigins /get wrapper if present
@@ -212,7 +308,7 @@
         try {
           const response = await fetch(url);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const text = await response.text();
+          const text = await readUtf8ResponseText(response);
           if (text.trim() && !text.trim().startsWith('<')) return text;
           throw new Error('response was not CSV text');
         } catch (error) {
@@ -493,10 +589,32 @@
       if (changed) saveAllStateToStorage();
     }
 
+    function getSwuVersionPriority(version) {
+      if (!version.isHyperspace && !version.isFoil) return 0;
+      if (version.isHyperspace && !version.isFoil) return 1;
+      if (!version.isHyperspace && version.isFoil) return 2;
+      return 3;
+    }
+
+    function mergeSwuPrintingVersion(versions, incomingVersion) {
+      const variantGroup = incomingVersion.variantGroup || 'standard';
+      const existingIndex = versions.findIndex(version =>
+        version.setCode === incomingVersion.setCode &&
+        (version.variantGroup || 'standard') === variantGroup
+      );
+      if (existingIndex < 0) {
+        versions.push(incomingVersion);
+        return;
+      }
+      if (getSwuVersionPriority(incomingVersion) < getSwuVersionPriority(versions[existingIndex])) {
+        versions[existingIndex] = incomingVersion;
+      }
+    }
+
     // LIVE SWU Pool: Retrieves the current full card catalog from api.swu-db.com
     async function getCompleteSwuPool() {
       if (state.apiCaches.swu && state.apiCaches.swu.length > 0) return state.apiCaches.swu;
-      const fromIdb = await idbGetDataset('norm_swu_live_v15');
+      const fromIdb = await idbGetDataset('norm_swu_live_v16');
       if (Array.isArray(fromIdb) && fromIdb.length > 0) {
         state.apiCaches.swu = fromIdb;
         return fromIdb;
@@ -515,11 +633,7 @@
           return;
         }
         if (!existing.legacyIds.includes(card.id)) existing.legacyIds.push(card.id);
-        card.versions.forEach(version => {
-          if (!existing.versions.some(existingVersion => existingVersion.id === version.id)) {
-            existing.versions.push(version);
-          }
-        });
+        card.versions.forEach(version => mergeSwuPrintingVersion(existing.versions, version));
       });
 
       const finalSwu = Array.from(grouped.values());
@@ -556,7 +670,7 @@
       const cardsById = new Map(finalSwu.map(card => [card.id, card]));
       migrateSwuCardIds(aliasToCanonical, cardsById);
       state.apiCaches.swu = finalSwu;
-      idbSetDataset('norm_swu_live_v15', finalSwu);
+      idbSetDataset('norm_swu_live_v16', finalSwu);
       return finalSwu;
     }
 
@@ -840,7 +954,7 @@
                 : `q=name:*${encodeURIComponent(nameToken.replace(/"/g, ''))}*`;
               const res = await fetch(`https://api.pokemontcg.io/v2/cards?${qParam}&orderBy=set.releaseDate&pageSize=120`);
               if (res.ok) {
-                const data = await res.json();
+                const data = await readUtf8ResponseJson(res);
                 rawResults = (Array.isArray(data.data) ? data.data : []).map(normalizePokemonCard).filter(c => cardMatchesUnifiedSyntax(c, clauses));
               }
             }
@@ -851,7 +965,7 @@
             const queryTerm = nameToken || 'a';
             const res = await fetch(`https://api.lorcast.com/v0/cards/search?q=${encodeURIComponent(queryTerm)}`);
             if (res.ok) {
-              const data = await res.json();
+              const data = await readUtf8ResponseJson(res);
               rawResults = (Array.isArray(data.results) ? data.results : []).map(normalizeLorcanaCard).filter(c => cardMatchesUnifiedSyntax(c, clauses));
             }
           } else if (gameId === 'ANR') {
@@ -886,6 +1000,7 @@
     async function executeMultiverseSearch() {
       const rawQuery = document.getElementById('cardSearchInput').value.trim();
       const clauses = parseUnifiedSearchQuery(rawQuery);
+      const excludeParasiticCards = document.getElementById('advExcludeParasiticCards').checked;
 
       const explicitGameTokens = clauses.filter(c => c.op === 'FILTER' && (c.field === 'g' || c.field === 'game') && !c.negated);
       let targetGames = Array.from(state.selectedSearchGames);
@@ -917,6 +1032,16 @@
           return { gameId: g, list: Array.isArray(list) ? list : [] };
         })
       );
+      if (excludeParasiticCards) {
+        const parasiticMatchers = buildParasiticCardMatchers(settled);
+        settled.forEach(result => {
+          if (result.status !== 'fulfilled') return;
+          result.value.list = result.value.list.filter(card => {
+            const isParasitic = parasiticMatchers.get(card.sourceGame);
+            return !isParasitic || !isParasitic(card);
+          });
+        });
+      }
       const failedGames = settled
         .map((result, index) => result.status === 'rejected' ? targetGames[index] : null)
         .filter(Boolean);
@@ -962,7 +1087,9 @@
       if (merged.length === 0) {
         statusMsg.textContent = failedGames.length > 0
           ? `Could not load card data. ${failedDetails.join('; ')}`
-          : 'No cards matched your search syntax across the active databases.';
+          : excludeParasiticCards
+            ? 'No cards matched your search after excluding cards that name another card.'
+            : 'No cards matched your search syntax across the active databases.';
         return;
       }
 
@@ -1166,7 +1293,7 @@
       const fetchJson = async (url) => {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
-        return response.json();
+        return readUtf8ResponseJson(response);
       };
       const tasks = [
         ...Array.from({ length: 2 }, (_, index) => ({

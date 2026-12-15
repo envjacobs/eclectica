@@ -16,12 +16,19 @@
     }
 
     function loadDeckStateFromStorage(storageKey) {
+      state.deckFolders = [];
+      state.deckVaultFolderFilter = 'all';
       try {
         const rawDecks = localStorage.getItem(storageKey);
         if (rawDecks) {
           const parsed = JSON.parse(rawDecks);
+          state.deckFolders = normalizeDeckFolders(parsed.deckFolders);
           if (Array.isArray(parsed.decks) && parsed.decks.length > 0) {
             state.decks = parsed.decks.map(normalizeDeck);
+            const validFolderIds = new Set(state.deckFolders.map(folder => folder.id));
+            state.decks.forEach(deck => {
+              if (deck.folderId && !validFolderIds.has(deck.folderId)) deck.folderId = '';
+            });
             state.activeDeckId = parsed.activeDeckId && state.decks.some(deck => deck.id === parsed.activeDeckId)
               ? parsed.activeDeckId
               : state.decks[0].id;
@@ -88,7 +95,11 @@
         const deckStorageKey = state.currentUser
           ? getUserDeckStorageKey(state.currentUser.uid)
           : STORAGE_DECKS_KEY;
-        localStorage.setItem(deckStorageKey, JSON.stringify({ activeDeckId: state.activeDeckId, decks: state.decks }));
+        localStorage.setItem(deckStorageKey, JSON.stringify({
+          activeDeckId: state.activeDeckId,
+          decks: state.decks,
+          deckFolders: state.deckFolders
+        }));
         localStorage.setItem(STORAGE_FORMATS_KEY, JSON.stringify({ activeFormatId: state.activeFormatId, formats: state.formats }));
         localStorage.setItem(STORAGE_CUSTOM_CARDS_KEY, JSON.stringify(state.customCardPool));
         localStorage.setItem(STORAGE_CUSTOM_CARD_VERSIONS_KEY, JSON.stringify(state.customCardVersions));

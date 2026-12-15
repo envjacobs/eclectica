@@ -302,6 +302,14 @@
               <div><code>s:</code>set · <code>r:</code>rarity · <code>is:legendary</code> / <code>is:unit</code> / <code>-</code>negate / <code>OR</code></div>
             </div>
 
+            <label class="flex items-start gap-2 rounded-lg border border-abyss-700 bg-abyss-900 p-2 cursor-pointer">
+              <input id="advExcludeParasiticCards" type="checkbox" class="mt-0.5 accent-starlight-300" />
+              <span>
+                <span class="block text-[11px] font-semibold text-starlight-100">Exclude parasitic cards</span>
+                <span class="block text-[10px] text-slate-300">Hides cards whose rules text names another card in the available game data; shared types, subtypes, and keywords remain eligible.</span>
+              </span>
+            </label>
+
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[10px] text-starlight-200 mb-0.5">Target Specific Game (<code>g:</code>)</label>
@@ -781,6 +789,21 @@
       <button id="vaultAddSlotBtn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-starlight-300 to-amber-500 hover:from-starlight-200 hover:to-amber-400 text-abyss-950 font-bold text-xs shadow transition cursor-pointer">
         + Add Deckslot
       </button>
+    </div>
+
+    <div class="flex flex-wrap items-end justify-between gap-3 bg-abyss-900/70 border border-abyss-700 rounded-2xl p-4">
+      <label class="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-wider text-starlight-200">
+        Show folder
+        <select id="deckVaultFolderFilter" class="min-w-44 rounded-lg border border-abyss-600 bg-abyss-950 px-3 py-2 text-xs normal-case tracking-normal text-starlight-50">
+          <option value="all">All folders</option>
+          <option value="unfiled">Unfiled</option>
+        </select>
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <button id="createDeckFolderBtn" type="button" class="px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer">+ New Folder</button>
+        <button id="renameDeckFolderBtn" type="button" disabled class="px-3 py-2 rounded-lg bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-100 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Rename</button>
+        <button id="deleteDeckFolderBtn" type="button" disabled class="px-3 py-2 rounded-lg bg-abyss-800 hover:bg-rose-700 border border-abyss-600 text-rose-200 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Delete</button>
+      </div>
     </div>
 
     <div id="deckVaultGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
