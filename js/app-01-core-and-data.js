@@ -21,6 +21,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
 
     const STORAGE_DECKS_KEY = 'ecg_multiverse_decks_v5';
     const CLOUD_STATE_ENCODING = 'gzip-base64-v1';
+    const OUROBOROS_MANUAL_POINT_SCALE_VERSION = 2;
     const STORAGE_FORMATS_KEY = 'ecg_multiverse_formats_v5';
     const STORAGE_ORIENTATION_METRON_KEY = 'ecg_orientation_metron_settings_v1';
     const STORAGE_RECORD_POINT_CONFIG_KEY = 'ecg_record_point_config_v1';
@@ -67,6 +68,22 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
         }
       });
       return normalized;
+    }
+
+    function migrateOuroborosManualPointValues(format) {
+      if (Number(format.manualPointScaleVersion) >= OUROBOROS_MANUAL_POINT_SCALE_VERSION) return format;
+      const cardPointOverrides = Object.fromEntries(
+        Object.entries(format.cardPointOverrides || {}).map(([cardId, value]) => {
+          const points = Number(value);
+          const scaledPoints = points * 10;
+          return [cardId, Number.isFinite(scaledPoints) ? scaledPoints : value];
+        })
+      );
+      return {
+        ...format,
+        cardPointOverrides,
+        manualPointScaleVersion: OUROBOROS_MANUAL_POINT_SCALE_VERSION
+      };
     }
 
     function readThemePreference() {
@@ -892,11 +909,22 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
         const sharedData = sharedFormatSnap.data();
         const sharedFormat = sharedData.format;
         if (sharedFormat && sharedFormat.id === 'ouroboros') {
+          const needsManualPointMigration =
+            !(Number(sharedFormat.manualPointScaleVersion) >= OUROBOROS_MANUAL_POINT_SCALE_VERSION);
+          const normalizedSharedFormat = normalizeFormat(sharedFormat);
           const formatIdx = state.formats.findIndex(format => format.id === 'ouroboros');
-          if (formatIdx === -1) state.formats.unshift(normalizeFormat(sharedFormat));
-          else state.formats[formatIdx] = normalizeFormat(sharedFormat);
+          if (formatIdx === -1) state.formats.unshift(normalizedSharedFormat);
+          else state.formats[formatIdx] = normalizedSharedFormat;
           saveLocalCacheOnly();
           syncAllViews();
+          if (needsManualPointMigration && isAdministrator()) {
+            try {
+              await publishSharedFormat(normalizedSharedFormat);
+            } catch (error) {
+              console.error('Ouroboros manual point migration could not be published:', error);
+              showToast(`Could not publish updated Ouroboros point values: ${error.message}`, 'error');
+            }
+          }
         }
         const sharedSettings = sharedData.orientationMetronSettings;
         if (sharedSettings && typeof sharedSettings === 'object' && !Array.isArray(sharedSettings)) {
@@ -1095,6 +1123,7 @@ Object.assign(window, {
   googleProvider,
   STORAGE_DECKS_KEY,
   CLOUD_STATE_ENCODING,
+  OUROBOROS_MANUAL_POINT_SCALE_VERSION,
   STORAGE_FORMATS_KEY,
   STORAGE_ORIENTATION_METRON_KEY,
   STORAGE_RECORD_POINT_CONFIG_KEY,
@@ -1111,6 +1140,7 @@ Object.assign(window, {
   DEFAULT_GAME_RECORD_VALUES,
   createDefaultRecordPointConfig,
   normalizeRecordPointConfig,
+  migrateOuroborosManualPointValues,
   readThemePreference,
   resolveCardRecordValue,
   resolveCardPointsValue,

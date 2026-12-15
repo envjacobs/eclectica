@@ -38,9 +38,11 @@
 
     function normalizeFormat(format) {
       if (format?.id !== 'ouroboros') return format;
+      const migratedFormat = migrateOuroborosManualPointValues(format);
       return {
-        ...format,
-        pointCap: 2520,
+        ...migratedFormat,
+        description: migratedFormat.description?.replace('2520-point Archive', '25200-point Archive'),
+        pointCap: 25200,
         unlimitedPoints: false,
         copySurcharges: { copy1: 0, copy2: 0, copy3: 0, copy4Plus: 0 },
         hardMaxCopies: 0,
@@ -57,8 +59,8 @@
           id: 'ouroboros',
           name: 'Ouroboros',
           isCoreProtected: true,
-          description: 'The foundational Eclectica Card Game format: a 2520-point Archive with a 25200-Record Mainboard minimum.',
-          pointCap: 2520,
+          description: 'The foundational Eclectica Card Game format: a 25200-point Archive with a 25200-Record Mainboard minimum.',
+          pointCap: 25200,
           unlimitedPoints: false,
           copySurcharges: { copy1: 0, copy2: 0, copy3: 0, copy4Plus: 0 },
           hardMaxCopies: 0,
@@ -73,6 +75,7 @@
           maxDeckSize: 0,
           startingLifeFormula: '30 Life',
           cardPointOverrides: {},
+          manualPointScaleVersion: OUROBOROS_MANUAL_POINT_SCALE_VERSION,
           cardPointEntries: {},
           manualBannedCards: [],
           customBannedCards: [...PROPER_GAMEBREAKERS]
@@ -308,7 +311,7 @@
         if (pts > 0) breakdown.push(`${card.name} (×${card.quantity}): ${pts} pts`);
       }
 
-      const pointCap = format.id === 'ouroboros' ? 2520 : Number(format.pointCap) || 0;
+      const pointCap = format.id === 'ouroboros' ? 25200 : Number(format.pointCap) || 0;
       if ((format.id === 'ouroboros' || !format.unlimitedPoints) && totalPoints > pointCap) {
         violations.unshift(`Points Budget Exceeded: ${totalPoints} / ${pointCap} pts used.`);
       }
@@ -567,7 +570,7 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label class="block text-[10px] text-starlight-200 mb-1">Total Point Cap</label>
-              <input id="fmtPointCapInput" type="number" min="0" max="${fmt.id === 'ouroboros' ? 2520 : 9999}" value="${fmt.id === 'ouroboros' ? 2520 : fmt.pointCap}" ${fmt.unlimitedPoints || fmt.id === 'ouroboros' ? 'disabled' : ''} class="w-full bg-abyss-900 border border-abyss-600 rounded-lg px-2 py-1.5 text-xs font-mono text-starlight-300" />
+              <input id="fmtPointCapInput" type="number" min="0" max="${fmt.id === 'ouroboros' ? 25200 : 9999}" value="${fmt.id === 'ouroboros' ? 25200 : fmt.pointCap}" ${fmt.unlimitedPoints || fmt.id === 'ouroboros' ? 'disabled' : ''} class="w-full bg-abyss-900 border border-abyss-600 rounded-lg px-2 py-1.5 text-xs font-mono text-starlight-300" />
               <label class="inline-flex items-center gap-1 mt-1 text-[10px] text-slate-300 cursor-pointer">
                 <input id="fmtUnlimitedCheck" type="checkbox" ${fmt.unlimitedPoints ? 'checked' : ''} ${fmt.id === 'ouroboros' ? 'disabled' : ''} class="accent-starlight-300" />
                 <span>Unlimited</span>
@@ -743,7 +746,7 @@
         if (n) fmt.name = n;
         fmt.description = document.getElementById('fmtDescInput').value.trim();
         fmt.startingLifeFormula = document.getElementById('fmtLifeInput').value.trim();
-        fmt.pointCap = fmt.id === 'ouroboros' ? 2520 : Number(document.getElementById('fmtPointCapInput').value) || 0;
+        fmt.pointCap = fmt.id === 'ouroboros' ? 25200 : Number(document.getElementById('fmtPointCapInput').value) || 0;
         fmt.unlimitedPoints = fmt.id === 'ouroboros' ? false : document.getElementById('fmtUnlimitedCheck').checked;
         delete fmt.baseCardPoints;
         delete fmt.raritySurcharges;
