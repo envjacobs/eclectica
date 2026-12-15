@@ -10,7 +10,7 @@ The site stays static and can be served directly by GitHub Pages. `index.html` c
 
 ## Firebase rules
 
-The app uses Firestore rules for account data, public decks, and administrator-only shared format changes. Custom printing images are stored in Firebase Storage under the signed-in user's account. Deploy both rule sets with:
+The app uses Firestore rules for account data, chunked cloud profiles, public decks, and administrator-only shared format changes. If a cloud profile cannot be decoded, the signed-in user can download the stored profile and its chunks before explicitly restoring data from this browser. Custom printing images are stored in Firebase Storage under the signed-in user's account. Deploy the updated Firestore rules (required for chunked profile reads/writes) and Storage rules with:
 
 ```powershell
 firebase deploy --only firestore:rules,storage --project eclectica-676ae

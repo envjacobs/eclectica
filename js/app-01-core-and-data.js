@@ -460,6 +460,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       cloudSyncTimer: null,
       cloudUserStateReady: true,
       lastCloudSyncError: null,
+      cloudRecovery: { uid: null, backupAvailable: false, backupDownloaded: false },
       isApplyingCloudSnapshot: false,
       sharedViewData: null, // populated when ?uid=...&deck=... is opened
       activePage: 'home',
@@ -540,6 +541,11 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       }
     }
 
+    function setCloudRecoveryControlsVisible(visible) {
+      document.getElementById('cloudRecoveryActions')?.classList.toggle('hidden', !visible);
+      if (!visible) document.getElementById('restoreLocalCloudBtn')?.classList.add('hidden');
+    }
+
     function applyTheme() {
       document.documentElement.dataset.theme = state.theme;
       document.documentElement.classList.toggle('dark', state.theme === 'dark');
@@ -607,9 +613,58 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       return JSON.parse(decompressedText);
     }
 
-    async function pushCurrentStateToFirestore() {
+    async function downloadCloudProfileBackup(uid) {
+      const profileRef = doc(db, 'users', uid);
+      const profileSnap = await getDocWithRetry(profileRef);
+      if (!profileSnap.exists()) throw new Error('The cloud profile no longer exists.');
+      const profile = profileSnap.data();
+      const chunks = [];
+
+      if (profile.stateChunkCount !== undefined) {
+        if (!Number.isSafeInteger(profile.stateChunkCount) || profile.stateChunkCount < 0) {
+          throw new Error('The cloud profile has an invalid chunk count; no backup was created.');
+        }
+        for (let index = 0; index < profile.stateChunkCount; index++) {
+          const chunkId = typeof profile.stateChunkVersion === 'string' && profile.stateChunkVersion
+            ? `chunk_${profile.stateChunkVersion}_${index}`
+            : `chunk_${index}`;
+          const chunkSnap = await getDocWithRetry(doc(db, 'users', uid, 'cloudStateChunks', chunkId));
+          if (!chunkSnap.exists() || typeof chunkSnap.data().data !== 'string') {
+            throw new Error(`Cloud backup is incomplete: chunk ${index + 1} of ${profile.stateChunkCount} is missing.`);
+          }
+          chunks.push({ id: chunkId, data: chunkSnap.data().data });
+        }
+      }
+
+      const backup = {
+        format: 'eclectica-cloud-profile-backup-v1',
+        exportedAt: new Date().toISOString(),
+        uid,
+        profile,
+        chunks
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `eclectica-cloud-profile-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function restoreLocalStateToCloud() {
       const user = state.currentUser;
-      if (!user || !state.cloudUserStateReady || state.isApplyingCloudSnapshot) return;
+      const recovery = state.cloudRecovery;
+      if (!user || recovery.uid !== user.uid || !recovery.backupDownloaded) return false;
+      saveLocalCacheOnly();
+      return pushCurrentStateToFirestore(true);
+    }
+
+    async function pushCurrentStateToFirestore(allowUnready = false) {
+      const user = state.currentUser;
+      if (!user || (!state.cloudUserStateReady && !allowUnready) || state.isApplyingCloudSnapshot) return false;
       setCloudSyncIndicator('syncing', 'Syncing...');
 
       try {
@@ -689,7 +744,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
           bookmarkedCards: deleteField(),
           updatedAt: serverTimestamp()
         };
-        if (state.currentUser?.uid !== user.uid || !state.cloudUserStateReady) return;
+        if (state.currentUser?.uid !== user.uid || (!state.cloudUserStateReady && !allowUnready)) return false;
         await setDoc(userRef, payload, { merge: true });
         if (previousChunkCount > 0) {
           let profilePointsToNewChunks = false;
@@ -719,11 +774,14 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
           }
         }
         if (state.currentUser?.uid === user.uid) {
+          state.cloudUserStateReady = true;
           state.lastCloudSyncError = null;
           setCloudSyncIndicator('synced', 'Synced to Cloud');
+          return true;
         }
+        return false;
       } catch (err) {
-        if (state.currentUser?.uid !== user.uid) return;
+        if (state.currentUser?.uid !== user.uid) return false;
         console.error('Firestore push error:', err);
         const detail = err instanceof Error ? err.message : String(err);
         const code = err && typeof err.code === 'string' ? `${err.code}: ` : '';
@@ -733,6 +791,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
           showToast(`Cloud sync failed: ${errorMessage}`, 'error');
           state.lastCloudSyncError = errorMessage;
         }
+        return false;
       }
     }
 
@@ -861,6 +920,8 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       state.currentUser = user;
       state.cloudUserStateReady = false;
       state.lastCloudSyncError = null;
+      state.cloudRecovery = { uid: user.uid, backupAvailable: false, backupDownloaded: false };
+      setCloudRecoveryControlsVisible(false);
       loadDeckStateFromStorage(getUserDeckStorageKey(user.uid));
       syncAllViews();
       document.getElementById('authSignedOutBar').classList.add('hidden');
@@ -905,6 +966,10 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
         console.error(`Cloud profile load failed during ${cloudLoadStage}:`, err);
         const detail = formatCloudNetworkError(err, cloudLoadStage);
         setCloudSyncIndicator('error', 'Cloud Load Error', detail);
+        if (cloudLoadStage === 'decompressing cloud-state data') {
+          state.cloudRecovery.backupAvailable = true;
+          setCloudRecoveryControlsVisible(true);
+        }
         showToast(`Cloud load failed while ${cloudLoadStage}: ${detail}`, 'error');
       }
     }
@@ -913,6 +978,8 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
       state.currentUser = null;
       state.cloudUserStateReady = true;
       state.lastCloudSyncError = null;
+      state.cloudRecovery = { uid: null, backupAvailable: false, backupDownloaded: false };
+      setCloudRecoveryControlsVisible(false);
       if (state.cloudSyncTimer) clearTimeout(state.cloudSyncTimer);
       loadDeckStateFromStorage(STORAGE_DECKS_KEY);
       document.getElementById('authSignedInBar').classList.add('hidden');
@@ -1072,10 +1139,13 @@ Object.assign(window, {
   PROPER_GAMEBREAKERS,
   state,
   setCloudSyncIndicator,
+  setCloudRecoveryControlsVisible,
   applyTheme,
   encodeCloudState,
   decodeCloudState,
   pushCurrentStateToFirestore,
+  downloadCloudProfileBackup,
+  restoreLocalStateToCloud,
   scheduleCloudSync,
   applyCloudPayloadToState,
   formatCloudNetworkError,

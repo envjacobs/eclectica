@@ -154,13 +154,18 @@
           </button>
         </div>
 
-        <div id="authSignedInBar" class="hidden flex items-center gap-2 bg-abyss-950 border border-emerald-500/40 rounded-xl px-2.5 py-1">
+        <div id="authSignedInBar" class="hidden relative flex items-center gap-2 bg-abyss-950 border border-emerald-500/40 rounded-xl px-2.5 py-1">
           <div class="flex flex-col text-left leading-tight">
             <span id="authUserLabel" class="text-[11px] font-bold text-starlight-100 max-w-[145px] truncate">user@example.com</span>
             <div class="flex items-center gap-1 text-[10px] font-mono">
               <span id="cloudSyncDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               <span id="cloudSyncStatusText" class="text-emerald-300">Synced to Cloud</span>
             </div>
+          </div>
+          <div id="cloudRecoveryActions" class="hidden absolute top-full right-0 z-50 mt-2 w-72 rounded-xl border border-rose-400/40 bg-abyss-900 p-3 text-left shadow-xl">
+            <p class="mb-2 text-[11px] leading-relaxed text-slate-300">The saved cloud profile could not be decoded. Download its backup before replacing it with this browser's saved data. The backup contains private account data; keep it secure.</p>
+            <button id="backupCloudProfileBtn" type="button" class="w-full rounded-lg bg-abyss-800 px-2 py-1.5 text-xs font-semibold text-starlight-100 hover:bg-abyss-700 cursor-pointer">Download Cloud Profile Backup</button>
+            <button id="restoreLocalCloudBtn" type="button" class="hidden mt-2 w-full rounded-lg bg-rose-500/20 px-2 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/30 cursor-pointer">Restore Cloud from This Browser</button>
           </div>
           <button id="signOutBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-semibold text-xs transition cursor-pointer">
             Sign Out
