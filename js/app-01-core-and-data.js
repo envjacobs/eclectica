@@ -176,6 +176,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
     }
 
     function normalizeDeck(deck) {
+      const { folderId: legacyFolderId, ...deckData } = deck;
       const cards = (Array.isArray(deck.cards) ? deck.cards : []).map(card => ({
         ...card,
         quantity: Math.max(1, Math.ceil(Number(card.quantity) || 1)),
@@ -187,9 +188,13 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
         ? deck.sampleFeatureCardIds
         : (Array.isArray(deck.featuredCardIds) ? deck.featuredCardIds : []);
       return {
-        ...deck,
+        ...deckData,
         cards,
-        folderId: typeof deck.folderId === 'string' ? deck.folderId : '',
+        folderIds: Array.from(new Set(
+          Array.isArray(deck.folderIds)
+            ? deck.folderIds.filter(id => typeof id === 'string')
+            : (typeof legacyFolderId === 'string' && legacyFolderId ? [legacyFolderId] : [])
+        )),
         exemplarFeatureId,
         sampleFeatureCardIds: savedSampleFeatureIds
           .filter(key => key !== exemplarFeatureId && validFeatureKeys.has(key))
@@ -213,6 +218,12 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
         if (normalized) foldersById.set(normalized.id, normalized);
       });
       return Array.from(foldersById.values());
+    }
+
+    function normalizeDeckFolderMemberships(deck, folders) {
+      const validFolderIds = new Set(folders.map(folder => folder.id));
+      deck.folderIds = deck.folderIds.filter(id => validFolderIds.has(id));
+      return deck;
     }
 
     function getFeaturedCardKey(card) {
@@ -864,10 +875,7 @@ const { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, 
         if (Array.isArray(data.deckFolders)) {
           state.deckFolders = normalizeDeckFolders(data.deckFolders);
         }
-        const validFolderIds = new Set(state.deckFolders.map(folder => folder.id));
-        state.decks.forEach(deck => {
-          if (deck.folderId && !validFolderIds.has(deck.folderId)) deck.folderId = '';
-        });
+        state.decks = state.decks.map(deck => normalizeDeckFolderMemberships(deck, state.deckFolders));
         if (Array.isArray(data.formats) && data.formats.length > 0) {
           state.formats = data.formats.map(normalizeFormat);
           state.activeFormatId = data.activeFormatId && data.formats.some(f => f.id === data.activeFormatId)
@@ -1193,6 +1201,7 @@ Object.assign(window, {
   normalizeDeck,
   normalizeDeckFolder,
   normalizeDeckFolders,
+  normalizeDeckFolderMemberships,
   getFeaturedCardKey,
   getDeckFeatureCard,
   getDeckSampleFeatureCards,

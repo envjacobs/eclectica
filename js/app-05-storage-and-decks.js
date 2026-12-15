@@ -24,11 +24,9 @@
           const parsed = JSON.parse(rawDecks);
           state.deckFolders = normalizeDeckFolders(parsed.deckFolders);
           if (Array.isArray(parsed.decks) && parsed.decks.length > 0) {
-            state.decks = parsed.decks.map(normalizeDeck);
-            const validFolderIds = new Set(state.deckFolders.map(folder => folder.id));
-            state.decks.forEach(deck => {
-              if (deck.folderId && !validFolderIds.has(deck.folderId)) deck.folderId = '';
-            });
+            state.decks = parsed.decks
+              .map(normalizeDeck)
+              .map(deck => normalizeDeckFolderMemberships(deck, state.deckFolders));
             state.activeDeckId = parsed.activeDeckId && state.decks.some(deck => deck.id === parsed.activeDeckId)
               ? parsed.activeDeckId
               : state.decks[0].id;
@@ -1154,6 +1152,22 @@
       if (!deck || !canvas) return;
 
       document.getElementById('activeDeckTitle').textContent = deck.name;
+      const folderMembership = document.getElementById('activeDeckFolderMembership');
+      folderMembership.classList.toggle('hidden', deck.isReadOnlyShared || state.deckFolders.length === 0);
+      folderMembership.innerHTML = deck.isReadOnlyShared || state.deckFolders.length === 0
+        ? ''
+        : `<span class="text-[10px] font-semibold uppercase tracking-wider text-starlight-200">Folders:</span>
+          ${state.deckFolders.map(folder => `<label class="flex items-center gap-1 text-[11px] text-starlight-100"><input type="checkbox" data-active-deck-folder-id="${escapeXml(folder.id)}" ${deck.folderIds.includes(folder.id) ? 'checked' : ''} class="accent-starlight-300"><span>${escapeXml(folder.name)}</span></label>`).join('')}`;
+      folderMembership.querySelectorAll('[data-active-deck-folder-id]').forEach(input => {
+        input.addEventListener('change', () => {
+          const folderId = input.dataset.activeDeckFolderId;
+          deck.folderIds = input.checked
+            ? Array.from(new Set([...deck.folderIds, folderId]))
+            : deck.folderIds.filter(id => id !== folderId);
+          saveAllStateToStorage();
+          syncAllViews();
+        });
+      });
       const activeZoneCards = getDeckZoneCards(deck);
       const activeZone = DECK_ZONES.find(zone => zone.id === state.activeDeckZone) || DECK_ZONES[0];
       const zoneSelector = document.getElementById('activeDeckZoneSelect');

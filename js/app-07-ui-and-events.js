@@ -418,9 +418,9 @@
       document.getElementById('renameDeckFolderBtn').disabled = !selectedFolder;
       document.getElementById('deleteDeckFolderBtn').disabled = !selectedFolder;
       const visibleDecks = state.decks.filter(deck => {
-        if (state.deckVaultFolderFilter === 'unfiled') return !deck.folderId;
+        if (state.deckVaultFolderFilter === 'unfiled') return deck.folderIds.length === 0;
         if (state.deckVaultFolderFilter === 'all') return true;
-        return deck.folderId === state.deckVaultFolderFilter;
+        return deck.folderIds.includes(state.deckVaultFolderFilter);
       });
       grid.innerHTML = visibleDecks.length ? visibleDecks.map(deck => {
         const idx = state.decks.indexOf(deck);
@@ -452,13 +452,14 @@
                 </div>
               </div>
               <h3 class="font-display text-sm font-bold text-starlight-50 truncate">${escapeXml(deck.name)}</h3>
-              <label class="flex items-center gap-2 mt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Folder
-                <select data-deck-folder-select="${escapeXml(deck.id)}" class="min-w-0 flex-1 rounded-lg border border-abyss-700 bg-abyss-950 px-2 py-1 text-[11px] normal-case tracking-normal text-starlight-100">
-                  <option value="" ${deck.folderId ? '' : 'selected'}>Unfiled</option>
-                  ${state.deckFolders.map(folder => `<option value="${escapeXml(folder.id)}" ${deck.folderId === folder.id ? 'selected' : ''}>${escapeXml(folder.name)}</option>`).join('')}
-                </select>
-              </label>
+              <fieldset class="mt-2 rounded-lg border border-abyss-700 p-2">
+                <legend class="px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Folders</legend>
+                <div class="flex flex-wrap gap-x-3 gap-y-1">
+                  ${state.deckFolders.length
+                    ? state.deckFolders.map(folder => `<label class="flex items-center gap-1 text-[11px] text-starlight-100"><input type="checkbox" data-deck-folder-membership="${escapeXml(deck.id)}" data-folder-id="${escapeXml(folder.id)}" ${deck.folderIds.includes(folder.id) ? 'checked' : ''} class="accent-starlight-300"><span>${escapeXml(folder.name)}</span></label>`).join('')
+                    : '<span class="text-[11px] text-slate-400">No folders created</span>'}
+                </div>
+              </fieldset>
               <div class="flex items-center gap-1.5 flex-wrap mt-1">
                 <span class="text-xs font-mono text-starlight-300 font-semibold">${totalCards} cards</span>
                 <span class="text-[10px] font-mono text-amber-200">${exemplarCard ? 'Exemplar set' : 'No exemplar'} · ${sampleFeatureCards.length}/16 samples</span>
@@ -538,16 +539,6 @@
         });
       });
 
-      grid.querySelectorAll('[data-deck-folder-select]').forEach(select => {
-        select.addEventListener('change', () => {
-          const deck = state.decks.find(item => item.id === select.dataset.deckFolderSelect);
-          if (!deck) return;
-          deck.folderId = select.value;
-          saveAllStateToStorage();
-          syncAllViews();
-        });
-      });
-
       grid.querySelectorAll('[data-del-vault-deck]').forEach(btn => {
         btn.addEventListener('click', () => {
           if (state.decks.length <= 1) {
@@ -556,6 +547,19 @@
           }
           state.decks = state.decks.filter(d => d.id !== btn.dataset.delVaultDeck);
           if (state.activeDeckId === btn.dataset.delVaultDeck) state.activeDeckId = state.decks[0].id;
+          saveAllStateToStorage();
+          syncAllViews();
+        });
+      });
+
+      grid.querySelectorAll('[data-deck-folder-membership]').forEach(input => {
+        input.addEventListener('change', () => {
+          const deck = state.decks.find(item => item.id === input.dataset.deckFolderMembership);
+          if (!deck) return;
+          const folderId = input.dataset.folderId;
+          deck.folderIds = input.checked
+            ? Array.from(new Set([...deck.folderIds, folderId]))
+            : deck.folderIds.filter(id => id !== folderId);
           saveAllStateToStorage();
           syncAllViews();
         });
@@ -1326,7 +1330,7 @@
           id = `ecg_folder_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         } while (state.deckFolders.some(folder => folder.id === id));
         state.deckFolders.push({ id, name });
-        state.deckVaultFolderFilter = id;
+        state.deckVaultFolderFilter = 'all';
         saveAllStateToStorage();
         syncAllViews();
         showToast(`Created folder "${name}".`, 'success');
@@ -1359,7 +1363,7 @@
         if (!confirmed) return;
         state.deckFolders = state.deckFolders.filter(item => item.id !== folder.id);
         state.decks.forEach(deck => {
-          if (deck.folderId === folder.id) deck.folderId = '';
+          deck.folderIds = deck.folderIds.filter(id => id !== folder.id);
         });
         state.deckVaultFolderFilter = 'all';
         saveAllStateToStorage();
@@ -1373,18 +1377,6 @@
         const name = await showCustomDialog({ title: 'Rename Deckslot', defaultValue: deck.name, confirmText: 'Save' });
         if (!name) return;
         deck.name = name;
-        saveAllStateToStorage();
-        syncAllViews();
-      });
-
-      document.getElementById('clearDeckBtn').addEventListener('click', async () => {
-        const deck = getActiveDeck();
-        if (!deck || deck.isReadOnlyShared || deck.cards.length === 0) return;
-        const ok = await showCustomDialog({ title: 'Empty This Deckslot?', message: `Remove all cards from "${deck.name}"?`, showInput: false, confirmText: 'Empty Slot' });
-        if (!ok) return;
-        deck.cards = [];
-        deck.exemplarFeatureId = null;
-        deck.sampleFeatureCardIds = [];
         saveAllStateToStorage();
         syncAllViews();
       });
@@ -1485,11 +1477,9 @@
             const imported = JSON.parse(ev.target.result);
             if (Array.isArray(imported.decks)) {
               state.deckFolders = normalizeDeckFolders(imported.deckFolders);
-              state.decks = imported.decks.map(normalizeDeck);
-              const validFolderIds = new Set(state.deckFolders.map(folder => folder.id));
-              state.decks.forEach(deck => {
-                if (deck.folderId && !validFolderIds.has(deck.folderId)) deck.folderId = '';
-              });
+              state.decks = imported.decks
+                .map(normalizeDeck)
+                .map(deck => normalizeDeckFolderMemberships(deck, state.deckFolders));
               if (state.decks.length === 0) state.decks = buildInitialDeckslots();
               state.deckVaultFolderFilter = 'all';
               state.activeDeckId = imported.activeDeckId && state.decks.some(deck => deck.id === imported.activeDeckId)

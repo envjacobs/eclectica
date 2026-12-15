@@ -405,6 +405,10 @@
     function fitCardImageToAlpha(img) {
       if (!img?.naturalWidth || !img.naturalHeight) return;
       const src = img.currentSrc || img.src;
+      if (new URL(src, window.location.href).hostname === 'art.hearthstonejson.com') {
+        img.classList.add('object-contain');
+        return;
+      }
       const cachedBounds = alphaFitBoundsCache.get(src);
       if (cachedBounds) {
         img._alphaFitBounds = cachedBounds;
