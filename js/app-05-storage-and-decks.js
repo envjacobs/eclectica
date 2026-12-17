@@ -1482,7 +1482,7 @@ function renderDeckWorkspace() {
   const pillsEl = document.getElementById('gameBreakdownPills');
   if (pillsEl) {
     pillsEl.innerHTML = Object.entries(gameCounts)
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => b - a)
       .map(([game, count]) => {
         const theme = getBadgeStyleForGame(game);
         return `<span style="${theme.pillStyle}" class="px-2 py-0.5 rounded-md border font-mono text-[11px] font-semibold">${count} ${escapeXml(game)}</span>`;
@@ -1540,7 +1540,7 @@ function renderDeckWorkspace() {
       if (state.groupBy === 'tag') {
         keys = (card.tags && card.tags.length > 0) ? card.tags : ['Untagged'];
       } else if (state.groupBy === 'alpha') {
-        keys = [(card.name || '#').toUpperCase()];
+        keys = [(card.name?. || '#').toUpperCase()];
       } else if (state.groupBy === 'category') {
         keys = [card.category || 'Other'];
       } else if (state.groupBy === 'cost') {
