@@ -6,7 +6,7 @@
 function logPlaytestAction(msg) {
   if (!state.playtest || !Array.isArray(state.playtest.log)) return;
   state.playtest.log.unshift(`[T${state.playtest.turn}] ${msg}`);
-  if (state.playtest.log.length > 35) state.playtest.log.pop();
+  if (state.playtest.log.length &gt; 35) state.playtest.log.pop();
 }
 
 function movePlaytestCard(sourceZone, targetZone, index) {
@@ -64,9 +64,9 @@ function initPlaytestFromActiveDeck() {
 
   const flatCards = [];
   let uidCounter = 1;
-  getDeckZoneCards(deck, 'main').forEach(c => {
+  getDeckZoneCards(deck, 'main').forEach(c =&gt; {
     const qty = Math.max(1, Math.ceil(Number(c.quantity) || 1));
-    for (let i = 0; i < qty; i++) {
+    for (let i = 0; i &lt; qty; i++) {
       flatCards.push({
         ...JSON.parse(JSON.stringify(c)),
         instanceId: `pt_${uidCounter++}_${Date.now()}`,
@@ -97,7 +97,7 @@ function renderPlaytestBoard() {
   const activeDeck = getActiveDeck();
   const activeFormat = typeof getActiveFormat === 'function' ? getActiveFormat() : null;
 
-  const setText = (id, value) => {
+  const setText = (id, value) =&gt; {
     const el = document.getElementById(id);
     if (el) el.textContent = String(value);
   };
@@ -112,27 +112,27 @@ function renderPlaytestBoard() {
 
   const logEl = document.getElementById('ptActionLog');
   if (logEl) {
-    logEl.innerHTML = pt.log.map(entry => `<div>• ${escapeXml(entry)}</div>`).join('');
+    logEl.innerHTML = pt.log.map(entry =&gt; `<div>• ${escapeXml(entry)}</div>`).join('');
   }
 
   const boardGrid = document.getElementById('ptBattlefieldGrid');
   if (boardGrid) {
     if (pt.battlefield.length === 0) {
-      boardGrid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-12">Battlefield is empty. Click any card in your Hand below to play it here.</div>`;
+      boardGrid.innerHTML = `<div>Battlefield is empty. Click any card in your Hand below to play it here.</div>`;
     } else {
-      boardGrid.innerHTML = pt.battlefield.map((c, idx) => `
-        <div class="group relative flex flex-col items-center">
-          <div data-pt-tap-idx="${idx}" title="Click to Tap / Untap" class="relative w-full tcg-aspect rounded-xl overflow-hidden bg-transparent border-2 ${c.tapped ? 'border-amber-400' : 'border-emerald-400/70'} shadow-lg cursor-pointer transition-all duration-200">
+      boardGrid.innerHTML = pt.battlefield.map((c, idx) =&gt; `
+        <div>
+          <div title="Click to Tap / Untap">
             ${renderCardVisualHtml(c)}
-            ${c.counters !== 0 ? `<span class="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-full bg-purple-600 text-white font-mono text-xs font-extrabold shadow">${c.counters > 0 ? '+' : ''}${c.counters}</span>` : ''}
+            ${c.counters !== 0 ? `<span>${c.counters &gt; 0 ? '+' : ''}${c.counters}</span>` : ''}
           </div>
-          <div class="flex flex-wrap justify-center items-center gap-1 mt-1.5 text-[10px]">
-            <button type="button" data-pt-cnt-plus="${idx}" title="+1 Counter" class="px-1.5 py-0.5 rounded bg-abyss-800 hover:bg-purple-600 text-starlight-100 font-mono font-bold cursor-pointer">+1</button>
-            <button type="button" data-pt-cnt-minus="${idx}" title="-1 Counter" class="px-1.5 py-0.5 rounded bg-abyss-800 hover:bg-purple-600 text-starlight-100 font-mono font-bold cursor-pointer">-1</button>
-            <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="graveyard" title="Move to Graveyard" class="px-1.5 py-0.5 rounded bg-abyss-800 hover:bg-rose-600 text-rose-200 cursor-pointer">GY</button>
-            <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="hand" title="Move to Hand" class="px-1.5 py-0.5 rounded bg-abyss-800 hover:bg-sky-600 text-sky-200 cursor-pointer">Hand</button>
-            <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="exile" title="Move to Exile" class="px-1.5 py-0.5 rounded bg-abyss-800 hover:bg-amber-600 text-amber-200 cursor-pointer">Ex</button>
-            <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="library" title="Put on top of Library" class="px-1.5 py-0.5 rounded bg-abyss-800 hover:bg-indigo-600 text-indigo-200 cursor-pointer">Deck</button>
+          <div>
+            
+            
+            
+            
+            
+            
           </div>
         </div>
       `).join('');
@@ -142,25 +142,25 @@ function renderPlaytestBoard() {
   const handGrid = document.getElementById('ptHandGrid');
   if (handGrid) {
     if (pt.hand.length === 0) {
-      handGrid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-8">Your hand is empty. Click "Draw 1" or "Next Turn" to draw cards.</div>`;
+      handGrid.innerHTML = `<div>Your hand is empty. Click "Draw 1" or "Next Turn" to draw cards.</div>`;
     } else {
-      handGrid.innerHTML = pt.hand.map((c, idx) => {
+      handGrid.innerHTML = pt.hand.map((c, idx) =&gt; {
         const playStatus = evaluatePlaytestHandCardStatus(c, activeDeck, activeFormat);
         const statusBadge = !playStatus.playable
-          ? `<span title="${escapeXml(playStatus.reasons.join(' '))}" class="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded bg-rose-950/95 border border-rose-400/70 text-rose-200 font-mono text-[9px] font-bold shadow">Unmet Req</span>`
-          : (playStatus.ambimetronicTax > 0
-            ? `<span title="Ambimetronic tax: +${playStatus.ambimetronicTax} metrons" class="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded bg-amber-950/95 border border-amber-400/70 text-amber-200 font-mono text-[9px] font-bold shadow">+${playStatus.ambimetronicTax} Tax</span>`
+          ? `<span title="${escapeXml(playStatus.reasons.join(' '))}">Unmet Req</span>`
+          : (playStatus.ambimetronicTax &gt; 0
+            ? `<span title="Ambimetronic tax: +${playStatus.ambimetronicTax} metrons">+${playStatus.ambimetronicTax} Tax</span>`
             : '');
         return `
-          <div class="group relative rounded-xl overflow-hidden bg-transparent border ${playStatus.playable ? 'border-sky-400/50 hover:border-starlight-300' : 'border-rose-400/60 hover:border-rose-300'} shadow-md flex flex-col">
-            <div data-pt-play-idx="${idx}" title="${playStatus.playable ? 'Click to Play onto Battlefield' : escapeXml(playStatus.reasons.join(' ') || 'Requirements unmet at this time (click to goldfish anyway)')}" class="relative tcg-aspect w-full cursor-pointer overflow-hidden">
+          <div>
+            <div title="${playStatus.playable ? 'Click to Play onto Battlefield' : escapeXml(playStatus.reasons.join(' ') || 'Requirements unmet at this time (click to goldfish anyway)')}">
               ${renderCardVisualHtml(c)}
               ${statusBadge}
-              <div class="absolute inset-x-0 bottom-0 p-1.5 bg-abyss-950/90 opacity-0 group-hover:opacity-100 transition flex items-center justify-between gap-1 text-[10px]">
-                <button type="button" class="flex-1 py-1 rounded bg-emerald-500 text-abyss-950 font-bold cursor-pointer">Play</button>
-                <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="graveyard" class="px-1.5 py-1 rounded bg-rose-600 text-white font-bold cursor-pointer">GY</button>
-                <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="exile" class="px-1.5 py-1 rounded bg-amber-600 text-white font-bold cursor-pointer">Ex</button>
-                <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="library" class="px-1.5 py-1 rounded bg-indigo-600 text-white font-bold cursor-pointer">Deck</button>
+              <div>
+                
+                
+                
+                
               </div>
             </div>
           </div>
@@ -172,15 +172,15 @@ function renderPlaytestBoard() {
   const graveList = document.getElementById('ptGraveyardList');
   if (graveList) {
     graveList.innerHTML = pt.graveyard.length === 0
-      ? '<div class="text-slate-500 italic">Empty</div>'
-      : pt.graveyard.map((c, idx) => `
-          <div class="flex items-center justify-between gap-1 bg-abyss-950 px-2 py-1 rounded border border-abyss-800">
-            <span class="truncate text-starlight-100">${escapeXml(c.name)}</span>
-            <div class="flex gap-1 shrink-0">
-              <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="hand" class="text-[10px] text-sky-300 hover:underline cursor-pointer">Hand</button>
-              <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="battlefield" class="text-[10px] text-emerald-300 hover:underline cursor-pointer">Board</button>
-              <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="exile" class="text-[10px] text-amber-300 hover:underline cursor-pointer">Exile</button>
-              <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="library" class="text-[10px] text-indigo-300 hover:underline cursor-pointer">Deck</button>
+      ? '<div>Empty</div>'
+      : pt.graveyard.map((c, idx) =&gt; `
+          <div>
+            <span>${escapeXml(c.name)}</span>
+            <div>
+              
+              
+              
+              
             </div>
           </div>
         `).join('');
@@ -189,23 +189,23 @@ function renderPlaytestBoard() {
   const exileList = document.getElementById('ptExileList');
   if (exileList) {
     exileList.innerHTML = pt.exile.length === 0
-      ? '<div class="text-slate-500 italic">Empty</div>'
-      : pt.exile.map((c, idx) => `
-          <div class="flex items-center justify-between gap-1 bg-abyss-950 px-2 py-1 rounded border border-abyss-800">
-            <span class="truncate text-amber-200">${escapeXml(c.name)}</span>
-            <div class="flex gap-1 shrink-0">
-              <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="hand" class="text-[10px] text-sky-300 hover:underline cursor-pointer">Hand</button>
-              <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="battlefield" class="text-[10px] text-emerald-300 hover:underline cursor-pointer">Board</button>
-              <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="graveyard" class="text-[10px] text-rose-300 hover:underline cursor-pointer">GY</button>
-              <button type="button" data-pt-transfer-index="${idx}" data-pt-transfer-target="library" class="text-[10px] text-indigo-300 hover:underline cursor-pointer">Deck</button>
+      ? '<div>Empty</div>'
+      : pt.exile.map((c, idx) =&gt; `
+          <div>
+            <span>${escapeXml(c.name)}</span>
+            <div>
+              
+              
+              
+              
             </div>
           </div>
         `).join('');
   }
 
   if (boardGrid) {
-    boardGrid.querySelectorAll('[data-pt-tap-idx]').forEach(el => {
-      el.addEventListener('click', () => {
+    boardGrid.querySelectorAll('[data-pt-tap-idx]').forEach(el =&gt; {
+      el.addEventListener('click', () =&gt; {
         const card = pt.battlefield[Number(el.dataset.ptTapIdx)];
         if (card) {
           card.tapped = !card.tapped;
@@ -214,8 +214,8 @@ function renderPlaytestBoard() {
         }
       });
     });
-    boardGrid.querySelectorAll('[data-pt-cnt-plus]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    boardGrid.querySelectorAll('[data-pt-cnt-plus]').forEach(btn =&gt; {
+      btn.addEventListener('click', () =&gt; {
         const card = pt.battlefield[Number(btn.dataset.ptCntPlus)];
         if (card) {
           card.counters = (Number(card.counters) || 0) + 1;
@@ -223,8 +223,8 @@ function renderPlaytestBoard() {
         }
       });
     });
-    boardGrid.querySelectorAll('[data-pt-cnt-minus]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    boardGrid.querySelectorAll('[data-pt-cnt-minus]').forEach(btn =&gt; {
+      btn.addEventListener('click', () =&gt; {
         const card = pt.battlefield[Number(btn.dataset.ptCntMinus)];
         if (card) {
           card.counters = (Number(card.counters) || 0) - 1;
@@ -235,8 +235,8 @@ function renderPlaytestBoard() {
   }
 
   if (handGrid) {
-    handGrid.querySelectorAll('[data-pt-play-idx]').forEach(el => {
-      el.addEventListener('click', (e) => {
+    handGrid.querySelectorAll('[data-pt-play-idx]').forEach(el =&gt; {
+      el.addEventListener('click', (e) =&gt; {
         e.stopPropagation();
         const idx = Number(el.dataset.ptPlayIdx);
         const targetCard = pt.hand[idx];
@@ -248,7 +248,7 @@ function renderPlaytestBoard() {
           pt.battlefield.push(card);
           const note = !playStatus.playable
             ? ` (Goldfish override — ${playStatus.reasons.join('; ')})`
-            : (playStatus.ambimetronicTax > 0 ? ` (+${playStatus.ambimetronicTax} ambimetronic tax)` : '');
+            : (playStatus.ambimetronicTax &gt; 0 ? ` (+${playStatus.ambimetronicTax} ambimetronic tax)` : '');
           logPlaytestAction(`Played ${card.name}${note}`);
         }
         renderPlaytestBoard();
@@ -261,10 +261,10 @@ function renderPlaytestBoard() {
     [handGrid, 'hand'],
     [graveList, 'graveyard'],
     [exileList, 'exile']
-  ].forEach(([container, sourceZone]) => {
+  ].forEach(([container, sourceZone]) =&gt; {
     if (!container) return;
-    container.querySelectorAll('[data-pt-transfer-index]').forEach(button => {
-      button.addEventListener('click', event => {
+    container.querySelectorAll('[data-pt-transfer-index]').forEach(button =&gt; {
+      button.addEventListener('click', event =&gt; {
         event.stopPropagation();
         movePlaytestCard(sourceZone, button.dataset.ptTransferTarget, Number(button.dataset.ptTransferIndex));
       });
@@ -273,13 +273,13 @@ function renderPlaytestBoard() {
 }
 
 // =========================================================================
-// 16. BULK IMPORT WITH STRICT ENTRY-SPEC VALIDATION & ERROR REPORTING
+// 16. BULK IMPORT WITH STRICT ENTRY-SPEC VALIDATION &amp; ERROR REPORTING
 // =========================================================================
 function parseBulkLineStrict(rawLine) {
   const trimmed = String(rawLine || '').trim();
   if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#')) return { skip: true };
 
-  const match = trimmed.match(/^(?:(\d+)\s*[xX]?\s+)?(?:\\[([A-Za-z0-9_-]+)\\]\s*)?(.+)$/);
+  const match = trimmed.match(/^(?:(\d+)\s*[xX]?\s+)?(?:\[([A-Za-z0-9_-]+)\]\s*)?(.+)$/);
   if (!match) {
     return {
       valid: false,
@@ -288,12 +288,12 @@ function parseBulkLineStrict(rawLine) {
     };
   }
 
-  const quantity = match ? Math.max(1, parseInt(match, 10)) : 1;
-  const gameCode = match ? match.toUpperCase() : '';
-  const cardName = match.trim();
+  const quantity = match[1] ? Math.max(1, parseInt(match[1], 10)) : 1;
+  const gameCode = match[2] ? match[2].toUpperCase() : '';
+  const cardName = match[3].trim();
 
-  const validGameCodes = new Set(ALL_SUPPORTED_GAMES.map(g => g.id));
-  if (!cardName || (gameCode && !validGameCodes.has(gameCode))) {
+  const validGameCodes = new Set(ALL_SUPPORTED_GAMES.map(g =&gt; g.id));
+  if (!cardName || (gameCode &amp;&amp; !validGameCodes.has(gameCode))) {
     return {
       valid: false,
       raw: trimmed,
@@ -313,7 +313,7 @@ async function processBulkImportWithStrictValidation() {
   if (!textarea) return;
   const rawText = textarea.value;
   const rawLines = rawText.split(/\r?\n/);
-  const parsedLines = rawLines.map(parseBulkLineStrict).filter(p => !p.skip);
+  const parsedLines = rawLines.map(parseBulkLineStrict).filter(p =&gt; !p.skip);
 
   if (parsedLines.length === 0) {
     showToast('Enter at least one card line to import.', 'error');
@@ -336,7 +336,7 @@ async function processBulkImportWithStrictValidation() {
   let addedCount = 0;
   const rejectedEntries = [];
 
-  for (let i = 0; i < parsedLines.length; i++) {
+  for (let i = 0; i &lt; parsedLines.length; i++) {
     const entry = parsedLines[i];
     if (progressLabel) progressLabel.textContent = `Validating (${i + 1}/${parsedLines.length})...`;
     if (progressCount) progressCount.textContent = `${i + 1} / ${parsedLines.length}`;
@@ -347,8 +347,8 @@ async function processBulkImportWithStrictValidation() {
       continue;
     }
 
-    const customMatch = state.customCardPool.find(c =>
-      (!entry.gameCode || (c.sourceGame || '').toUpperCase() === entry.gameCode) &&
+    const customMatch = state.customCardPool.find(c =&gt;
+      (!entry.gameCode || (c.sourceGame || '').toUpperCase() === entry.gameCode) &amp;&amp;
       (c.name || '').toLowerCase() === entry.cardName.toLowerCase()
     );
     if (customMatch) {
@@ -370,15 +370,15 @@ async function processBulkImportWithStrictValidation() {
     const exactClauses = [{ op: 'NAME', negated: false, val: entry.cardName.toLowerCase() }];
     const targetGames = entry.gameCode
       ? [entry.gameCode]
-      : Array.from(state.selectedSearchGames).filter(gameId => gameId !== 'CUSTOM');
-    const gameResults = await Promise.allSettled(targetGames.map(async gameId => ({
+      : Array.from(state.selectedSearchGames).filter(gameId =&gt; gameId !== 'CUSTOM');
+    const gameResults = await Promise.allSettled(targetGames.map(async gameId =&gt; ({
       gameId,
       cards: await querySingleGameSource(gameId, exactClauses, entry.cardName, true)
     })));
     const exactCard = gameResults
-      .filter(result => result.status === 'fulfilled')
-      .flatMap(result => result.value.cards)
-      .find(card => (card.name || '').toLowerCase() === entry.cardName.toLowerCase());
+      .filter(result =&gt; result.status === 'fulfilled')
+      .flatMap(result =&gt; result.value.cards)
+      .find(card =&gt; (card.name || '').toLowerCase() === entry.cardName.toLowerCase());
 
     if (exactCard) {
       addCardToDeck(exactCard, entry.quantity);
@@ -390,7 +390,7 @@ async function processBulkImportWithStrictValidation() {
         cardName: entry.cardName,
         reason: entry.gameCode
           ? `Card "${entry.cardName}" was not found in the [${entry.gameCode}] database.`
-          : `Card "${entry.cardName}" was not found in the selected game databases${gameResults.some(result => result.status === 'rejected') ? ' (some databases failed to load; check the console)' : ''}. Add a [GAME_CODE] to narrow the search.`
+          : `Card "${entry.cardName}" was not found in the selected game databases${gameResults.some(result =&gt; result.status === 'rejected') ? ' (some databases failed to load; check the console)' : ''}. Add a [GAME_CODE] to narrow the search.`
       });
     }
   }
@@ -398,22 +398,20 @@ async function processBulkImportWithStrictValidation() {
   if (runBtn) runBtn.disabled = false;
   if (progressLabel) progressLabel.textContent = `Completed: ${addedCount} valid card(s) added · ${rejectedEntries.length} rejected.`;
 
-  if (rejectedEntries.length > 0 && errorsPanel && errorsList) {
+  if (rejectedEntries.length &gt; 0 &amp;&amp; errorsPanel &amp;&amp; errorsList) {
     errorsPanel.classList.remove('hidden');
-    errorsList.innerHTML = rejectedEntries.map((rej, idx) => `
-      <div class="bg-abyss-900 border border-rose-500/40 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="space-y-0.5 flex-1 min-w-[200px]">
-          <div class="font-mono text-rose-200 font-bold">Could not import: "${escapeXml(rej.raw)}"</div>
-          <div class="text-[11px] text-slate-300">${escapeXml(rej.reason)} Revise to a supported card or enter as a Custom Card.</div>
+    errorsList.innerHTML = rejectedEntries.map((rej, idx) =&gt; `
+      <div>
+        <div>
+          <div>Could not import: "${escapeXml(rej.raw)}"</div>
+          <div>${escapeXml(rej.reason)} Revise to a supported card or enter as a Custom Card.</div>
         </div>
-        <button type="button" data-send-custom-idx="${idx}" class="px-2.5 py-1.5 rounded-lg bg-starlight-300 hover:bg-starlight-200 text-abyss-950 font-bold text-[11px] shrink-0 cursor-pointer">
-          Enter as Custom Card →
-        </button>
+        
       </div>
     `).join('');
 
-    errorsList.querySelectorAll('[data-send-custom-idx]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    errorsList.querySelectorAll('[data-send-custom-idx]').forEach(btn =&gt; {
+      btn.addEventListener('click', () =&gt; {
         const rej = rejectedEntries[Number(btn.dataset.sendCustomIdx)];
         if (!rej) return;
         const bulkModal = document.getElementById('bulkImportModal');
@@ -435,7 +433,7 @@ async function processBulkImportWithStrictValidation() {
     });
   }
 
-  if (addedCount > 0) {
+  if (addedCount &gt; 0) {
     showToast(`Added ${addedCount} validated card(s) to deck`, 'success');
   }
 }
