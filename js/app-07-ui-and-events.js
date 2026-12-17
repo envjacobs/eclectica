@@ -1,401 +1,490 @@
+```
 'use strict';
-// 17. CARD INSPECTOR MODAL, VAULT, ROADMAP, AUTH MODAL, & EVENT WIRING
+
 // =========================================================================
+// 17. CARD INSPECTOR MODAL, VAULT, INFORMATION PAGE, AUTH MODAL, &amp; EVENTS
+// =========================================================================
+function ensureInspectorAccessibilityPanel() {
+  let box = document.getElementById('inspectorAccessibilityBox');
+  if (box) return box;
+
+  const oracleEl = document.getElementById('inspectorOracleText');
+  const oracleWrapper = oracleEl?.closest('.bg-abyss-950');
+  if (!oracleWrapper || !oracleWrapper.parentElement) return null;
+
+  box = document.createElement('div');
+  box.id = 'inspectorAccessibilityBox';
+  box.className = 'bg-abyss-950 border border-sky-500/40 rounded-xl p-3 space-y-2';
+  box.innerHTML = `
+    <div>Card Accessibility &amp; Metron Requirements</div>
+    <div></div>
+  `;
+  oracleWrapper.insertAdjacentElement('afterend', box);
+  return box;
+}
+
+function renderInspectorAccessibilityDetails(card, activeDeck, activeFmt) {
+  const box = ensureInspectorAccessibilityPanel();
+  if (!box) return;
+  const contentEl = document.getElementById('inspectorAccessibilityContent') || box;
+
+  if (typeof buildCardAccessibilityDetailHtml === 'function') {
+    contentEl.innerHTML = buildCardAccessibilityDetailHtml(card, activeDeck, activeFmt);
+    return;
+  }
+
+  const profile = typeof resolveCardAccessibilityProfile === 'function'
+    ? resolveCardAccessibilityProfile(card, activeFmt)
+    : null;
+
+  const isoList = profile?.isometronicRequirements?.length
+    ? profile.isometronicRequirements.map(req =&gt; escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(req) : String(req))).join(', ')
+    : 'None (unparticularized / generic)';
+  const nonIsoList = profile?.nonisometronicRequirements?.length
+    ? profile.nonisometronicRequirements.map(req =&gt; escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(req) : String(req))).join(', ')
+    : 'None';
+  const ambiList = profile?.ambimetronicRequirements?.length
+    ? profile.ambimetronicRequirements.map(req =&gt; `${escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(req.key || req) : String(req.key || req))}${req.tax ? ` (+${req.tax} tax if unpermitted)` : ''}`).join(', ')
+    : '';
+
+  contentEl.innerHTML = `
+    <div><span>Isometronic:</span> ${isoList}</div>
+    <div><span>Nonisometronic:</span> ${nonIsoList}</div>
+    ${ambiList ? `<div><span>Ambimetronic:</span> ${ambiList}</div>` : ''}
+  `;
+}
+
 async function openCardInspector(card) {
+  if (!card) return;
   applyCustomVersionsToCard(card);
   const modal = document.getElementById('cardInspectorModal');
+  if (!modal) return;
   const theme = getBadgeStyleForGame(card.sourceGame);
   let selectedFaceIdx = 0;
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
 
-  const renderModalContents = () => {
+  const renderModalContents = () =&gt; {
     const ver = getActiveVersion(card);
     const versions = card.versions || [ver];
     const activeIdx = getPreferredVersionIdx(card);
     const activeFaces = ver.faces?.length ? ver.faces : card.faces;
-    const faces = Array.isArray(activeFaces) && activeFaces.length ? activeFaces : null;
+    const faces = Array.isArray(activeFaces) &amp;&amp; activeFaces.length ? activeFaces : null;
     const selectedFace = faces?.[Math.min(selectedFaceIdx, faces.length - 1)];
 
     // Reset gallery status so MTG status messages never bleed onto SWU/YGO/PKM/etc.
     const statusEl = document.getElementById('inspectorGalleryStatus');
     if (statusEl) {
-      statusEl.textContent = versions.length > 1
+      statusEl.textContent = versions.length &gt; 1
         ? `${versions.length} printings available (click to set default)`
         : '1st / Original printing';
     }
 
     const badge = document.getElementById('inspectorGameBadge');
-    badge.textContent = card.sourceGame;
-    badge.setAttribute('style', theme.badgeStyle);
-    badge.className = 'px-2.5 py-0.5 rounded-md text-xs font-mono font-extrabold uppercase tracking-wider border shadow';
+    if (badge) {
+      badge.textContent = card.sourceGame;
+      badge.setAttribute('style', theme.badgeStyle);
+      badge.className = 'px-2.5 py-0.5 rounded-md text-xs font-mono font-extrabold uppercase tracking-wider border shadow';
+    }
 
-    document.getElementById('inspectorCardName').textContent = selectedFace?.name || card.name;
-    document.getElementById('inspectorCategory').textContent = card.category || 'Universal Card';
-    document.getElementById('inspectorOriginalYear').textContent = String(card.originalYear || ver.year || '—');
-    document.getElementById('inspectorStats').textContent = selectedFace?.statsText || card.statsText || '—';
-    document.getElementById('inspectorTypeLine').textContent = selectedFace?.typeLine || card.typeLine || '—';
-    document.getElementById('inspectorSetInfo').textContent = ver.setInfo || '';
-    document.getElementById('inspectorOracleText').textContent = selectedFace?.rulesText || card.rulesText || 'No rules text.';
+    const setText = (id, text) =&gt; {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    setText('inspectorCardName', selectedFace?.name || card.name);
+    setText('inspectorCategory', card.category || 'Universal Card');
+    setText('inspectorOriginalYear', String(card.originalYear || ver.year || '—'));
+    setText('inspectorStats', selectedFace?.statsText || card.statsText || '—');
+    setText('inspectorTypeLine', selectedFace?.typeLine || card.typeLine || '—');
+    setText('inspectorSetInfo', ver.setInfo || '');
+    setText('inspectorOracleText', selectedFace?.rulesText || card.rulesText || 'No rules text.');
 
-    document.getElementById('inspectorImageContainer').innerHTML = `
-      <div class="tcg-aspect w-full">${renderCardVisualHtml(card, '', null, selectedFaceIdx)}</div>
-    `;
+    const activeDeckObj = getActiveDeck();
+    const activeFmt = getActiveFormat();
+    renderInspectorAccessibilityDetails(card, activeDeckObj, activeFmt);
+
+    const imgContainer = document.getElementById('inspectorImageContainer');
+    if (imgContainer) {
+      imgContainer.innerHTML = `
+        <div>${renderCardVisualHtml(card, '', null, selectedFaceIdx)}</div>
+      `;
+    }
     const faceControls = document.getElementById('inspectorCardFaceControls');
-    faceControls.classList.toggle('hidden', !faces || faces.length < 2);
-    faceControls.innerHTML = faces && faces.length > 1
-      ? faces.map((face, idx) => `<button type="button" data-inspector-face="${idx}" class="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${idx === selectedFaceIdx ? 'bg-starlight-300 text-abyss-950 border-starlight-300' : 'bg-abyss-950 text-starlight-100 border-abyss-600'}">${escapeXml(face.label || (idx === 0 ? 'Front' : `Side ${idx + 1}`))}</button>`).join('')
-      : '';
-    faceControls.querySelectorAll('[data-inspector-face]').forEach(button => {
-      button.addEventListener('click', () => {
-        selectedFaceIdx = Number(button.dataset.inspectorFace);
-        renderModalContents();
+    if (faceControls) {
+      faceControls.classList.toggle('hidden', !faces || faces.length &lt; 2);
+      faceControls.innerHTML = faces &amp;&amp; faces.length &gt; 1
+        ? faces.map((face, idx) =&gt; ``).join('')
+        : '';
+      faceControls.querySelectorAll('[data-inspector-face]').forEach(button =&gt; {
+        button.addEventListener('click', () =&gt; {
+          selectedFaceIdx = Number(button.dataset.inspectorFace);
+          renderModalContents();
+        });
       });
-    });
+    }
 
     // Bookmark button state inside Card Inspector
     const bmBtn = document.getElementById('inspectorBookmarkBtn');
     const bmIcon = document.getElementById('inspectorBookmarkIcon');
     const bmLabel = document.getElementById('inspectorBookmarkLabel');
-    const updateBmButton = () => {
-      const isBm = isCardBookmarked(card);
-      bmIcon.textContent = isBm ? '★' : '☆';
-      bmLabel.textContent = isBm ? 'Bookmarked (Click to Remove)' : 'Bookmark Card (Save Without Adding)';
-      bmBtn.className = isBm
-        ? 'w-full max-w-[290px] py-2 px-3 rounded-xl bg-starlight-300/20 hover:bg-starlight-300/30 border border-starlight-300 text-starlight-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer'
-        : 'w-full max-w-[290px] py-2 px-3 rounded-xl bg-abyss-950 hover:bg-abyss-800 border border-starlight-300/50 text-starlight-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer';
-    };
-    updateBmButton();
-    bmBtn.onclick = () => {
-      const added = toggleCardBookmark(card);
-      updateBmButton();
-      if (state.searchResults.length > 0) renderSearchResults();
-      showToast(added ? `Bookmarked ${card.name}` : `Removed bookmark for ${card.name}`, 'gold');
-    };
-
-    // Preferred Version FOR THIS SPECIFIC DECK
-    const activeDeckObj = getActiveDeck();
-    const deckVerBox = document.getElementById('inspectorDeckSpecificVersionBox');
-    const deckVerSelect = document.getElementById('inspectorDeckVersionSelect');
-    if (activeDeckObj && !state.sharedViewData) {
-      deckVerBox.classList.remove('hidden');
-      const key = getCardPreferenceKey(card);
-      const hasDeckOverride = activeDeckObj.deckPreferredVersions && activeDeckObj.deckPreferredVersions[key] !== undefined;
-      const deckOverrideIdx = hasDeckOverride ? getPreferredVersionIdx(card, activeDeckObj) : -1;
-
-      const globalIdx = getPreferredVersionIdx(card, { deckPreferredVersions: {} });
-      deckVerSelect.innerHTML = `<option value="-1" ${!hasDeckOverride ? 'selected' : ''}>Use Global Default (${escapeXml(versions[globalIdx]?.label || '1st Printing')})</option>` +
-        versions.map((v, idx) =>
-          `<option value="${idx}" ${idx === deckOverrideIdx ? 'selected' : ''}>This Deck Only: ${escapeXml(v.label)}</option>`
-        ).join('');
-
-      deckVerSelect.onchange = (e) => {
-        const chosen = Number(e.target.value);
-        if (chosen === -1) {
-          clearDeckSpecificPreferredVersion(card);
-          showToast(`Cleared deck-specific override for "${activeDeckObj.name}"`, 'info');
-        } else {
-          setDeckSpecificPreferredVersion(card, chosen);
-          showToast(`Set preferred printing specifically for "${activeDeckObj.name}"`, 'gold');
-        }
-        syncAllViews();
-        renderModalContents();
+    if (bmBtn &amp;&amp; bmIcon &amp;&amp; bmLabel) {
+      const updateBmButton = () =&gt; {
+        const isBm = isCardBookmarked(card);
+        bmIcon.textContent = isBm ? '★' : '☆';
+        bmLabel.textContent = isBm ? 'Bookmarked (Click to Remove)' : 'Bookmark Card (Save Without Adding)';
+        bmBtn.className = isBm
+          ? 'w-full max-w-[290px] py-2 px-3 rounded-xl bg-starlight-300/20 hover:bg-starlight-300/30 border border-starlight-300 text-starlight-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer'
+          : 'w-full max-w-[290px] py-2 px-3 rounded-xl bg-abyss-950 hover:bg-abyss-800 border border-starlight-300/50 text-starlight-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer';
       };
-    } else {
-      deckVerBox.classList.add('hidden');
+      updateBmButton();
+      bmBtn.onclick = () =&gt; {
+        const added = toggleCardBookmark(card);
+        updateBmButton();
+        if (state.searchResults.length &gt; 0) renderSearchResults();
+        showToast(added ? `Bookmarked ${card.name}` : `Removed bookmark for ${card.name}`, 'gold');
+      };
     }
 
-    document.getElementById('inspectorVersionCountBadge').textContent = `${versions.length} Printing(s)`;
-    const verSelect = document.getElementById('inspectorVersionSelect');
-    const globalIdx = getPreferredVersionIdx(card, { deckPreferredVersions: {} });
-    verSelect.innerHTML = versions.map((v, idx) =>
-      `<option value="${idx}" ${idx === globalIdx ? 'selected' : ''}>${escapeXml(v.label)}</option>`
-    ).join('');
+    // Preferred Version FOR THIS SPECIFIC DECK
+    const deckVerBox = document.getElementById('inspectorDeckSpecificVersionBox');
+    const deckVerSelect = document.getElementById('inspectorDeckVersionSelect');
+    if (deckVerBox &amp;&amp; deckVerSelect) {
+      if (activeDeckObj &amp;&amp; !state.sharedViewData) {
+        deckVerBox.classList.remove('hidden');
+        const key = getCardPreferenceKey(card);
+        const hasDeckOverride = activeDeckObj.deckPreferredVersions &amp;&amp; activeDeckObj.deckPreferredVersions[key] !== undefined;
+        const deckOverrideIdx = hasDeckOverride ? getPreferredVersionIdx(card, activeDeckObj) : -1;
 
-    verSelect.onchange = (e) => {
-      setPreferredVersionForCard(card, Number(e.target.value));
-      syncAllViews();
-      renderModalContents();
-      showToast('Saved global default printing for this card', 'gold');
-    };
+        const globalIdx = getPreferredVersionIdx(card, { deckPreferredVersions: {} });
+        deckVerSelect.innerHTML = `<option value="-1">Use Global Default (${escapeXml(versions[globalIdx]?.label || '1st Printing')})</option>` +
+          versions.map((v, idx) =&gt;
+            `<option value="${idx}">This Deck Only: ${escapeXml(v.label)}</option>`
+          ).join('');
+
+        deckVerSelect.onchange = (e) =&gt; {
+          const chosen = Number(e.target.value);
+          if (chosen === -1) {
+            clearDeckSpecificPreferredVersion(card);
+            showToast(`Cleared deck-specific override for "${activeDeckObj.name}"`, 'info');
+          } else {
+            setDeckSpecificPreferredVersion(card, chosen);
+            showToast(`Set preferred printing specifically for "${activeDeckObj.name}"`, 'gold');
+          }
+          syncAllViews();
+          renderModalContents();
+        };
+      } else {
+        deckVerBox.classList.add('hidden');
+      }
+    }
+
+    setText('inspectorVersionCountBadge', `${versions.length} Printing(s)`);
+    const verSelect = document.getElementById('inspectorVersionSelect');
+    if (verSelect) {
+      const globalIdx = getPreferredVersionIdx(card, { deckPreferredVersions: {} });
+      verSelect.innerHTML = versions.map((v, idx) =&gt;
+        `<option value="${idx}">${escapeXml(v.label)}</option>`
+      ).join('');
+
+      verSelect.onchange = (e) =&gt; {
+        setPreferredVersionForCard(card, Number(e.target.value));
+        syncAllViews();
+        renderModalContents();
+        showToast('Saved global default printing for this card', 'gold');
+      };
+    }
 
     const galleryEl = document.getElementById('inspectorPrintingsGallery');
     const customVersionForm = document.getElementById('inspectorCustomVersionForm');
-    customVersionForm.classList.toggle('hidden', Boolean(state.sharedViewData));
-    customVersionForm.onsubmit = async (event) => {
-      event.preventDefault();
-      const fileInput = document.getElementById('inspectorCustomVersionFile');
-      const submitButton = customVersionForm.querySelector('button[type="submit"]');
-      const file = fileInput.files?.[0];
-      if (!file) {
-        showToast('Choose an image for the custom version.', 'error');
-        return;
-      }
-
-      submitButton.disabled = true;
-      try {
-        const imageUrl = await optimizeCustomVersionImage(file);
-        const label = document.getElementById('inspectorCustomVersionLabel').value.trim();
-        const setInfo = document.getElementById('inspectorCustomVersionSet').value.trim();
-        const year = Number(document.getElementById('inspectorCustomVersionYear').value) || new Date().getFullYear();
-        if (!label) {
-          showToast('Enter a label for the custom version.', 'error');
+    if (customVersionForm) {
+      customVersionForm.classList.toggle('hidden', Boolean(state.sharedViewData));
+      customVersionForm.onsubmit = async (event) =&gt; {
+        event.preventDefault();
+        const fileInput = document.getElementById('inspectorCustomVersionFile');
+        const submitButton = customVersionForm.querySelector('button[type="submit"]');
+        const file = fileInput?.files?.;
+        if (!file) {
+          showToast('Choose an image for the custom version.', 'error');
           return;
         }
 
-        const version = {
-          id: `custom_upload_${Date.now()}`,
-          label,
-          setInfo: setInfo || 'Custom Upload',
-          year,
-          imageUrl
-        };
-        const key = getCardPreferenceKey(card);
-        if (!Array.isArray(state.customCardVersions[key])) state.customCardVersions[key] = [];
-        state.customCardVersions[key].push(version);
-        state.decks.forEach(deck => (deck.cards || []).forEach(deckCard => {
-          if (getCardPreferenceKey(deckCard) === key) applyCustomVersionsToCard(deckCard);
-        }));
-        state.bookmarkedCards.forEach(bookmark => {
-          if (getCardPreferenceKey(bookmark) === key) applyCustomVersionsToCard(bookmark);
-        });
-        state.customCardPool.forEach(customCard => {
-          if (getCardPreferenceKey(customCard) === key) applyCustomVersionsToCard(customCard);
-        });
-        applyCustomVersionsToCard(card);
-        const addedVersionIdx = card.versions.findIndex(existing => existing.id === version.id);
-        setPreferredVersionForCard(card, addedVersionIdx);
-        customVersionForm.reset();
-        syncAllViews();
-        if (state.searchResults.length > 0) renderSearchResults();
-        renderModalContents();
-        showToast('Uploaded custom version and saved it to this card.', 'success');
-      } catch (error) {
-        console.error('Custom card version upload failed:', error);
-        showToast(`Could not add custom version: ${error.message}`, 'error');
-      } finally {
-        submitButton.disabled = false;
-      }
-    };
-    galleryEl.innerHTML = versions.map((v, idx) => {
-      const isSelected = idx === activeIdx;
-      return `
-        <button type="button" data-gallery-ver-idx="${idx}" title="${escapeXml(v.label)}" class="relative tcg-aspect rounded-lg overflow-hidden border-2 transition cursor-pointer ${
-          isSelected ? 'border-starlight-300 ring-2 ring-starlight-300/60 scale-105 z-10' : 'border-abyss-700 hover:border-starlight-200 opacity-80 hover:opacity-100'
-        }">
-          ${renderCardVisualHtml(card, '', idx)}
-          <span class="absolute bottom-0 inset-x-0 bg-abyss-950/90 text-[8px] font-mono text-center text-starlight-100 truncate px-0.5">
-            ${escapeXml(v.year || '')}
-          </span>
-        </button>
-      `;
-    }).join('');
+        if (submitButton) submitButton.disabled = true;
+        try {
+          const imageUrl = await optimizeCustomVersionImage(file);
+          const label = document.getElementById('inspectorCustomVersionLabel')?.value.trim() || '';
+          const setInfo = document.getElementById('inspectorCustomVersionSet')?.value.trim() || '';
+          const year = Number(document.getElementById('inspectorCustomVersionYear')?.value) || new Date().getFullYear();
+          if (!label) {
+            showToast('Enter a label for the custom version.', 'error');
+            return;
+          }
 
-    galleryEl.querySelectorAll('[data-gallery-ver-idx]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        setPreferredVersionForCard(card, Number(btn.dataset.galleryVerIdx));
-        syncAllViews();
-        renderModalContents();
-        showToast('Saved preferred printing as default for this card', 'gold');
+          const version = {
+            id: `custom_upload_${Date.now()}`,
+            label,
+            setInfo: setInfo || 'Custom Upload',
+            year,
+            imageUrl
+          };
+          const key = getCardPreferenceKey(card);
+          if (!Array.isArray(state.customCardVersions[key])) state.customCardVersions[key] = [];
+          state.customCardVersions[key].push(version);
+          state.decks.forEach(deck =&gt; (deck.cards || []).forEach(deckCard =&gt; {
+            if (getCardPreferenceKey(deckCard) === key) applyCustomVersionsToCard(deckCard);
+          }));
+          state.bookmarkedCards.forEach(bookmark =&gt; {
+            if (getCardPreferenceKey(bookmark) === key) applyCustomVersionsToCard(bookmark);
+          });
+          state.customCardPool.forEach(customCard =&gt; {
+            if (getCardPreferenceKey(customCard) === key) applyCustomVersionsToCard(customCard);
+          });
+          applyCustomVersionsToCard(card);
+          const addedVersionIdx = card.versions.findIndex(existing =&gt; existing.id === version.id);
+          setPreferredVersionForCard(card, addedVersionIdx);
+          customVersionForm.reset();
+          syncAllViews();
+          if (state.searchResults.length &gt; 0) renderSearchResults();
+          renderModalContents();
+          showToast('Uploaded custom version and saved it to this card.', 'success');
+        } catch (error) {
+          console.error('Custom card version upload failed:', error);
+          showToast(`Could not add custom version: ${error.message}`, 'error');
+        } finally {
+          if (submitButton) submitButton.disabled = false;
+        }
+      };
+    }
+    if (galleryEl) {
+      galleryEl.innerHTML = versions.map((v, idx) =&gt; {
+        const isSelected = idx === activeIdx;
+        return `
+          
+        `;
+      }).join('');
+
+      galleryEl.querySelectorAll('[data-gallery-ver-idx]').forEach(btn =&gt; {
+        btn.addEventListener('click', () =&gt; {
+          setPreferredVersionForCard(card, Number(btn.dataset.galleryVerIdx));
+          syncAllViews();
+          renderModalContents();
+          showToast('Saved preferred printing as default for this card', 'gold');
+        });
       });
-    });
+    }
 
     const deckZoneBox = document.getElementById('inspectorDeckZoneBox');
     const tagsSection = document.getElementById('inspectorDeckTagsSection');
     const zoneActions = document.getElementById('inspectorDeckZoneActions');
-    if (getActiveDeck() && !state.sharedViewData) {
-      deckZoneBox.classList.remove('hidden');
-      zoneActions.innerHTML = DECK_ZONES.map(zone => {
-        const entry = getDeckZoneCards(getActiveDeck(), zone.id).find(item => item.id === card.id);
-        const quantity = Number(entry?.quantity) || 0;
-        return `
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] text-starlight-100">${escapeXml(zone.label)} <span class="font-mono text-emerald-200">(${quantity})</span></span>
-            <div class="flex gap-1">
-              <button type="button" data-zone-add="${zone.id}" class="px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-bold cursor-pointer">Add</button>
-              <button type="button" data-zone-remove="${zone.id}" ${quantity === 0 ? 'disabled' : ''} class="px-2 py-1 rounded bg-rose-900/70 hover:bg-rose-800 text-rose-100 text-[10px] font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">Remove</button>
+    if (deckZoneBox &amp;&amp; tagsSection &amp;&amp; zoneActions) {
+      if (activeDeckObj &amp;&amp; !state.sharedViewData) {
+        deckZoneBox.classList.remove('hidden');
+        zoneActions.innerHTML = DECK_ZONES.map(zone =&gt; {
+          const entry = getDeckZoneCards(activeDeckObj, zone.id).find(item =&gt; item.id === card.id);
+          const quantity = Number(entry?.quantity) || 0;
+          return `
+            <div>
+              <span>${escapeXml(zone.label)} <span>(${quantity})</span></span>
+              <div>
+                
+                
+              </div>
             </div>
-          </div>
-        `;
-      }).join('');
-      zoneActions.querySelectorAll('[data-zone-add]').forEach(button => {
-        button.onclick = () => {
-          addCardToDeck(card, 1, button.dataset.zoneAdd);
-          renderModalContents();
-        };
-      });
-      zoneActions.querySelectorAll('[data-zone-remove]').forEach(button => {
-        button.onclick = () => {
-          removeOneCardFromZone(card.id, button.dataset.zoneRemove);
-          renderModalContents();
-        };
-      });
-
-      const deckEntry = getDeckZoneCards(getActiveDeck()).find(entry => entry.id === card.id);
-      if (deckEntry) {
-        tagsSection.classList.remove('hidden');
-        const tags = deckEntry.tags || [];
-        document.getElementById('inspectorTagsChips').innerHTML = tags.length > 0
-          ? tags.map(t => `
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-200 font-mono text-xs">
-                #${escapeXml(t)}
-                <button type="button" data-insp-del-tag="${escapeXml(t)}" class="hover:text-rose-300 cursor-pointer">×</button>
-              </span>
-            `).join('')
-          : '<span class="text-[11px] text-slate-400">No tags assigned to this card yet.</span>';
-
-        document.querySelectorAll('[data-insp-del-tag]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            removeTagFromDeckCard(deckEntry.id, btn.dataset.inspDelTag);
+          `;
+        }).join('');
+        zoneActions.querySelectorAll('[data-zone-add]').forEach(button =&gt; {
+          button.onclick = () =&gt; {
+            addCardToDeck(card, 1, button.dataset.zoneAdd);
             renderModalContents();
-          });
+          };
+        });
+        zoneActions.querySelectorAll('[data-zone-remove]').forEach(button =&gt; {
+          button.onclick = () =&gt; {
+            removeOneCardFromZone(card.id, button.dataset.zoneRemove);
+            renderModalContents();
+          };
         });
 
-        document.getElementById('inspectorAddTagBtn').onclick = () => {
-          const inp = document.getElementById('inspectorNewTagInput');
-          if (inp.value.trim()) {
-            addTagToDeckCard(deckEntry.id, inp.value.trim());
-            inp.value = '';
-            renderModalContents();
+        const deckEntry = getDeckZoneCards(activeDeckObj).find(entry =&gt; entry.id === card.id);
+        if (deckEntry) {
+          tagsSection.classList.remove('hidden');
+          const tags = deckEntry.tags || [];
+          const chipsEl = document.getElementById('inspectorTagsChips');
+          if (chipsEl) {
+            chipsEl.innerHTML = tags.length &gt; 0
+              ? tags.map(t =&gt; `
+                  <span>
+                    #${escapeXml(t)}
+                    
+                  </span>
+                `).join('')
+              : '<span>No tags assigned to this card yet.</span>';
+
+            chipsEl.querySelectorAll('[data-insp-del-tag]').forEach(btn =&gt; {
+              btn.addEventListener('click', () =&gt; {
+                removeTagFromDeckCard(deckEntry.id, btn.dataset.inspDelTag);
+                renderModalContents();
+              });
+            });
           }
-        };
+
+          const addTagBtn = document.getElementById('inspectorAddTagBtn');
+          if (addTagBtn) {
+            addTagBtn.onclick = () =&gt; {
+              const inp = document.getElementById('inspectorNewTagInput');
+              if (inp &amp;&amp; inp.value.trim()) {
+                addTagToDeckCard(deckEntry.id, inp.value.trim());
+                inp.value = '';
+                renderModalContents();
+              }
+            };
+          }
+        } else {
+          tagsSection.classList.add('hidden');
+        }
       } else {
+        deckZoneBox.classList.add('hidden');
         tagsSection.classList.add('hidden');
       }
-    } else {
-      deckZoneBox.classList.add('hidden');
-      tagsSection.classList.add('hidden');
     }
 
-    const activeFmt = getActiveFormat();
     const recordInput = document.getElementById('inspectorRecordInput');
     const globalPointInput = document.getElementById('inspectorGlobalPointInput');
     const saveGlobalValuesBtn = document.getElementById('inspectorSaveGlobalValuesBtn');
     const clearValueOverridesBtn = document.getElementById('inspectorClearValueOverridesBtn');
-    recordInput.value = resolveCardRecordValue(card) ?? '';
-    globalPointInput.value = resolveCardPointsValue(card, activeFmt);
-    recordInput.disabled = !isAdministrator();
-    globalPointInput.disabled = !isAdministrator();
-    saveGlobalValuesBtn.disabled = !isAdministrator();
-    clearValueOverridesBtn.disabled = !isAdministrator();
-    saveGlobalValuesBtn.onclick = async () => {
-      if (!isAdministrator()) {
-        showToast('Only administrators can change card Record and Points values.', 'error');
-        return;
-      }
-      const recordValue = Number(recordInput.value);
-      const pointsValue = Number(globalPointInput.value);
-      if (!Number.isFinite(recordValue) || recordValue <= 0 ||
-          !Number.isFinite(pointsValue) || pointsValue < 0) {
-        showToast('Record value must be positive and Points value must be zero or greater.', 'error');
-        return;
-      }
-      const previousConfig = JSON.parse(JSON.stringify(state.recordPointConfig));
-      state.recordPointConfig.cardRecordValues[card.id] = Math.ceil(recordValue);
-      state.recordPointConfig.cardPointValues[card.id] = Math.ceil(pointsValue);
-      try {
-        await publishRecordPointConfig(state.recordPointConfig);
-      } catch (error) {
-        state.recordPointConfig = previousConfig;
-        showToast(`Could not publish card values: ${error.message}`, 'error');
-        return;
-      }
-      saveAllStateToStorage();
-      syncAllViews();
-      renderModalContents();
-      showToast(`Saved Record and Points values for ${card.name}.`, 'success');
-    };
-    clearValueOverridesBtn.onclick = async () => {
-      if (!isAdministrator()) return;
-      const previousConfig = JSON.parse(JSON.stringify(state.recordPointConfig));
-      delete state.recordPointConfig.cardRecordValues[card.id];
-      delete state.recordPointConfig.cardPointValues[card.id];
-      try {
-        await publishRecordPointConfig(state.recordPointConfig);
-      } catch (error) {
-        state.recordPointConfig = previousConfig;
-        showToast(`Could not clear card value overrides: ${error.message}`, 'error');
-        return;
-      }
-      saveAllStateToStorage();
-      syncAllViews();
-      renderModalContents();
-      showToast(`Using ${card.sourceGame} game defaults for ${card.name}.`, 'success');
-    };
+    if (recordInput &amp;&amp; globalPointInput &amp;&amp; saveGlobalValuesBtn &amp;&amp; clearValueOverridesBtn) {
+      recordInput.value = resolveCardRecordValue(card) ?? '';
+      globalPointInput.value = resolveCardPointsValue(card, activeFmt);
+      recordInput.disabled = !isAdministrator();
+      globalPointInput.disabled = !isAdministrator();
+      saveGlobalValuesBtn.disabled = !isAdministrator();
+      clearValueOverridesBtn.disabled = !isAdministrator();
+      saveGlobalValuesBtn.onclick = async () =&gt; {
+        if (!isAdministrator()) {
+          showToast('Only administrators can change card Record and Points values.', 'error');
+          return;
+        }
+        const recordValue = Number(recordInput.value);
+        const pointsValue = Number(globalPointInput.value);
+        if (!Number.isFinite(recordValue) || recordValue &lt;= 0 ||
+            !Number.isFinite(pointsValue) || pointsValue &lt; 0) {
+          showToast('Record value must be positive and Points value must be zero or greater.', 'error');
+          return;
+        }
+        const previousConfig = JSON.parse(JSON.stringify(state.recordPointConfig));
+        state.recordPointConfig.cardRecordValues[card.id] = Math.ceil(recordValue);
+        state.recordPointConfig.cardPointValues[card.id] = Math.ceil(pointsValue);
+        try {
+          await publishRecordPointConfig(state.recordPointConfig);
+        } catch (error) {
+          state.recordPointConfig = previousConfig;
+          showToast(`Could not publish card values: ${error.message}`, 'error');
+          return;
+        }
+        saveAllStateToStorage();
+        syncAllViews();
+        renderModalContents();
+        showToast(`Saved Record and Points values for ${card.name}.`, 'success');
+      };
+      clearValueOverridesBtn.onclick = async () =&gt; {
+        if (!isAdministrator()) return;
+        const previousConfig = JSON.parse(JSON.stringify(state.recordPointConfig));
+        delete state.recordPointConfig.cardRecordValues[card.id];
+        delete state.recordPointConfig.cardPointValues[card.id];
+        try {
+          await publishRecordPointConfig(state.recordPointConfig);
+        } catch (error) {
+          state.recordPointConfig = previousConfig;
+          showToast(`Could not clear card value overrides: ${error.message}`, 'error');
+          return;
+        }
+        saveAllStateToStorage();
+        syncAllViews();
+        renderModalContents();
+        showToast(`Using ${card.sourceGame} game defaults for ${card.name}.`, 'success');
+      };
+    }
 
-    document.getElementById('inspectorFormatName').textContent = activeFmt.name;
-    document.getElementById('inspectorFormatPointCostBox').classList.toggle('hidden', activeFmt.id === 'ouroboros');
-    const currentPts = activeFmt.cardPointOverrides?.[card.id] !== undefined
-      ? activeFmt.cardPointOverrides[card.id]
-      : 0;
-    document.getElementById('inspectorPointInput').value = currentPts;
-    const canEditPoints = activeFmt.id !== 'ouroboros' || isAdministrator();
-    document.getElementById('inspectorPointInput').disabled = !canEditPoints;
-    document.getElementById('inspectorSavePointBtn').disabled = !canEditPoints;
+    if (activeFmt) {
+      setText('inspectorFormatName', activeFmt.name);
+      const formatCostBox = document.getElementById('inspectorFormatPointCostBox');
+      if (formatCostBox) formatCostBox.classList.toggle('hidden', activeFmt.id === 'ouroboros');
+      const pointInput = document.getElementById('inspectorPointInput');
+      const savePointBtn = document.getElementById('inspectorSavePointBtn');
+      if (pointInput &amp;&amp; savePointBtn) {
+        const currentPts = activeFmt.cardPointOverrides?.[card.id] !== undefined
+          ? activeFmt.cardPointOverrides[card.id]
+          : 0;
+        pointInput.value = currentPts;
+        const canEditPoints = activeFmt.id !== 'ouroboros' || isAdministrator();
+        pointInput.disabled = !canEditPoints;
+        savePointBtn.disabled = !canEditPoints;
 
-    document.getElementById('inspectorSavePointBtn').onclick = async () => {
-      if (activeFmt.id === 'ouroboros' && !isAdministrator()) {
-        showToast('Only administrators can edit Ouroboros.', 'error');
-        return;
+        savePointBtn.onclick = async () =&gt; {
+          if (activeFmt.id === 'ouroboros' &amp;&amp; !isAdministrator()) {
+            showToast('Only administrators can edit Ouroboros.', 'error');
+            return;
+          }
+          const val = Math.max(0, Number(pointInput.value) || 0);
+          const previousOverrides = { ...(activeFmt.cardPointOverrides || {}) };
+          const previousEntries = { ...(activeFmt.cardPointEntries || {}) };
+          if (!activeFmt.cardPointOverrides) activeFmt.cardPointOverrides = {};
+          if (!activeFmt.cardPointEntries) activeFmt.cardPointEntries = {};
+          activeFmt.cardPointOverrides[card.id] = val;
+          activeFmt.cardPointEntries[card.id] = { id: card.id, name: card.name, sourceGame: card.sourceGame };
+          try {
+            await publishSharedFormat(activeFmt);
+          } catch (error) {
+            activeFmt.cardPointOverrides = previousOverrides;
+            activeFmt.cardPointEntries = previousEntries;
+            showToast(`Could not publish card points: ${error.message}`, 'error');
+            return;
+          }
+          saveAllStateToStorage();
+          syncAllViews();
+          showToast(`Assigned ${val} pts to ${card.name} in ${activeFmt.name}`, 'gold');
+        };
       }
-      const val = Math.max(0, Number(document.getElementById('inspectorPointInput').value) || 0);
-      const previousOverrides = { ...(activeFmt.cardPointOverrides || {}) };
-      const previousEntries = { ...(activeFmt.cardPointEntries || {}) };
-      if (!activeFmt.cardPointOverrides) activeFmt.cardPointOverrides = {};
-      if (!activeFmt.cardPointEntries) activeFmt.cardPointEntries = {};
-      activeFmt.cardPointOverrides[card.id] = val;
-      activeFmt.cardPointEntries[card.id] = { id: card.id, name: card.name, sourceGame: card.sourceGame };
-      try {
-        await publishSharedFormat(activeFmt);
-      } catch (error) {
-        activeFmt.cardPointOverrides = previousOverrides;
-        activeFmt.cardPointEntries = previousEntries;
-        showToast(`Could not publish card points: ${error.message}`, 'error');
-        return;
-      }
-      saveAllStateToStorage();
-      syncAllViews();
-      showToast(`Assigned ${val} pts to ${card.name} in ${activeFmt.name}`, 'gold');
-    };
 
-    const isManuallyBanned = (activeFmt.manualBannedCards || []).some(entry => entry.id === card.id);
-    const banButton = document.getElementById('inspectorBanToggleBtn');
-    document.getElementById('inspectorBanFormatName').textContent = activeFmt.name;
-    document.getElementById('inspectorBanStatus').textContent = isManuallyBanned ? 'This card is manually banned.' : 'This card is not manually banned.';
-    banButton.textContent = isManuallyBanned ? 'Unban Card' : 'Ban Card';
-    banButton.disabled = !isAdministrator();
-    banButton.classList.toggle('opacity-50', !isAdministrator());
-    banButton.onclick = async () => {
-      if (!isAdministrator()) {
-        showToast('Only administrators can change manual card bans.', 'error');
-        return;
+      const isManuallyBanned = (activeFmt.manualBannedCards || []).some(entry =&gt; entry.id === card.id);
+      const banButton = document.getElementById('inspectorBanToggleBtn');
+      setText('inspectorBanFormatName', activeFmt.name);
+      setText('inspectorBanStatus', isManuallyBanned ? 'This card is manually banned.' : 'This card is not manually banned.');
+      if (banButton) {
+        banButton.textContent = isManuallyBanned ? 'Unban Card' : 'Ban Card';
+        banButton.disabled = !isAdministrator();
+        banButton.classList.toggle('opacity-50', !isAdministrator());
+        banButton.onclick = async () =&gt; {
+          if (!isAdministrator()) {
+            showToast('Only administrators can change manual card bans.', 'error');
+            return;
+          }
+          const previousBans = [...(activeFmt.manualBannedCards || [])];
+          activeFmt.manualBannedCards = isManuallyBanned
+            ? previousBans.filter(entry =&gt; entry.id !== card.id)
+            : [...previousBans, { id: card.id, name: card.name, sourceGame: card.sourceGame }];
+          try {
+            await publishSharedFormat(activeFmt);
+          } catch (error) {
+            activeFmt.manualBannedCards = previousBans;
+            showToast(`Could not publish card ban: ${error.message}`, 'error');
+            return;
+          }
+          saveAllStateToStorage();
+          syncAllViews();
+          renderModalContents();
+          showToast(isManuallyBanned ? `Unbanned ${card.name}` : `Banned ${card.name}`, 'success');
+        };
       }
-      const previousBans = [...(activeFmt.manualBannedCards || [])];
-      activeFmt.manualBannedCards = isManuallyBanned
-        ? previousBans.filter(entry => entry.id !== card.id)
-        : [...previousBans, { id: card.id, name: card.name, sourceGame: card.sourceGame }];
-      try {
-        await publishSharedFormat(activeFmt);
-      } catch (error) {
-        activeFmt.manualBannedCards = previousBans;
-        showToast(`Could not publish card ban: ${error.message}`, 'error');
-        return;
-      }
-      saveAllStateToStorage();
-      syncAllViews();
-      renderModalContents();
-      showToast(isManuallyBanned ? `Unbanned ${card.name}` : `Banned ${card.name}`, 'success');
-    };
-
+    }
   };
 
   renderModalContents();
 
-  if (card.sourceGame === 'MTG' && !card._printsHydrated) {
+  if (card.sourceGame === 'MTG' &amp;&amp; !card._printsHydrated) {
     const statusEl = document.getElementById('inspectorGalleryStatus');
     if (statusEl) statusEl.textContent = 'Loading all historical printings...';
-    await hydrateScryfallAllPrintings(card, (cnt) => {
+    await hydrateScryfallAllPrintings(card, (cnt) =&gt; {
       if (statusEl) statusEl.textContent = `Loaded ${cnt} printings...`;
     });
     if (statusEl) statusEl.textContent = `All ${card.versions.length} printings loaded (1st → Newest)`;
@@ -406,122 +495,127 @@ async function openCardInspector(card) {
 function renderDeckVault() {
   const grid = document.getElementById('deckVaultGrid');
   const folderFilter = document.getElementById('deckVaultFolderFilter');
-  const validFilters = new Set(['all', 'unfiled', ...state.deckFolders.map(folder => folder.id)]);
+  if (!grid || !folderFilter) return;
+
+  const validFilters = new Set(['all', 'unfiled', ...state.deckFolders.map(folder =&gt; folder.id)]);
   if (!validFilters.has(state.deckVaultFolderFilter)) state.deckVaultFolderFilter = 'all';
   folderFilter.innerHTML = [
     '<option value="all">All folders</option>',
     '<option value="unfiled">Unfiled</option>',
-    ...state.deckFolders.map(folder => `<option value="${escapeXml(folder.id)}">${escapeXml(folder.name)}</option>`)
+    ...state.deckFolders.map(folder =&gt; `<option value="${escapeXml(folder.id)}">${escapeXml(folder.name)}</option>`)
   ].join('');
   folderFilter.value = state.deckVaultFolderFilter;
-  const selectedFolder = state.deckFolders.find(folder => folder.id === state.deckVaultFolderFilter);
-  document.getElementById('renameDeckFolderBtn').disabled = !selectedFolder;
-  document.getElementById('deleteDeckFolderBtn').disabled = !selectedFolder;
-  const visibleDecks = state.decks.filter(deck => {
-    if (state.deckVaultFolderFilter === 'unfiled') return deck.folderIds.length === 0;
+  const selectedFolder = state.deckFolders.find(folder =&gt; folder.id === state.deckVaultFolderFilter);
+  const renameFolderBtn = document.getElementById('renameDeckFolderBtn');
+  const deleteFolderBtn = document.getElementById('deleteDeckFolderBtn');
+  if (renameFolderBtn) renameFolderBtn.disabled = !selectedFolder;
+  if (deleteFolderBtn) deleteFolderBtn.disabled = !selectedFolder;
+
+  const visibleDecks = state.decks.filter(deck =&gt; {
+    const folderIds = Array.isArray(deck.folderIds) ? deck.folderIds : [];
+    if (state.deckVaultFolderFilter === 'unfiled') return folderIds.length === 0;
     if (state.deckVaultFolderFilter === 'all') return true;
-    return deck.folderIds.includes(state.deckVaultFolderFilter);
+    return folderIds.includes(state.deckVaultFolderFilter);
   });
-  grid.innerHTML = visibleDecks.length ? visibleDecks.map(deck => {
+
+  grid.innerHTML = visibleDecks.length ? visibleDecks.map(deck =&gt; {
     const idx = state.decks.indexOf(deck);
     const isCurrent = deck.id === state.activeDeckId;
-    const totalCards = deck.cards.reduce((s, c) => s + (Number(c.quantity) || 1), 0);
+    const deckCards = Array.isArray(deck.cards) ? deck.cards : [];
+    const folderIds = Array.isArray(deck.folderIds) ? deck.folderIds : [];
+    const totalCards = deckCards.reduce((s, c) =&gt; s + (Number(c.quantity) || 1), 0);
     const exemplarCard = getDeckFeatureCard(deck, deck.exemplarFeatureId);
     if (!Array.isArray(state.deckVaultFanOrder[deck.id])) {
       state.deckVaultFanOrder[deck.id] = shuffleArray(deck.sampleFeatureCardIds || []);
     }
     const currentSampleKeys = new Set(deck.sampleFeatureCardIds || []);
-    const orderedSampleKeys = state.deckVaultFanOrder[deck.id].filter(key => currentSampleKeys.has(key));
-    (deck.sampleFeatureCardIds || []).forEach(key => {
+    const orderedSampleKeys = state.deckVaultFanOrder[deck.id].filter(key =&gt; currentSampleKeys.has(key));
+    (deck.sampleFeatureCardIds || []).forEach(key =&gt; {
       if (!orderedSampleKeys.includes(key)) orderedSampleKeys.push(key);
     });
-    const sampleFeatureCards = orderedSampleKeys.map(key => getDeckFeatureCard(deck, key)).filter(Boolean).slice(0, 16);
-    const gameSet = Array.from(new Set(deck.cards.map(c => c.sourceGame)));
+    const sampleFeatureCards = orderedSampleKeys.map(key =&gt; getDeckFeatureCard(deck, key)).filter(Boolean).slice(0, 16);
+    const gameSet = Array.from(new Set(deckCards.map(c =&gt; c.sourceGame)));
 
     return `
-      <div data-vault-deck-id="${escapeXml(deck.id)}" class="vault-deck-slot bg-abyss-900 border ${isCurrent ? 'border-starlight-300 ring-1 ring-starlight-300/40' : 'border-abyss-700 hover:border-abyss-600'} rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-lg transition">
+      <div>
         <div>
-          <div class="flex items-center justify-between gap-2 mb-1.5">
-            <div class="flex items-center gap-2">
-              <span class="font-mono text-[11px] text-slate-400">SLOT #${idx + 1}</span>
-              <button type="button" draggable="true" data-vault-drag-handle="${escapeXml(deck.id)}" title="Drag this handle to reorder decks" aria-label="Drag to reorder deckslots" class="px-2 py-0.5 rounded bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-slate-300 cursor-grab active:cursor-grabbing">↕</button>
+          <div>
+            <div>
+              <span>SLOT #${idx + 1}</span>
+              
             </div>
-            <div class="flex items-center gap-1">
-              ${deck.isPublic ? '<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-mono text-[10px] font-bold">PUBLIC</span>' : ''}
-              ${isCurrent ? '<span class="px-2 py-0.5 rounded-full bg-starlight-300/20 text-starlight-300 font-mono text-[10px] font-bold">ACTIVE</span>' : ''}
+            <div>
+              ${deck.isPublic ? '<span>PUBLIC</span>' : ''}
+              ${isCurrent ? '<span>ACTIVE</span>' : ''}
             </div>
           </div>
-          <h3 class="font-display text-sm font-bold text-starlight-50 truncate">${escapeXml(deck.name)}</h3>
-          <fieldset class="mt-2 rounded-lg border border-abyss-700 p-2">
-            <legend class="px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Folders</legend>
-            <div class="flex flex-wrap gap-x-3 gap-y-1">
+          <h3>${escapeXml(deck.name)}</h3>
+          <fieldset>
+            <legend>Folders</legend>
+            <div>
               ${state.deckFolders.length
-                ? state.deckFolders.map(folder => `<label class="flex items-center gap-1 text-[11px] text-starlight-100"><input type="checkbox" data-deck-folder-membership="${escapeXml(deck.id)}" data-folder-id="${escapeXml(folder.id)}" ${deck.folderIds.includes(folder.id) ? 'checked' : ''} class="accent-starlight-300"><span>${escapeXml(folder.name)}</span></label>`).join('')
-                : '<span class="text-[11px] text-slate-400">No folders created</span>'}
+                ? state.deckFolders.map(folder =&gt; ``).join('')
+                : '<span>No folders created</span>'}
             </div>
           </fieldset>
-          <div class="flex items-center gap-1.5 flex-wrap mt-1">
-            <span class="text-xs font-mono text-starlight-300 font-semibold">${totalCards} cards</span>
-            <span class="text-[10px] font-mono text-amber-200">${exemplarCard ? 'Exemplar set' : 'No exemplar'} · ${sampleFeatureCards.length}/16 samples</span>
-            ${gameSet.map(g => `<span class="px-1.5 py-0.2 rounded text-[10px] font-mono bg-abyss-800 text-starlight-100">${escapeXml(g)}</span>`).join('')}
+          <div>
+            <span>${totalCards} cards</span>
+            <span>${exemplarCard ? 'Exemplar set' : 'No exemplar'} · ${sampleFeatureCards.length}/16 samples</span>
+            ${gameSet.map(g =&gt; `<span>${escapeXml(g)}</span>`).join('')}
           </div>
 
-          <div class="mt-3 h-28 relative rounded-xl border border-abyss-800 bg-abyss-950 overflow-hidden">
+          <div>
             ${renderDeckSlotFan(exemplarCard, sampleFeatureCards, deck)}
-            ${!exemplarCard && sampleFeatureCards.length === 0
-              ? `<span class="absolute inset-0 flex items-center justify-center text-[11px] text-slate-300">${deck.cards.length > 0 ? 'Choose an exemplar and sample cards' : 'Empty Deckslot'}</span>`
+            ${!exemplarCard &amp;&amp; sampleFeatureCards.length === 0
+              ? `<span>${deckCards.length &gt; 0 ? 'Choose an exemplar and sample cards' : 'Empty Deckslot'}</span>`
               : ''}
-            ${exemplarCard ? '<span class="absolute bottom-1 left-1 z-30 rounded bg-amber-300/90 px-1.5 py-0.5 text-[8px] font-mono font-bold text-abyss-950">EXEMPLAR</span>' : ''}
+            ${exemplarCard ? '<span>EXEMPLAR</span>' : ''}
           </div>
         </div>
 
-        <div class="flex items-center gap-1.5 pt-2 border-t border-abyss-800">
-          <button type="button" data-open-vault-deck="${escapeXml(deck.id)}" class="flex-1 py-1.5 px-2.5 rounded-lg bg-starlight-300 hover:bg-starlight-200 text-abyss-950 font-bold text-xs transition cursor-pointer">
-            Open Slot
-          </button>
-          <button type="button" data-del-vault-deck="${escapeXml(deck.id)}" class="p-1.5 rounded-lg bg-abyss-800 hover:bg-rose-600 text-starlight-100 hover:text-white text-xs transition cursor-pointer">
-            Remove
-          </button>
+        <div>
+          
+          
         </div>
       </div>
     `;
-  }).join('') : '<div class="col-span-full rounded-xl border border-dashed border-abyss-700 p-8 text-center text-sm text-slate-400">No deckslots in this folder yet.</div>';
+  }).join('') : '<div>No deckslots in this folder yet.</div>';
 
-  grid.querySelectorAll('[data-vault-drag-handle]').forEach(handle => {
-    handle.addEventListener('dragstart', (event) => {
+  grid.querySelectorAll('[data-vault-drag-handle]').forEach(handle =&gt; {
+    handle.addEventListener('dragstart', (event) =&gt; {
       event.dataTransfer.setData('text/plain', handle.dataset.vaultDragHandle);
       event.dataTransfer.effectAllowed = 'move';
-      handle.closest('[data-vault-deck-id]').classList.add('opacity-50');
+      handle.closest('[data-vault-deck-id]')?.classList.add('opacity-50');
     });
-    handle.addEventListener('dragend', () => {
+    handle.addEventListener('dragend', () =&gt; {
       const slot = handle.closest('[data-vault-deck-id]');
-      slot.classList.remove('opacity-50');
-      grid.querySelectorAll('[data-vault-deck-id]').forEach(item => item.classList.remove('border-sky-400'));
+      slot?.classList.remove('opacity-50');
+      grid.querySelectorAll('[data-vault-deck-id]').forEach(item =&gt; item.classList.remove('border-sky-400'));
     });
   });
 
-  grid.querySelectorAll('[data-vault-deck-id]').forEach(slot => {
-    slot.addEventListener('dragover', (event) => {
+  grid.querySelectorAll('[data-vault-deck-id]').forEach(slot =&gt; {
+    slot.addEventListener('dragover', (event) =&gt; {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
       slot.classList.add('border-sky-400');
     });
-    slot.addEventListener('dragleave', (event) => {
+    slot.addEventListener('dragleave', (event) =&gt; {
       if (!slot.contains(event.relatedTarget)) slot.classList.remove('border-sky-400');
     });
-    slot.addEventListener('drop', (event) => {
+    slot.addEventListener('drop', (event) =&gt; {
       event.preventDefault();
       slot.classList.remove('border-sky-400');
       const draggedId = event.dataTransfer.getData('text/plain');
       const targetId = slot.dataset.vaultDeckId;
-      const draggedIndex = state.decks.findIndex(deck => deck.id === draggedId);
-      const targetIndex = state.decks.findIndex(deck => deck.id === targetId);
-      if (draggedIndex < 0 || targetIndex < 0 || draggedIndex === targetIndex) return;
+      const draggedIndex = state.decks.findIndex(deck =&gt; deck.id === draggedId);
+      const targetIndex = state.decks.findIndex(deck =&gt; deck.id === targetId);
+      if (draggedIndex &lt; 0 || targetIndex &lt; 0 || draggedIndex === targetIndex) return;
 
       const targetRect = slot.getBoundingClientRect();
-      const insertAfter = event.clientY >= targetRect.top + targetRect.height / 2;
+      const insertAfter = event.clientY &gt;= targetRect.top + targetRect.height / 2;
       let insertIndex = targetIndex + (insertAfter ? 1 : 0);
-      if (draggedIndex < insertIndex) insertIndex -= 1;
+      if (draggedIndex &lt; insertIndex) insertIndex -= 1;
       const [draggedDeck] = state.decks.splice(draggedIndex, 1);
       state.decks.splice(insertIndex, 0, draggedDeck);
       saveAllStateToStorage();
@@ -530,8 +624,8 @@ function renderDeckVault() {
     });
   });
 
-  grid.querySelectorAll('[data-open-vault-deck]').forEach(btn => {
-    btn.addEventListener('click', () => {
+  grid.querySelectorAll('[data-open-vault-deck]').forEach(btn =&gt; {
+    btn.addEventListener('click', () =&gt; {
       state.activeDeckId = btn.dataset.openVaultDeck;
       saveAllStateToStorage();
       syncAllViews();
@@ -539,27 +633,28 @@ function renderDeckVault() {
     });
   });
 
-  grid.querySelectorAll('[data-del-vault-deck]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (state.decks.length <= 1) {
+  grid.querySelectorAll('[data-del-vault-deck]').forEach(btn =&gt; {
+    btn.addEventListener('click', () =&gt; {
+      if (state.decks.length &lt;= 1) {
         showToast('At least 1 deckslot must remain.', 'error');
         return;
       }
-      state.decks = state.decks.filter(d => d.id !== btn.dataset.delVaultDeck);
+      state.decks = state.decks.filter(d =&gt; d.id !== btn.dataset.delVaultDeck);
       if (state.activeDeckId === btn.dataset.delVaultDeck) state.activeDeckId = state.decks.id;
       saveAllStateToStorage();
       syncAllViews();
     });
   });
 
-  grid.querySelectorAll('[data-deck-folder-membership]').forEach(input => {
-    input.addEventListener('change', () => {
-      const deck = state.decks.find(item => item.id === input.dataset.deckFolderMembership);
+  grid.querySelectorAll('[data-deck-folder-membership]').forEach(input =&gt; {
+    input.addEventListener('change', () =&gt; {
+      const deck = state.decks.find(item =&gt; item.id === input.dataset.deckFolderMembership);
       if (!deck) return;
+      if (!Array.isArray(deck.folderIds)) deck.folderIds = [];
       const folderId = input.dataset.folderId;
       deck.folderIds = input.checked
         ? Array.from(new Set([...deck.folderIds, folderId]))
-        : deck.folderIds.filter(id => id !== folderId);
+        : deck.folderIds.filter(id =&gt; id !== folderId);
       saveAllStateToStorage();
       syncAllViews();
     });
@@ -569,46 +664,45 @@ function renderDeckVault() {
 function renderRoadmapPage(filterText = '') {
   const container = document.getElementById('roadmapCategoriesContainer');
   const pillsContainer = document.getElementById('roadmapSubcategoryPills');
-  const query = filterText.trim().toLowerCase();
+  if (!container || !pillsContainer) return;
+  const query = String(filterText || '').trim().toLowerCase();
 
-  pillsContainer.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub => `
-    <a href="#subcat_${escapeXml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-abyss-950 hover:bg-abyss-800 border border-abyss-700 text-[11px] font-semibold text-starlight-100 hover:text-starlight-300 transition">
+  pillsContainer.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub =&gt; `
+    <a href="#subcat_${escapeXml(sub.id)}">
       ${escapeXml(sub.title)} (${sub.games.length})
     </a>
   `).join('');
 
-  container.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub => {
-    const subTitleMatches = query && sub.title.toLowerCase().includes(query);
+  container.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub =&gt; {
+    const subTitleMatches = query &amp;&amp; sub.title.toLowerCase().includes(query);
     const filteredGames = subTitleMatches
       ? sub.games
-      : sub.games.filter(g => !query || g.name.toLowerCase().includes(query) || g.tag.toLowerCase().includes(query));
+      : sub.games.filter(g =&gt; !query || g.name.toLowerCase().includes(query) || g.tag.toLowerCase().includes(query));
 
     if (filteredGames.length === 0) return '';
 
     return `
-      <section id="subcat_${escapeXml(sub.id)}" class="bg-abyss-900/60 border border-abyss-700 rounded-2xl p-4 sm:p-6 space-y-4">
-        <div class="border-b border-abyss-700 pb-3">
-          <div class="flex items-center gap-2.5">
-            <h3 class="font-display text-base sm:text-lg font-bold text-starlight-200">${escapeXml(sub.title)}</h3>
-            <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 font-mono text-xs font-bold">${filteredGames.length}</span>
+      <section>
+        <div>
+          <div>
+            <h3>${escapeXml(sub.title)}</h3>
+            <span>${filteredGames.length}</span>
           </div>
-          <p class="text-xs text-slate-300 mt-0.5">${escapeXml(sub.subtitle)}</p>
+          <p>${escapeXml(sub.subtitle)}</p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-          ${filteredGames.map((game, gIdx) => `
-            <div class="bg-abyss-950 border border-abyss-700 hover:border-starlight-300/60 rounded-xl p-3.5 flex flex-col justify-between gap-2.5 transition">
+        <div>
+          ${filteredGames.map((game, gIdx) =&gt; `
+            <div>
               <div>
-                <div class="flex items-center justify-between gap-2 mb-2">
+                <div>
                   ${buildVectorGameLogoSvg(game, gIdx + 500)}
-                  <span class="text-[10px] font-mono text-amber-300">Pending Online DB</span>
+                  <span>Pending Online DB</span>
                 </div>
-                <div class="text-sm font-bold text-starlight-50">${escapeXml(game.name)}</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">${escapeXml(game.era)}</div>
+                <div>${escapeXml(game.name)}</div>
+                <div>${escapeXml(game.era)}</div>
               </div>
-              <button type="button" data-create-for-game="${escapeXml(game.tag)}" class="w-full py-1.5 px-2.5 rounded-lg bg-abyss-850 hover:bg-starlight-300 hover:text-abyss-950 border border-abyss-600 text-starlight-100 font-semibold text-[11px] transition cursor-pointer">
-                + Add Custom Card for ${escapeXml(game.tag)}
-              </button>
+              
             </div>
           `).join('')}
         </div>
@@ -616,37 +710,171 @@ function renderRoadmapPage(filterText = '') {
     `;
   }).join('');
 
-  container.querySelectorAll('[data-create-for-game]').forEach(btn => {
-    btn.addEventListener('click', () => {
+  container.querySelectorAll('[data-create-for-game]').forEach(btn =&gt; {
+    btn.addEventListener('click', () =&gt; {
       const tag = btn.dataset.createForGame;
       switchTopPage('studio');
       setSidebarMode('custom');
-      document.getElementById('customGameTag').value = tag;
-      document.getElementById('customName').focus();
+      const customGameTag = document.getElementById('customGameTag');
+      const customName = document.getElementById('customName');
+      if (customGameTag) customGameTag.value = tag;
+      if (customName) customName.focus();
     });
   });
 }
 
+function renderSupportedGameOrientationsSection() {
+  const container = document.getElementById('infoSupportedOrientationsContainer');
+  if (!container) return;
+  if (typeof ORIENTATION_CATALOG === 'undefined' || typeof GAME_ORIENTATION_PARTICULARITIES === 'undefined') {
+    container.innerHTML = '<p>Orientation catalog is not loaded.</p>';
+    return;
+  }
+
+  const games = ALL_SUPPORTED_GAMES.filter(g =&gt; g.id !== 'CUSTOM');
+  container.innerHTML = `
+    <div>
+      ${games.map(game =&gt; {
+        const part = GAME_ORIENTATION_PARTICULARITIES[game.id] || {};
+        const oris = ORIENTATION_CATALOG.filter(o =&gt; o.gameId === game.id);
+        return `
+          <div>
+            <div>
+              <div>
+                ${renderGameLogo(game.id, 'h-4 w-4')}
+                <span>${escapeXml(game.fullName)}</span>
+              </div>
+              <span>${escapeXml(part.accessibilitySplit || 'Standard')}</span>
+            </div>
+            <p>${escapeXml(part.notes || 'Standard orientation rules.')}</p>
+            <div>
+              ${oris.map(o =&gt; `<span>${escapeXml(o.name)}</span>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderOrientationCombinationTester() {
+  const container = document.getElementById('infoOrientationTesterContainer');
+  if (!container) return;
+  if (typeof ORIENTATION_CATALOG === 'undefined' || typeof evaluateOrientationCombination !== 'function') {
+    container.innerHTML = '<p>Orientation tester-observer requires the orientation catalog helpers.</p>';
+    return;
+  }
+
+  if (!Array.isArray(state.testerSelectedOrientations)) {
+    state.testerSelectedOrientations = [];
+  }
+
+  const selectedSet = new Set(state.testerSelectedOrientations);
+  const result = evaluateOrientationCombination(state.testerSelectedOrientations);
+  const accessible = Array.isArray(result?.accessibleOrientations) ? result.accessibleOrientations : [];
+  const relations = Array.isArray(result?.relations) ? result.relations : [];
+
+  container.innerHTML = `
+    <div>
+      <div>
+        <div>
+          <h4>Select Any k-Orientation Combination (${selectedSet.size} selected)</h4>
+          <p>Check off orientations across any supported games to observe real-time accessibility and set relations.</p>
+        </div>
+        
+      </div>
+
+      <div>
+        ${ORIENTATION_CATALOG.map(o =&gt; {
+          const checked = selectedSet.has(o.key);
+          return `
+            
+          `;
+        }).join('')}
+      </div>
+
+      <div>
+        <div>
+          <div>Accessible Orientations (${accessible.length})</div>
+          <div>
+            ${accessible.length &gt; 0
+              ? accessible.map(item =&gt; `<span>${escapeXml(item.gameId ? `${item.gameId}: ${item.name}` : String(item))}</span>`).join('')
+              : '<span>Select one or more orientations above.</span>'}
+          </div>
+        </div>
+        <div>
+          <div>Morphological Relations (Subset / Superset / Selfsameset)</div>
+          <div>
+            ${relations.length &gt; 0
+              ? relations.map(rel =&gt; `<div>${escapeXml(rel.label || `${rel.source} → ${rel.target}: ${rel.relation}`)}</div>`).join('')
+              : '<span>No morphological relations to display yet.</span>'}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll('[data-tester-ori]').forEach(input =&gt; {
+    input.addEventListener('change', () =&gt; {
+      const key = input.dataset.testerOri;
+      if (input.checked) {
+        if (!state.testerSelectedOrientations.includes(key)) state.testerSelectedOrientations.push(key);
+      } else {
+        state.testerSelectedOrientations = state.testerSelectedOrientations.filter(k =&gt; k !== key);
+      }
+      renderOrientationCombinationTester();
+    });
+  });
+
+  const clearBtn = document.getElementById('testerClearSelectionBtn');
+  if (clearBtn) {
+    clearBtn.onclick = () =&gt; {
+      state.testerSelectedOrientations = [];
+      renderOrientationCombinationTester();
+    };
+  }
+}
+
 function switchTopPage(pageId) {
-  state.activePage = pageId;
+  const hasInfoPage = Boolean(document.getElementById('pageInformation'));
+  const normalizedPage = hasInfoPage &amp;&amp; (pageId === 'formats' || pageId === 'roadmap')
+    ? 'information'
+    : (pageId === 'information' &amp;&amp; !hasInfoPage ? 'formats' : pageId);
+
+  state.activePage = normalizedPage;
   const signOutButton = document.getElementById('signOutBtn');
-  if (signOutButton) signOutButton.classList.toggle('hidden', pageId !== 'home');
-  if (pageId === 'vault') state.deckVaultFanOrder = {};
-  document.getElementById('pageHome').classList.toggle('hidden', pageId !== 'home');
-  document.getElementById('pageStudio').classList.toggle('hidden', pageId !== 'studio');
-  if (pageId === 'studio') document.getElementById('pageStudio').classList.add('flex');
-  else document.getElementById('pageStudio').classList.remove('flex');
+  if (signOutButton) signOutButton.classList.toggle('hidden', normalizedPage !== 'home');
+  if (normalizedPage === 'vault') state.deckVaultFanOrder = {};
 
-  document.getElementById('pagePlaytest').classList.toggle('hidden', pageId !== 'playtest');
-  if (pageId === 'playtest') initPlaytestFromActiveDeck();
+  document.getElementById('pageHome')?.classList.toggle('hidden', normalizedPage !== 'home');
+  const pageStudio = document.getElementById('pageStudio');
+  if (pageStudio) {
+    pageStudio.classList.toggle('hidden', normalizedPage !== 'studio');
+    if (normalizedPage === 'studio') pageStudio.classList.add('flex');
+    else pageStudio.classList.remove('flex');
+  }
 
-  document.getElementById('pageVault').classList.toggle('hidden', pageId !== 'vault');
-  if (pageId === 'vault') renderDeckVault();
-  document.getElementById('pageFormats').classList.toggle('hidden', pageId !== 'formats');
-  document.getElementById('pageRoadmap').classList.toggle('hidden', pageId !== 'roadmap');
+  document.getElementById('pagePlaytest')?.classList.toggle('hidden', normalizedPage !== 'playtest');
+  if (normalizedPage === 'playtest') initPlaytestFromActiveDeck();
 
-  document.querySelectorAll('.nav-tab-btn').forEach(btn => {
-    const isTarget = btn.dataset.page === pageId;
+  document.getElementById('pageVault')?.classList.toggle('hidden', normalizedPage !== 'vault');
+  if (normalizedPage === 'vault') renderDeckVault();
+
+  if (hasInfoPage) {
+    document.getElementById('pageInformation')?.classList.toggle('hidden', normalizedPage !== 'information');
+    if (normalizedPage === 'information') {
+      renderFormatsStudio();
+      renderRoadmapPage(document.getElementById('roadmapFilterInput')?.value || '');
+      renderSupportedGameOrientationsSection();
+      renderOrientationCombinationTester();
+    }
+  } else {
+    document.getElementById('pageFormats')?.classList.toggle('hidden', normalizedPage !== 'formats');
+    document.getElementById('pageRoadmap')?.classList.toggle('hidden', normalizedPage !== 'roadmap');
+  }
+
+  document.querySelectorAll('.nav-tab-btn').forEach(btn =&gt; {
+    const isTarget = btn.dataset.page === normalizedPage;
     btn.className = isTarget
       ? 'nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer flex items-center gap-1.5'
       : 'nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer flex items-center gap-1.5';
@@ -655,50 +883,55 @@ function switchTopPage(pageId) {
 
 function setSidebarMode(mode) {
   state.sidebarMode = mode;
-  document.getElementById('sidebarSearchSection').classList.toggle('hidden', mode !== 'search');
-  document.getElementById('sidebarBookmarksSection').classList.toggle('hidden', mode !== 'bookmarks');
-  document.getElementById('sidebarCustomSection').classList.toggle('hidden', mode !== 'custom');
+  document.getElementById('sidebarSearchSection')?.classList.toggle('hidden', mode !== 'search');
+  document.getElementById('sidebarBookmarksSection')?.classList.toggle('hidden', mode !== 'bookmarks');
+  document.getElementById('sidebarCustomSection')?.classList.toggle('hidden', mode !== 'custom');
 
-  document.getElementById('sidebarModeSearchBtn').className = mode === 'search'
-    ? 'py-1.5 px-2 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer'
-    : 'py-1.5 px-2 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer';
+  const searchBtn = document.getElementById('sidebarModeSearchBtn');
+  if (searchBtn) {
+    searchBtn.className = mode === 'search'
+      ? 'py-1.5 px-2 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer'
+      : 'py-1.5 px-2 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer';
+  }
 
-  document.getElementById('sidebarModeBookmarksBtn').className = mode === 'bookmarks'
-    ? 'py-1.5 px-2 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer flex items-center justify-center gap-1'
-    : 'py-1.5 px-2 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer flex items-center justify-center gap-1';
+  const bookmarksBtn = document.getElementById('sidebarModeBookmarksBtn');
+  if (bookmarksBtn) {
+    bookmarksBtn.className = mode === 'bookmarks'
+      ? 'py-1.5 px-2 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer flex items-center justify-center gap-1'
+      : 'py-1.5 px-2 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer flex items-center justify-center gap-1';
+  }
 
-  document.getElementById('sidebarModeCustomBtn').className = mode === 'custom'
-    ? 'py-1.5 px-2 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer'
-    : 'py-1.5 px-2 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer';
+  const customBtn = document.getElementById('sidebarModeCustomBtn');
+  if (customBtn) {
+    customBtn.className = mode === 'custom'
+      ? 'py-1.5 px-2 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer'
+      : 'py-1.5 px-2 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer';
+  }
 
   if (mode === 'bookmarks') renderBookmarksView();
 }
 
 function renderGameFilterCheckboxes() {
   const container = document.getElementById('gameFilterCheckboxes');
-  document.getElementById('selectedGameCountLabel').textContent = String(state.selectedSearchGames.size);
+  const countLabel = document.getElementById('selectedGameCountLabel');
+  if (countLabel) countLabel.textContent = String(state.selectedSearchGames.size);
 
   const advGameSel = document.getElementById('advGameSelect');
-  advGameSel.innerHTML = `<option value="">All Checked Active Games (${state.selectedSearchGames.size})</option>` +
-    ALL_SUPPORTED_GAMES.map(g => `<option value="${g.id}">${escapeXml(g.fullName)} [${g.id}]</option>`).join('');
+  if (advGameSel) {
+    advGameSel.innerHTML = `<option value="">All Checked Active Games (${state.selectedSearchGames.size})</option>` +
+      ALL_SUPPORTED_GAMES.map(g =&gt; `<option value="${g.id}">${escapeXml(g.fullName)} [${g.id}]</option>`).join('');
+  }
 
-  container.innerHTML = ALL_SUPPORTED_GAMES.map(src => {
+  if (!container) return;
+  container.innerHTML = ALL_SUPPORTED_GAMES.map(src =&gt; {
     const checked = state.selectedSearchGames.has(src.id);
     return `
-      <button type="button" data-toggle-game="${src.id}" title="${escapeXml(src.fullName)}" style="${checked ? src.badgeStyle : ''}" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer flex items-center gap-1 ${
-        checked ? 'shadow-sm' : 'bg-abyss-950 text-slate-400 border-abyss-700 hover:text-starlight-100'
-      }">
-        <span>${checked ? '✓' : '+'}</span>
-        <span class="inline-flex items-center gap-1">
-          ${renderGameLogo(src.id)}
-          <span>${escapeXml(src.label)}</span>
-        </span>
-      </button>
+      
     `;
   }).join('');
 
-  container.querySelectorAll('[data-toggle-game]').forEach(btn => {
-    btn.addEventListener('click', () => {
+  container.querySelectorAll('[data-toggle-game]').forEach(btn =&gt; {
+    btn.addEventListener('click', () =&gt; {
       const gid = btn.dataset.toggleGame;
       if (state.selectedSearchGames.has(gid)) state.selectedSearchGames.delete(gid);
       else state.selectedSearchGames.add(gid);
@@ -708,13 +941,17 @@ function renderGameFilterCheckboxes() {
 }
 
 function showCustomDialog({ title, message = '', defaultValue = '', showInput = true, confirmText = 'Confirm' }) {
-  return new Promise((resolve) => {
+  return new Promise((resolve) =&gt; {
     const modal = document.getElementById('customDialogModal');
     const titleEl = document.getElementById('dialogTitle');
     const msgEl = document.getElementById('dialogMessage');
     const inputEl = document.getElementById('dialogInput');
     const cancelBtn = document.getElementById('dialogCancelBtn');
     const confirmBtn = document.getElementById('dialogConfirmBtn');
+    if (!modal || !titleEl || !msgEl || !inputEl || !cancelBtn || !confirmBtn) {
+      resolve(null);
+      return;
+    }
 
     titleEl.textContent = title;
     confirmBtn.textContent = confirmText;
@@ -729,7 +966,7 @@ function showCustomDialog({ title, message = '', defaultValue = '', showInput = 
     modal.classList.add('flex');
     if (showInput) inputEl.focus();
 
-    const cleanup = (res) => {
+    const cleanup = (res) =&gt; {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       cancelBtn.onclick = null;
@@ -738,9 +975,9 @@ function showCustomDialog({ title, message = '', defaultValue = '', showInput = 
       resolve(res);
     };
 
-    cancelBtn.onclick = () => cleanup(null);
-    confirmBtn.onclick = () => cleanup(showInput ? inputEl.value.trim() : true);
-    inputEl.onkeydown = (e) => {
+    cancelBtn.onclick = () =&gt; cleanup(null);
+    confirmBtn.onclick = () =&gt; cleanup(showInput ? inputEl.value.trim() : true);
+    inputEl.onkeydown = (e) =&gt; {
       if (e.key === 'Enter') cleanup(inputEl.value.trim());
       if (e.key === 'Escape') cleanup(null);
     };
@@ -774,9 +1011,15 @@ function formatFirebaseAuthError(err) {
 }
 
 function bindEvents() {
-  bindCloudRecoveryEvents();
+  if (typeof bindCloudRecoveryEvents === 'function') bindCloudRecoveryEvents();
+  const on = (id, event, handler) =&gt; {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener(event, handler);
+    return el;
+  };
+
   // =====================================================================
-  // FIREBASE AUTH MODAL & ACCOUNT EVENTS
+  // FIREBASE AUTH MODAL &amp; ACCOUNT EVENTS
   // =====================================================================
   let authMode = 'signin';
   const authModal = document.getElementById('authModal');
@@ -786,31 +1029,33 @@ function bindEvents() {
   const authTabSignInBtn = document.getElementById('authTabSignInBtn');
   const authTabRegisterBtn = document.getElementById('authTabRegisterBtn');
 
-  const setAuthModalMode = (mode) => {
+  const setAuthModalMode = (mode) =&gt; {
     authMode = mode;
-    authErrorBox.classList.add('hidden');
+    if (authErrorBox) authErrorBox.classList.add('hidden');
     const usernameInput = document.getElementById('authDisplayNameInput');
     if (mode === 'signin') {
-      authDisplayNameField.classList.add('hidden');
-      usernameInput.required = false;
-      authSubmitBtn.textContent = 'Sign In to Cloud Account';
-      authTabSignInBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow cursor-pointer';
-      authTabRegisterBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 cursor-pointer';
+      if (authDisplayNameField) authDisplayNameField.classList.add('hidden');
+      if (usernameInput) usernameInput.required = false;
+      if (authSubmitBtn) authSubmitBtn.textContent = 'Sign In to Cloud Account';
+      if (authTabSignInBtn) authTabSignInBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow cursor-pointer';
+      if (authTabRegisterBtn) authTabRegisterBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 cursor-pointer';
     } else {
-      authDisplayNameField.classList.remove('hidden');
-      usernameInput.required = true;
-      authSubmitBtn.textContent = 'Create Cloud Account';
-      authTabRegisterBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow cursor-pointer';
-      authTabSignInBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 cursor-pointer';
+      if (authDisplayNameField) authDisplayNameField.classList.remove('hidden');
+      if (usernameInput) usernameInput.required = true;
+      if (authSubmitBtn) authSubmitBtn.textContent = 'Create Cloud Account';
+      if (authTabRegisterBtn) authTabRegisterBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow cursor-pointer';
+      if (authTabSignInBtn) authTabSignInBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 cursor-pointer';
     }
   };
 
-  document.getElementById('openAuthModalBtn').addEventListener('click', () => {
+  on('openAuthModalBtn', 'click', () =&gt; {
     setAuthModalMode('signin');
-    authModal.classList.remove('hidden');
-    authModal.classList.add('flex');
+    if (authModal) {
+      authModal.classList.remove('hidden');
+      authModal.classList.add('flex');
+    }
   });
-  document.getElementById('toggleThemeBtn').addEventListener('click', () => {
+  on('toggleThemeBtn', 'click', () =&gt; {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     applyTheme();
     try {
@@ -820,35 +1065,39 @@ function bindEvents() {
     }
   });
 
-  const closeAuthModal = () => {
-    authModal.classList.add('hidden');
-    authModal.classList.remove('flex');
+  const closeAuthModal = () =&gt; {
+    if (authModal) {
+      authModal.classList.add('hidden');
+      authModal.classList.remove('flex');
+    }
   };
-  document.getElementById('closeAuthModalBtn').addEventListener('click', closeAuthModal);
-  authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });
-  authTabSignInBtn.addEventListener('click', () => setAuthModalMode('signin'));
-  authTabRegisterBtn.addEventListener('click', () => setAuthModalMode('register'));
+  on('closeAuthModalBtn', 'click', closeAuthModal);
+  if (authModal) authModal.addEventListener('click', (e) =&gt; { if (e.target === authModal) closeAuthModal(); });
+  if (authTabSignInBtn) authTabSignInBtn.addEventListener('click', () =&gt; setAuthModalMode('signin'));
+  if (authTabRegisterBtn) authTabRegisterBtn.addEventListener('click', () =&gt; setAuthModalMode('register'));
 
-  document.getElementById('googleSignInBtn').addEventListener('click', async () => {
-    authErrorBox.classList.add('hidden');
+  on('googleSignInBtn', 'click', async () =&gt; {
+    if (authErrorBox) authErrorBox.classList.add('hidden');
     try {
       await signInWithPopup(auth, googleProvider);
       closeAuthModal();
       showToast('Signed in with Google!', 'success');
     } catch (err) {
-      authErrorBox.textContent = formatFirebaseAuthError(err);
-      authErrorBox.classList.remove('hidden');
+      if (authErrorBox) {
+        authErrorBox.textContent = formatFirebaseAuthError(err);
+        authErrorBox.classList.remove('hidden');
+      }
     }
   });
 
-  document.getElementById('emailAuthForm').addEventListener('submit', async (e) => {
+  on('emailAuthForm', 'submit', async (e) =&gt; {
     e.preventDefault();
-    authErrorBox.classList.add('hidden');
-    const email = document.getElementById('authEmailInput').value.trim();
-    const password = document.getElementById('authPasswordInput').value;
-    const displayName = document.getElementById('authDisplayNameInput').value.trim();
+    if (authErrorBox) authErrorBox.classList.add('hidden');
+    const email = document.getElementById('authEmailInput')?.value.trim() || '';
+    const password = document.getElementById('authPasswordInput')?.value || '';
+    const displayName = document.getElementById('authDisplayNameInput')?.value.trim() || '';
 
-    authSubmitBtn.disabled = true;
+    if (authSubmitBtn) authSubmitBtn.disabled = true;
     try {
       if (authMode === 'signin') {
         await signInWithEmailAndPassword(auth, email, password);
@@ -861,52 +1110,61 @@ function bindEvents() {
           await updateProfile(cred.user, { displayName });
         }
         closeAuthModal();
-        showToast('Account created & synced to cloud!', 'success');
+        showToast('Account created &amp; synced to cloud!', 'success');
       }
     } catch (err) {
-      authErrorBox.textContent = formatFirebaseAuthError(err);
-      authErrorBox.classList.remove('hidden');
+      if (authErrorBox) {
+        authErrorBox.textContent = formatFirebaseAuthError(err);
+        authErrorBox.classList.remove('hidden');
+      }
     } finally {
-      authSubmitBtn.disabled = false;
+      if (authSubmitBtn) authSubmitBtn.disabled = false;
     }
   });
 
-  document.getElementById('authResetPasswordBtn').addEventListener('click', async () => {
-    const email = document.getElementById('authEmailInput').value.trim();
+  on('authResetPasswordBtn', 'click', async () =&gt; {
+    const email = document.getElementById('authEmailInput')?.value.trim() || '';
     if (!email) {
-      authErrorBox.textContent = 'Enter your email address above first, then click Forgot password.';
-      authErrorBox.classList.remove('hidden');
+      if (authErrorBox) {
+        authErrorBox.textContent = 'Enter your email address above first, then click Forgot password.';
+        authErrorBox.classList.remove('hidden');
+      }
       return;
     }
     try {
       await sendPasswordResetEmail(auth, email);
       showToast(`Password reset email sent to ${email}`, 'info');
     } catch (err) {
-      authErrorBox.textContent = formatFirebaseAuthError(err);
-      authErrorBox.classList.remove('hidden');
+      if (authErrorBox) {
+        authErrorBox.textContent = formatFirebaseAuthError(err);
+        authErrorBox.classList.remove('hidden');
+      }
     }
   });
 
-  document.getElementById('signOutBtn').addEventListener('click', async () => {
+  on('signOutBtn', 'click', async () =&gt; {
     await signOut(auth);
     showToast('Signed out. Switched to local browser cache.', 'info');
   });
 
   // =====================================================================
-  // SHARE DECK MODAL & SHARED DECK CLONING EVENTS
+  // SHARE DECK MODAL &amp; SHARED DECK CLONING EVENTS
   // =====================================================================
   const shareModal = document.getElementById('shareDeckModal');
-  const closeShareModal = () => {
-    shareModal.classList.add('hidden');
-    shareModal.classList.remove('flex');
+  const closeShareModal = () =&gt; {
+    if (shareModal) {
+      shareModal.classList.add('hidden');
+      shareModal.classList.remove('flex');
+    }
   };
-  document.getElementById('closeShareDeckModalBtn').addEventListener('click', closeShareModal);
-  shareModal.addEventListener('click', (e) => { if (e.target === shareModal) closeShareModal(); });
+  on('closeShareDeckModalBtn', 'click', closeShareModal);
+  if (shareModal) shareModal.addEventListener('click', (e) =&gt; { if (e.target === shareModal) closeShareModal(); });
 
-  document.getElementById('openShareDeckModalBtn').addEventListener('click', () => {
+  on('openShareDeckModalBtn', 'click', () =&gt; {
     const deck = getActiveDeck();
-    if (!deck) return;
-    document.getElementById('shareModalDeckName').textContent = deck.name;
+    if (!deck || !shareModal) return;
+    const nameEl = document.getElementById('shareModalDeckName');
+    if (nameEl) nameEl.textContent = deck.name;
     shareModal.classList.remove('hidden');
     shareModal.classList.add('flex');
 
@@ -914,327 +1172,350 @@ function bindEvents() {
     const signedInCtrls = document.getElementById('shareSignedInControls');
 
     if (!state.currentUser) {
-      reqAuth.classList.remove('hidden');
-      signedInCtrls.classList.add('hidden');
+      if (reqAuth) reqAuth.classList.remove('hidden');
+      if (signedInCtrls) signedInCtrls.classList.add('hidden');
     } else {
-      reqAuth.classList.add('hidden');
-      signedInCtrls.classList.remove('hidden');
+      if (reqAuth) reqAuth.classList.add('hidden');
+      if (signedInCtrls) signedInCtrls.classList.remove('hidden');
       const linkBox = document.getElementById('shareLinkBox');
       const statusDesc = document.getElementById('shareStatusDesc');
-      if (deck.isPublic && deck.shareId) {
-        statusDesc.textContent = 'Public — anyone with the link below can view & clone';
-        linkBox.classList.remove('hidden');
-        document.getElementById('shareDeckUrlInput').value = buildShareUrl(state.currentUser.uid, deck.shareId);
+      const urlInput = document.getElementById('shareDeckUrlInput');
+      if (deck.isPublic &amp;&amp; deck.shareId) {
+        if (statusDesc) statusDesc.textContent = 'Public — anyone with the link below can view &amp; clone';
+        if (linkBox) linkBox.classList.remove('hidden');
+        if (urlInput) urlInput.value = buildShareUrl(state.currentUser.uid, deck.shareId);
       } else {
-        statusDesc.textContent = 'Private — only visible on your signed-in devices';
-        linkBox.classList.add('hidden');
+        if (statusDesc) statusDesc.textContent = 'Private — only visible on your signed-in devices';
+        if (linkBox) linkBox.classList.add('hidden');
       }
     }
   });
 
-  document.getElementById('sharePromptSignInBtn').addEventListener('click', () => {
+  on('sharePromptSignInBtn', 'click', () =&gt; {
     closeShareModal();
     setAuthModalMode('signin');
-    authModal.classList.remove('hidden');
-    authModal.classList.add('flex');
-  });
-
-  document.getElementById('toggleDeckPublicBtn').addEventListener('click', async () => {
-    const url = await publishActiveDeckToCloud();
-    if (url) {
-      document.getElementById('shareStatusDesc').textContent = 'Public — anyone with the link below can view & clone';
-      document.getElementById('shareLinkBox').classList.remove('hidden');
-      const inp = document.getElementById('shareDeckUrlInput');
-      inp.value = url;
-      await copyTextSafely(url);
-      syncAllViews();
-      showToast('Published deck & copied share link!', 'success');
+    if (authModal) {
+      authModal.classList.remove('hidden');
+      authModal.classList.add('flex');
     }
   });
 
-  document.getElementById('copyShareDeckUrlBtn').addEventListener('click', async () => {
+  on('toggleDeckPublicBtn', 'click', async () =&gt; {
+    const url = await publishActiveDeckToCloud();
+    if (url) {
+      const statusDesc = document.getElementById('shareStatusDesc');
+      const linkBox = document.getElementById('shareLinkBox');
+      const inp = document.getElementById('shareDeckUrlInput');
+      if (statusDesc) statusDesc.textContent = 'Public — anyone with the link below can view &amp; clone';
+      if (linkBox) linkBox.classList.remove('hidden');
+      if (inp) inp.value = url;
+      await copyTextSafely(url);
+      syncAllViews();
+      showToast('Published deck &amp; copied share link!', 'success');
+    }
+  });
+
+  on('copyShareDeckUrlBtn', 'click', async () =&gt; {
     const inp = document.getElementById('shareDeckUrlInput');
-    await copyTextSafely(inp.value);
+    if (inp) await copyTextSafely(inp.value);
     showToast('Shareable deck URL copied!', 'success');
   });
 
-  document.getElementById('unpublishDeckBtn').addEventListener('click', async () => {
+  on('unpublishDeckBtn', 'click', async () =&gt; {
     await unpublishActiveDeckFromCloud();
-    document.getElementById('shareStatusDesc').textContent = 'Private — only visible on your signed-in devices';
-    document.getElementById('shareLinkBox').classList.add('hidden');
+    const statusDesc = document.getElementById('shareStatusDesc');
+    const linkBox = document.getElementById('shareLinkBox');
+    if (statusDesc) statusDesc.textContent = 'Private — only visible on your signed-in devices';
+    if (linkBox) linkBox.classList.add('hidden');
     syncAllViews();
     showToast('Deck is now private.', 'info');
   });
 
-  document.getElementById('cloneSharedDeckBtn').addEventListener('click', () => {
+  on('cloneSharedDeckBtn', 'click', () =&gt; {
     if (!state.sharedViewData) return;
     const clonedDeck = {
       id: `cloned_${Date.now()}`,
       name: `${state.sharedViewData.deckName} (Clone)`,
       isPublic: false,
       shareId: '',
-      cards: JSON.parse(JSON.stringify(state.sharedViewData.cards))
+      primaryOrientations: Array.isArray(state.sharedViewData.primaryOrientations) ? [...state.sharedViewData.primaryOrientations] : [],
+      secondaryOrientations: Array.isArray(state.sharedViewData.secondaryOrientations) ? [...state.sharedViewData.secondaryOrientations] : [],
+      cards: JSON.parse(JSON.stringify(state.sharedViewData.cards || []))
     };
     state.decks.push(clonedDeck);
     state.activeDeckId = clonedDeck.id;
     state.sharedViewData = null;
-    document.getElementById('sharedDeckBanner').classList.add('hidden');
+    document.getElementById('sharedDeckBanner')?.classList.add('hidden');
     window.history.replaceState({}, document.title, window.location.pathname);
     saveAllStateToStorage();
     syncAllViews();
     showToast(`Cloned "${clonedDeck.name}" into your deckslots!`, 'success');
   });
 
-  document.getElementById('exitSharedDeckBtn').addEventListener('click', () => {
+  on('exitSharedDeckBtn', 'click', () =&gt; {
     state.sharedViewData = null;
-    document.getElementById('sharedDeckBanner').classList.add('hidden');
+    document.getElementById('sharedDeckBanner')?.classList.add('hidden');
     window.history.replaceState({}, document.title, window.location.pathname);
     syncAllViews();
   });
 
   // =====================================================================
-  // NAVIGATION, HOMEPAGE, PLAYTEST, SEARCH, & DECK EVENTS
+  // NAVIGATION, HOMEPAGE, PLAYTEST, SEARCH, &amp; DECK EVENTS
   // =====================================================================
-  document.getElementById('brandHomeBtn').addEventListener('click', () => switchTopPage('home'));
-  document.querySelectorAll('.nav-tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => switchTopPage(btn.dataset.page));
+  on('brandHomeBtn', 'click', () =&gt; switchTopPage('home'));
+  document.querySelectorAll('.nav-tab-btn').forEach(btn =&gt; {
+    btn.addEventListener('click', () =&gt; switchTopPage(btn.dataset.page));
   });
-  document.getElementById('reshuffleCollageBtn').addEventListener('click', drawLiveRandomCollage);
-  document.getElementById('homeEnterDeckbuilderBtn').addEventListener('click', () => switchTopPage('studio'));
-  document.getElementById('deckToPlaytestBtn').addEventListener('click', () => switchTopPage('playtest'));
+  on('reshuffleCollageBtn', 'click', drawLiveRandomCollage);
+  on('homeEnterDeckbuilderBtn', 'click', () =&gt; switchTopPage('studio'));
+  on('deckToPlaytestBtn', 'click', () =&gt; switchTopPage('playtest'));
 
-  document.getElementById('toggleSampleHandBtn').addEventListener('click', () => {
+  on('toggleSampleHandBtn', 'click', () =&gt; {
     const drawer = document.getElementById('sampleHandDrawer');
+    if (!drawer) return;
     if (drawer.classList.contains('hidden')) {
       drawSampleOpeningHand(true);
     } else {
       drawer.classList.add('hidden');
     }
   });
-  document.getElementById('drawNewSampleHandBtn').addEventListener('click', () => drawSampleOpeningHand(true));
-  document.getElementById('drawExtraSampleCardBtn').addEventListener('click', () => drawSampleOpeningHand(false));
-  document.getElementById('closeSampleHandBtn').addEventListener('click', () => {
-    document.getElementById('sampleHandDrawer').classList.add('hidden');
+  on('drawNewSampleHandBtn', 'click', () =&gt; drawSampleOpeningHand(true));
+  on('drawExtraSampleCardBtn', 'click', () =&gt; drawSampleOpeningHand(false));
+  on('closeSampleHandBtn', 'click', () =&gt; {
+    document.getElementById('sampleHandDrawer')?.classList.add('hidden');
   });
 
-  document.getElementById('ptLifePlusBtn').addEventListener('click', () => { state.playtest.life++; renderPlaytestBoard(); });
-  document.getElementById('ptLifeMinusBtn').addEventListener('click', () => { state.playtest.life--; renderPlaytestBoard(); });
-  document.getElementById('ptManaPlusBtn').addEventListener('click', () => { state.playtest.mana++; renderPlaytestBoard(); });
-  document.getElementById('ptManaMinusBtn').addEventListener('click', () => { state.playtest.mana = Math.max(0, state.playtest.mana - 1); renderPlaytestBoard(); });
-  document.getElementById('ptUntapAllBtn').addEventListener('click', () => {
-    state.playtest.battlefield.forEach(c => c.tapped = false);
+  on('ptLifePlusBtn', 'click', () =&gt; { state.playtest.life++; renderPlaytestBoard(); });
+  on('ptLifeMinusBtn', 'click', () =&gt; { state.playtest.life--; renderPlaytestBoard(); });
+  on('ptManaPlusBtn', 'click', () =&gt; { state.playtest.mana++; renderPlaytestBoard(); });
+  on('ptManaMinusBtn', 'click', () =&gt; { state.playtest.mana = Math.max(0, state.playtest.mana - 1); renderPlaytestBoard(); });
+  on('ptUntapAllBtn', 'click', () =&gt; {
+    state.playtest.battlefield.forEach(c =&gt; { c.tapped = false; });
     logPlaytestAction('Untapped all permanents');
     renderPlaytestBoard();
   });
-  document.getElementById('ptNextTurnBtn').addEventListener('click', () => {
+  on('ptNextTurnBtn', 'click', () =&gt; {
     state.playtest.turn++;
     state.playtest.mana = state.playtest.turn;
-    state.playtest.battlefield.forEach(c => c.tapped = false);
-    if (state.playtest.library.length > 0) {
+    state.playtest.battlefield.forEach(c =&gt; { c.tapped = false; });
+    if (state.playtest.library.length &gt; 0) {
       const drawn = state.playtest.library.shift();
       state.playtest.hand.push(drawn);
-      logPlaytestAction(`Turn ${state.playtest.turn}: Untapped all & drew ${drawn.name}`);
+      logPlaytestAction(`Turn ${state.playtest.turn}: Untapped all &amp; drew ${drawn.name}`);
     } else {
       logPlaytestAction(`Turn ${state.playtest.turn}: Library empty!`);
     }
     renderPlaytestBoard();
   });
-  document.getElementById('ptResetGameBtn').addEventListener('click', initPlaytestFromActiveDeck);
-  document.getElementById('ptDraw1Btn').addEventListener('click', () => {
-    if (state.playtest.library.length > 0) {
+  on('ptResetGameBtn', 'click', initPlaytestFromActiveDeck);
+  on('ptDraw1Btn', 'click', () =&gt; {
+    if (state.playtest.library.length &gt; 0) {
       const drawn = state.playtest.library.shift();
       state.playtest.hand.push(drawn);
       logPlaytestAction(`Drew ${drawn.name}`);
       renderPlaytestBoard();
     }
   });
-  document.getElementById('ptDraw7Btn').addEventListener('click', () => {
+  on('ptDraw7Btn', 'click', () =&gt; {
     const all = [...state.playtest.library, ...state.playtest.hand];
     const shuffled = shuffleArray(all);
     state.playtest.hand = shuffled.slice(0, 7);
     state.playtest.library = shuffled.slice(7);
-    logPlaytestAction('Mulliganed & drew new 7-card hand');
+    logPlaytestAction('Mulliganed &amp; drew new 7-card hand');
     renderPlaytestBoard();
   });
-  document.getElementById('ptShuffleBtn').addEventListener('click', () => {
+  on('ptShuffleBtn', 'click', () =&gt; {
     state.playtest.library = shuffleArray(state.playtest.library);
     logPlaytestAction('Shuffled library');
     renderPlaytestBoard();
   });
-  document.getElementById('ptMill1Btn').addEventListener('click', () => {
-    if (state.playtest.library.length > 0) {
+  on('ptMill1Btn', 'click', () =&gt; {
+    if (state.playtest.library.length &gt; 0) {
       const milled = state.playtest.library.shift();
       state.playtest.graveyard.unshift(milled);
       logPlaytestAction(`Milled ${milled.name}`);
       renderPlaytestBoard();
     }
   });
-  document.getElementById('ptScry3Btn').addEventListener('click', () => {
+  on('ptScry3Btn', 'click', () =&gt; {
     const box = document.getElementById('ptScryBox');
+    const scryList = document.getElementById('ptScryCardsList');
+    if (!box || !scryList) return;
     box.classList.remove('hidden');
     const top3 = state.playtest.library.slice(0, 3);
-    document.getElementById('ptScryCardsList').innerHTML = top3.length === 0
-      ? '<div class="text-slate-400">Library empty</div>'
-      : top3.map((c, idx) => `
-          <div class="flex items-center justify-between gap-1 bg-abyss-900 px-2 py-1 rounded border border-abyss-700">
-            <span class="truncate text-starlight-50">${idx + 1}. ${escapeXml(c.name)}</span>
-            <button type="button" data-scry-bottom-idx="${idx}" class="text-[10px] text-amber-300 hover:underline shrink-0 cursor-pointer">Put Bottom</button>
+    scryList.innerHTML = top3.length === 0
+      ? '<div>Library empty</div>'
+      : top3.map((c, idx) =&gt; `
+          <div>
+            <span>${idx + 1}. ${escapeXml(c.name)}</span>
+            
           </div>
         `).join('');
-    document.querySelectorAll('[data-scry-bottom-idx]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    scryList.querySelectorAll('[data-scry-bottom-idx]').forEach(btn =&gt; {
+      btn.addEventListener('click', () =&gt; {
         const [moved] = state.playtest.library.splice(Number(btn.dataset.scryBottomIdx), 1);
         if (moved) {
           state.playtest.library.push(moved);
           logPlaytestAction(`Scry: Put ${moved.name} on bottom of library`);
-          document.getElementById('ptScry3Btn').click();
+          document.getElementById('ptScry3Btn')?.click();
           renderPlaytestBoard();
         }
       });
     });
   });
-  document.getElementById('ptCloseScryBtn').addEventListener('click', () => {
-    document.getElementById('ptScryBox').classList.add('hidden');
+  on('ptCloseScryBtn', 'click', () =&gt; {
+    document.getElementById('ptScryBox')?.classList.add('hidden');
   });
 
-  document.getElementById('sidebarModeSearchBtn').addEventListener('click', () => setSidebarMode('search'));
-  document.getElementById('sidebarModeBookmarksBtn').addEventListener('click', () => setSidebarMode('bookmarks'));
-  document.getElementById('sidebarModeCustomBtn').addEventListener('click', () => setSidebarMode('custom'));
+  on('sidebarModeSearchBtn', 'click', () =&gt; setSidebarMode('search'));
+  on('sidebarModeBookmarksBtn', 'click', () =&gt; setSidebarMode('bookmarks'));
+  on('sidebarModeCustomBtn', 'click', () =&gt; setSidebarMode('custom'));
 
-  document.getElementById('clearAllBookmarksBtn').addEventListener('click', async () => {
+  on('clearAllBookmarksBtn', 'click', async () =&gt; {
     if (state.bookmarkedCards.length === 0) return;
     const ok = await showCustomDialog({ title: 'Clear All Bookmarks?', message: 'Remove all bookmarked cards from your saved bookmarks list?', showInput: false, confirmText: 'Clear Bookmarks' });
     if (!ok) return;
     state.bookmarkedCards = [];
     saveAllStateToStorage();
     renderBookmarksView();
-    if (state.searchResults.length > 0) renderSearchResults();
+    if (state.searchResults.length &gt; 0) renderSearchResults();
     showToast('Cleared all bookmarked cards.', 'info');
   });
 
-  document.getElementById('selectAllGamesBtn').addEventListener('click', () => {
-    ALL_SUPPORTED_GAMES.forEach(s => state.selectedSearchGames.add(s.id));
+  on('selectAllGamesBtn', 'click', () =&gt; {
+    ALL_SUPPORTED_GAMES.forEach(s =&gt; state.selectedSearchGames.add(s.id));
     renderGameFilterCheckboxes();
   });
 
-  document.getElementById('clearGamesBtn').addEventListener('click', () => {
+  on('clearGamesBtn', 'click', () =&gt; {
     state.selectedSearchGames.clear();
     renderGameFilterCheckboxes();
   });
 
-  document.getElementById('toggleAdvancedSearchBtn').addEventListener('click', () => {
-    document.getElementById('advancedSearchDrawer').classList.toggle('hidden');
+  on('toggleAdvancedSearchBtn', 'click', () =&gt; {
+    document.getElementById('advancedSearchDrawer')?.classList.toggle('hidden');
   });
 
-  document.getElementById('resetAdvancedFiltersBtn').addEventListener('click', () => {
-    document.getElementById('advGameSelect').value = '';
-    document.getElementById('advExcludeParasiticCards').checked = false;
-    ['advSubtype', 'advRulesText', 'advColorText', 'advCostMin', 'advCostMax', 'advAtkMin', 'advDefMin', 'advSetRarity'].forEach(id => {
-      document.getElementById(id).value = '';
+  on('resetAdvancedFiltersBtn', 'click', () =&gt; {
+    const advGameSelect = document.getElementById('advGameSelect');
+    const advExclude = document.getElementById('advExcludeParasiticCards');
+    if (advGameSelect) advGameSelect.value = '';
+    if (advExclude) advExclude.checked = false;
+    ['advSubtype', 'advRulesText', 'advColorText', 'advCostMin', 'advCostMax', 'advAtkMin', 'advDefMin', 'advSetRarity'].forEach(id =&gt; {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
     });
   });
 
-  document.getElementById('applyAdvancedSearchBtn').addEventListener('click', () => {
+  on('applyAdvancedSearchBtn', 'click', () =&gt; {
+    const searchInput = document.getElementById('cardSearchInput');
+    if (!searchInput) return;
     const parts = [];
-    const existingBase = document.getElementById('cardSearchInput').value.replace(/\b(g|t|o|c|s|cost|pow|hp):[^\s]+/gi, '').trim();
+    const existingBase = searchInput.value.replace(/\b(g|t|o|c|s|cost|pow|hp):[^\s]+/gi, '').trim();
     if (existingBase) parts.push(existingBase);
 
-    const gVal = document.getElementById('advGameSelect').value;
+    const gVal = document.getElementById('advGameSelect')?.value || '';
     if (gVal) parts.push(`g:${gVal.toLowerCase()}`);
 
-    const tVal = document.getElementById('advSubtype').value.trim();
+    const tVal = document.getElementById('advSubtype')?.value.trim() || '';
     if (tVal) parts.push(tVal.includes(' ') ? `t:"${tVal}"` : `t:${tVal}`);
 
-    const oVal = document.getElementById('advRulesText').value.trim();
+    const oVal = document.getElementById('advRulesText')?.value.trim() || '';
     if (oVal) parts.push(oVal.includes(' ') ? `o:"${oVal}"` : `o:${oVal}`);
 
-    const cVal = document.getElementById('advColorText').value.trim();
+    const cVal = document.getElementById('advColorText')?.value.trim() || '';
     if (cVal) parts.push(cVal.includes(' ') ? `c:"${cVal}"` : `c:${cVal}`);
 
-    const cMin = document.getElementById('advCostMin').value;
-    if (cMin !== '') parts.push(`cost>=${cMin}`);
+    const cMin = document.getElementById('advCostMin')?.value ?? '';
+    if (cMin !== '') parts.push(`cost&gt;=${cMin}`);
 
-    const cMax = document.getElementById('advCostMax').value;
-    if (cMax !== '') parts.push(`cost<=${cMax}`);
+    const cMax = document.getElementById('advCostMax')?.value ?? '';
+    if (cMax !== '') parts.push(`cost&lt;=${cMax}`);
 
-    const aMin = document.getElementById('advAtkMin').value;
-    if (aMin !== '') parts.push(`pow>=${aMin}`);
+    const aMin = document.getElementById('advAtkMin')?.value ?? '';
+    if (aMin !== '') parts.push(`pow&gt;=${aMin}`);
 
-    const dMin = document.getElementById('advDefMin').value;
-    if (dMin !== '') parts.push(`hp>=${dMin}`);
+    const dMin = document.getElementById('advDefMin')?.value ?? '';
+    if (dMin !== '') parts.push(`hp&gt;=${dMin}`);
 
-    const srVal = document.getElementById('advSetRarity').value.trim();
+    const srVal = document.getElementById('advSetRarity')?.value.trim() || '';
     if (srVal) parts.push(`s:${srVal}`);
 
-    document.getElementById('cardSearchInput').value = parts.join(' ');
+    searchInput.value = parts.join(' ');
     executeMultiverseSearch();
   });
 
-  document.getElementById('cardSearchForm').addEventListener('submit', (e) => {
+  on('cardSearchForm', 'submit', (e) =&gt; {
     e.preventDefault();
     executeMultiverseSearch();
   });
 
-  document.getElementById('searchLoadMoreBtn').addEventListener('click', async () => {
+  on('searchLoadMoreBtn', 'click', async () =&gt; {
     const nextPage = state.searchResults.slice(state.searchVisibleCount, state.searchVisibleCount + 30);
-    await Promise.all(nextPage.filter(card => card.sourceGame === 'MTG').map(ensureOriginalSearchPrinting));
+    await Promise.all(nextPage.filter(card =&gt; card.sourceGame === 'MTG').map(ensureOriginalSearchPrinting));
     state.searchVisibleCount += 30;
     renderSearchResults();
   });
 
-  document.querySelectorAll('.quick-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      document.getElementById('cardSearchInput').value = chip.dataset.quickTerm;
+  document.querySelectorAll('.quick-chip').forEach(chip =&gt; {
+    chip.addEventListener('click', () =&gt; {
+      const searchInput = document.getElementById('cardSearchInput');
+      if (searchInput) searchInput.value = chip.dataset.quickTerm;
       executeMultiverseSearch();
     });
   });
 
-  document.getElementById('customCardForm').addEventListener('submit', (e) => {
+  on('customCardForm', 'submit', (e) =&gt; {
     e.preventDefault();
-    const name = document.getElementById('customName').value.trim();
-    const gameTag = (document.getElementById('customGameTag').value.trim() || 'CUSTOM').toUpperCase();
+    const nameEl = document.getElementById('customName');
+    const gameTagEl = document.getElementById('customGameTag');
+    const name = nameEl?.value.trim() || '';
+    const gameTag = (gameTagEl?.value.trim() || 'CUSTOM').toUpperCase();
     if (!name) return;
 
-    const yearVal = Number(document.getElementById('customYear').value) || 2023;
+    const yearVal = Number(document.getElementById('customYear')?.value) || 2023;
+    const costVal = Number(document.getElementById('customCost')?.value) || 0;
     const cardObj = {
       id: `custom_${gameTag.toLowerCase()}_${Date.now()}`,
       sourceGame: gameTag,
       name,
-      category: document.getElementById('customCategory').value,
-      colorText: document.getElementById('customColorText').value.trim() || 'Neutral',
+      category: document.getElementById('customCategory')?.value || 'Creature / Entity',
+      colorText: document.getElementById('customColorText')?.value.trim() || 'Neutral',
       rarity: 'Custom',
-      numericCost: Math.max(0, Number(document.getElementById('customCost').value) || 0),
+      numericCost: Math.max(0, costVal),
       originalYear: yearVal,
-      isDigitalOnly: document.getElementById('customIsDigital').value === 'true',
-      typeLine: document.getElementById('customTypeLine').value.trim() || `${gameTag} Card`,
-      statsText: document.getElementById('customStats').value.trim() || `Cost ${document.getElementById('customCost').value || 0}`,
-      rulesText: document.getElementById('customRules').value.trim() || 'Custom ECG card.',
+      isDigitalOnly: document.getElementById('customIsDigital')?.value === 'true',
+      typeLine: document.getElementById('customTypeLine')?.value.trim() || `${gameTag} Card`,
+      statsText: document.getElementById('customStats')?.value.trim() || `Cost ${costVal}`,
+      rulesText: document.getElementById('customRules')?.value.trim() || 'Custom ECG card.',
       selectedVersionIdx: 0,
-      versions: [{ label: `1st: Original Printing (${yearVal})`, setInfo: `${gameTag} Original`, year: yearVal, imageUrl: document.getElementById('customImageUrl').value.trim() }]
+      versions: [{ label: `1st: Original Printing (${yearVal})`, setInfo: `${gameTag} Original`, year: yearVal, imageUrl: document.getElementById('customImageUrl')?.value.trim() || '' }]
     };
 
     state.customCardPool.unshift(cardObj);
     addCardToDeck(cardObj, 1);
-    showToast(`Created & added "${name}" [${gameTag}]`, 'gold');
-    document.getElementById('customName').value = '';
-    document.getElementById('customImageUrl').value = '';
-    document.getElementById('customRules').value = '';
+    showToast(`Created &amp; added "${name}" [${gameTag}]`, 'gold');
+    if (nameEl) nameEl.value = '';
+    const imgEl = document.getElementById('customImageUrl');
+    const rulesEl = document.getElementById('customRules');
+    if (imgEl) imgEl.value = '';
+    if (rulesEl) rulesEl.value = '';
   });
 
-  document.getElementById('deckSortSelect').addEventListener('change', (e) => {
+  on('deckSortSelect', 'change', (e) =&gt; {
     state.deckSortBy = e.target.value;
     renderDeckWorkspace();
   });
 
-  document.getElementById('groupBySelect').addEventListener('change', (e) => {
+  on('groupBySelect', 'change', (e) =&gt; {
     state.groupBy = e.target.value;
     renderDeckWorkspace();
   });
 
-  document.querySelectorAll('.view-mode-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
+  document.querySelectorAll('.view-mode-btn').forEach(btn =&gt; {
+    btn.addEventListener('click', () =&gt; {
       state.viewMode = btn.dataset.view;
-      document.querySelectorAll('.view-mode-btn').forEach(b => {
+      document.querySelectorAll('.view-mode-btn').forEach(b =&gt; {
         b.className = b.dataset.view === state.viewMode
           ? 'view-mode-btn active px-2.5 py-1 rounded-lg text-xs font-semibold bg-abyss-700 text-starlight-300 shadow transition cursor-pointer'
           : 'view-mode-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer';
@@ -1243,38 +1524,40 @@ function bindEvents() {
     });
   });
 
-  document.getElementById('toggleOverlayBadgesBtn').addEventListener('click', () => {
+  on('toggleOverlayBadgesBtn', 'click', () =&gt; {
     state.showOverlayBadges = !state.showOverlayBadges;
-    document.getElementById('overlayBadgesStateLabel').textContent = state.showOverlayBadges ? 'Shown' : 'Clean Art';
+    const labelEl = document.getElementById('overlayBadgesStateLabel');
+    if (labelEl) labelEl.textContent = state.showOverlayBadges ? 'Shown' : 'Clean Art';
     renderDeckWorkspace();
   });
 
-  document.getElementById('cardSizeSlider').addEventListener('input', (e) => {
+  on('cardSizeSlider', 'input', (e) =&gt; {
     state.cardSize = Number(e.target.value);
     const labels = { 1: 'Sml', 2: 'Med', 3: 'Lrg', 4: 'XL' };
-    document.getElementById('cardSizeLabel').textContent = labels[state.cardSize] || 'Med';
+    const sizeLabel = document.getElementById('cardSizeLabel');
+    if (sizeLabel) sizeLabel.textContent = labels[state.cardSize] || 'Med';
     renderDeckWorkspace();
   });
 
-  document.getElementById('activeFormatSelector').addEventListener('change', (e) => {
+  on('activeFormatSelector', 'change', (e) =&gt; {
     state.activeFormatId = e.target.value;
     state.selectedFormatEditorId = e.target.value;
     saveAllStateToStorage();
     syncAllViews();
   });
 
-  document.getElementById('toggleFormatAuditBtn').addEventListener('click', () => {
-    document.getElementById('formatAuditDrawer').classList.toggle('hidden');
+  on('toggleFormatAuditBtn', 'click', () =&gt; {
+    document.getElementById('formatAuditDrawer')?.classList.toggle('hidden');
   });
 
-  document.getElementById('jumpToFormatsEditorBtn').addEventListener('click', () => {
+  on('jumpToFormatsEditorBtn', 'click', () =&gt; {
     state.selectedFormatEditorId = state.activeFormatId;
     state.formatPageOpen = true;
     renderFormatsStudio();
-    switchTopPage('formats');
+    switchTopPage(document.getElementById('pageInformation') ? 'information' : 'formats');
   });
 
-  document.getElementById('createNewFormatBtn').addEventListener('click', async () => {
+  on('createNewFormatBtn', 'click', async () =&gt; {
     const name = await showCustomDialog({ title: 'Create New ECG Format', defaultValue: `Custom Format #${state.formats.length + 1}`, confirmText: 'Create' });
     if (!name) return;
     const newFmt = JSON.parse(JSON.stringify(getActiveFormat()));
@@ -1289,20 +1572,28 @@ function bindEvents() {
     syncAllViews();
   });
 
-  document.getElementById('deckSelector').addEventListener('change', (e) => {
+  on('deckSelector', 'change', (e) =&gt; {
     state.activeDeckId = e.target.value;
     saveAllStateToStorage();
     syncAllViews();
   });
-  document.getElementById('activeDeckZoneSelect').addEventListener('change', (e) => {
+  on('activeDeckZoneSelect', 'change', (e) =&gt; {
     state.activeDeckZone = e.target.value;
     state.activeTagFilter = '';
     syncAllViews();
   });
 
-  const addNewDeckslotAction = () => {
+  const addNewDeckslotAction = () =&gt; {
     const nextIdx = state.decks.length + 1;
-    const newDeck = { id: `ecg_slot_${nextIdx}_${Date.now()}`, name: `ECG deck #${nextIdx}`, isPublic: false, shareId: '', cards: [] };
+    const newDeck = {
+      id: `ecg_slot_${nextIdx}_${Date.now()}`,
+      name: `ECG deck #${nextIdx}`,
+      isPublic: false,
+      shareId: '',
+      primaryOrientations: [],
+      secondaryOrientations: [],
+      cards: []
+    };
     state.decks.push(newDeck);
     state.activeDeckId = newDeck.id;
     saveAllStateToStorage();
@@ -1310,25 +1601,25 @@ function bindEvents() {
     showToast(`Added "${newDeck.name}"`, 'success');
   };
 
-  document.getElementById('newDeckBtn').addEventListener('click', addNewDeckslotAction);
-  document.getElementById('vaultAddSlotBtn').addEventListener('click', addNewDeckslotAction);
+  on('newDeckBtn', 'click', addNewDeckslotAction);
+  on('vaultAddSlotBtn', 'click', addNewDeckslotAction);
 
-  document.getElementById('deckVaultFolderFilter').addEventListener('change', (event) => {
+  on('deckVaultFolderFilter', 'change', (event) =&gt; {
     state.deckVaultFolderFilter = event.target.value;
     renderDeckVault();
   });
 
-  document.getElementById('createDeckFolderBtn').addEventListener('click', async () => {
+  on('createDeckFolderBtn', 'click', async () =&gt; {
     const name = await showCustomDialog({ title: 'Create Deck Folder', defaultValue: '', confirmText: 'Create Folder' });
     if (!name) return;
-    if (state.deckFolders.some(folder => folder.name.toLowerCase() === name.toLowerCase())) {
+    if (state.deckFolders.some(folder =&gt; folder.name.toLowerCase() === name.toLowerCase())) {
       showToast('A folder with that name already exists.', 'error');
       return;
     }
     let id;
     do {
       id = `ecg_folder_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    } while (state.deckFolders.some(folder => folder.id === id));
+    } while (state.deckFolders.some(folder =&gt; folder.id === id));
     state.deckFolders.push({ id, name });
     state.deckVaultFolderFilter = 'all';
     saveAllStateToStorage();
@@ -1336,12 +1627,12 @@ function bindEvents() {
     showToast(`Created folder "${name}".`, 'success');
   });
 
-  document.getElementById('renameDeckFolderBtn').addEventListener('click', async () => {
-    const folder = state.deckFolders.find(item => item.id === state.deckVaultFolderFilter);
+  on('renameDeckFolderBtn', 'click', async () =&gt; {
+    const folder = state.deckFolders.find(item =&gt; item.id === state.deckVaultFolderFilter);
     if (!folder) return;
     const name = await showCustomDialog({ title: 'Rename Deck Folder', defaultValue: folder.name, confirmText: 'Save' });
     if (!name || name === folder.name) return;
-    if (state.deckFolders.some(item => item.id !== folder.id && item.name.toLowerCase() === name.toLowerCase())) {
+    if (state.deckFolders.some(item =&gt; item.id !== folder.id &amp;&amp; item.name.toLowerCase() === name.toLowerCase())) {
       showToast('A folder with that name already exists.', 'error');
       return;
     }
@@ -1351,8 +1642,8 @@ function bindEvents() {
     showToast(`Renamed folder to "${name}".`, 'success');
   });
 
-  document.getElementById('deleteDeckFolderBtn').addEventListener('click', async () => {
-    const folder = state.deckFolders.find(item => item.id === state.deckVaultFolderFilter);
+  on('deleteDeckFolderBtn', 'click', async () =&gt; {
+    const folder = state.deckFolders.find(item =&gt; item.id === state.deckVaultFolderFilter);
     if (!folder) return;
     const confirmed = await showCustomDialog({
       title: 'Delete Deck Folder?',
@@ -1361,9 +1652,9 @@ function bindEvents() {
       confirmText: 'Delete Folder'
     });
     if (!confirmed) return;
-    state.deckFolders = state.deckFolders.filter(item => item.id !== folder.id);
-    state.decks.forEach(deck => {
-      deck.folderIds = deck.folderIds.filter(id => id !== folder.id);
+    state.deckFolders = state.deckFolders.filter(item =&gt; item.id !== folder.id);
+    state.decks.forEach(deck =&gt; {
+      deck.folderIds = (deck.folderIds || []).filter(id =&gt; id !== folder.id);
     });
     state.deckVaultFolderFilter = 'all';
     saveAllStateToStorage();
@@ -1371,7 +1662,7 @@ function bindEvents() {
     showToast(`Deleted folder "${folder.name}".`, 'success');
   });
 
-  document.getElementById('renameDeckBtn').addEventListener('click', async () => {
+  on('renameDeckBtn', 'click', async () =&gt; {
     const deck = getActiveDeck();
     if (!deck || deck.isReadOnlyShared) return;
     const name = await showCustomDialog({ title: 'Rename Deckslot', defaultValue: deck.name, confirmText: 'Save' });
@@ -1381,59 +1672,81 @@ function bindEvents() {
     syncAllViews();
   });
 
-  document.getElementById('roadmapFilterInput').addEventListener('input', (e) => renderRoadmapPage(e.target.value));
+  on('roadmapFilterInput', 'input', (e) =&gt; renderRoadmapPage(e.target.value));
 
-  document.getElementById('closeInspectorBtn').addEventListener('click', () => {
-    document.getElementById('cardInspectorModal').classList.add('hidden');
-    document.getElementById('cardInspectorModal').classList.remove('flex');
+  on('closeInspectorBtn', 'click', () =&gt; {
+    const modal = document.getElementById('cardInspectorModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
   });
-  document.getElementById('cardInspectorModal').addEventListener('click', (e) => {
+  on('cardInspectorModal', 'click', (e) =&gt; {
     if (e.target.id === 'cardInspectorModal') {
-      document.getElementById('cardInspectorModal').classList.add('hidden');
-      document.getElementById('cardInspectorModal').classList.remove('flex');
+      const modal = document.getElementById('cardInspectorModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
     }
   });
 
   const bulkModal = document.getElementById('bulkImportModal');
-  document.getElementById('openBulkImportBtn').addEventListener('click', () => {
-    bulkModal.classList.remove('hidden');
-    bulkModal.classList.add('flex');
+  on('openBulkImportBtn', 'click', () =&gt; {
+    if (bulkModal) {
+      bulkModal.classList.remove('hidden');
+      bulkModal.classList.add('flex');
+    }
   });
-  const closeBulk = () => { bulkModal.classList.add('hidden'); bulkModal.classList.remove('flex'); };
-  document.getElementById('closeBulkImportBtn').addEventListener('click', closeBulk);
-  document.getElementById('cancelBulkImportBtn').addEventListener('click', closeBulk);
-  bulkModal.addEventListener('click', (e) => { if (e.target === bulkModal) closeBulk(); });
+  const closeBulk = () =&gt; {
+    if (bulkModal) {
+      bulkModal.classList.add('hidden');
+      bulkModal.classList.remove('flex');
+    }
+  };
+  on('closeBulkImportBtn', 'click', closeBulk);
+  on('cancelBulkImportBtn', 'click', closeBulk);
+  if (bulkModal) bulkModal.addEventListener('click', (e) =&gt; { if (e.target === bulkModal) closeBulk(); });
 
-  document.getElementById('fillSampleBulkBtn').addEventListener('click', () => {
-    document.getElementById('bulkImportTextarea').value = [
-      '1 [MTG] Lightning Bolt',
-      '1 [YGO] Blue-Eyes White Dragon',
-      '1 [SWU] Darth Vader, Commanding the First Legion',
-      '1 [CHAOTIC] Arias',
-      '1 [GWENT] Geralt of Rivia'
-    ].join('\n');
+  on('fillSampleBulkBtn', 'click', () =&gt; {
+    const textarea = document.getElementById('bulkImportTextarea');
+    if (textarea) {
+      textarea.value = [
+        '1 [MTG] Lightning Bolt',
+        '1 [YGO] Blue-Eyes White Dragon',
+        '1 [SWU] Darth Vader, Commanding the First Legion',
+        '1 [CHAOTIC] Arias',
+        '1 [GWENT] Geralt of Rivia'
+      ].join('\n');
+    }
   });
-  document.getElementById('runBulkImportBtn').addEventListener('click', processBulkImportWithStrictValidation);
+  on('runBulkImportBtn', 'click', processBulkImportWithStrictValidation);
 
   const exportModal = document.getElementById('exportModal');
-  document.getElementById('openExportModalBtn').addEventListener('click', () => {
+  on('openExportModalBtn', 'click', () =&gt; {
     const deck = getActiveDeck();
-    if (!deck) return;
-    document.getElementById('exportTextArea').value = deck.cards.map(c => `${c.quantity} [${c.sourceGame}] ${c.name}`).join('\n');
+    if (!deck || !exportModal) return;
+    const area = document.getElementById('exportTextArea');
+    if (area) area.value = (deck.cards || []).map(c =&gt; `${c.quantity} [${c.sourceGame}] ${c.name}`).join('\n');
     exportModal.classList.remove('hidden');
     exportModal.classList.add('flex');
   });
-  const closeExport = () => { exportModal.classList.add('hidden'); exportModal.classList.remove('flex'); };
-  document.getElementById('closeExportModalBtn').addEventListener('click', closeExport);
-  exportModal.addEventListener('click', (e) => { if (e.target === exportModal) closeExport(); });
+  const closeExport = () =&gt; {
+    if (exportModal) {
+      exportModal.classList.add('hidden');
+      exportModal.classList.remove('flex');
+    }
+  };
+  on('closeExportModalBtn', 'click', closeExport);
+  if (exportModal) exportModal.addEventListener('click', (e) =&gt; { if (e.target === exportModal) closeExport(); });
 
-  document.getElementById('copyTextDecklistBtn').addEventListener('click', async () => {
+  on('copyTextDecklistBtn', 'click', async () =&gt; {
     const textarea = document.getElementById('exportTextArea');
-    await copyTextSafely(textarea.value);
+    if (textarea) await copyTextSafely(textarea.value);
     showToast('Copied decklist to clipboard!', 'success');
   });
 
-  document.getElementById('downloadJsonBtn').addEventListener('click', () => {
+  on('downloadJsonBtn', 'click', () =&gt; {
     const deck = getActiveDeck();
     if (!deck) return;
     const blob = new Blob([JSON.stringify(deck, null, 2)], { type: 'application/json' });
@@ -1445,7 +1758,7 @@ function bindEvents() {
     URL.revokeObjectURL(url);
   });
 
-  document.getElementById('downloadAllDecksJsonBtn').addEventListener('click', () => {
+  on('downloadAllDecksJsonBtn', 'click', () =&gt; {
     const blob = new Blob([JSON.stringify({
       activeDeckId: state.activeDeckId,
       decks: state.decks,
@@ -1468,45 +1781,45 @@ function bindEvents() {
     showToast('Exported full ECG Studio backup!', 'success');
   });
 
-  document.getElementById('uploadJsonInput').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
+  on('uploadJsonInput', 'change', (e) =&gt; {
+    const file = e.target.files?.;
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = async (ev) => {
+    reader.onload = async (ev) =&gt; {
       try {
         const imported = JSON.parse(ev.target.result);
         if (Array.isArray(imported.decks)) {
           state.deckFolders = normalizeDeckFolders(imported.deckFolders);
           state.decks = imported.decks
             .map(normalizeDeck)
-            .map(deck => normalizeDeckFolderMemberships(deck, state.deckFolders));
+            .map(deck =&gt; normalizeDeckFolderMemberships(deck, state.deckFolders));
           if (state.decks.length === 0) state.decks = buildInitialDeckslots();
           state.deckVaultFolderFilter = 'all';
-          state.activeDeckId = imported.activeDeckId && state.decks.some(deck => deck.id === imported.activeDeckId)
+          state.activeDeckId = imported.activeDeckId &amp;&amp; state.decks.some(deck =&gt; deck.id === imported.activeDeckId)
             ? imported.activeDeckId
             : state.decks?.id;
           if (Array.isArray(imported.formats)) {
             if (isAdministrator()) {
               state.formats = imported.formats.map(normalizeFormat);
             } else {
-              const currentCoreFormat = state.formats.find(format => format.id === 'ouroboros');
-              state.formats = imported.formats.filter(format => format.id !== 'ouroboros').map(normalizeFormat);
+              const currentCoreFormat = state.formats.find(format =&gt; format.id === 'ouroboros');
+              state.formats = imported.formats.filter(format =&gt; format.id !== 'ouroboros').map(normalizeFormat);
               if (currentCoreFormat) state.formats.unshift(currentCoreFormat);
             }
-            state.activeFormatId = imported.activeFormatId && state.formats.some(format => format.id === imported.activeFormatId)
+            state.activeFormatId = imported.activeFormatId &amp;&amp; state.formats.some(format =&gt; format.id === imported.activeFormatId)
               ? imported.activeFormatId
               : state.formats?.id;
           }
           if (Array.isArray(imported.customCardPool)) state.customCardPool = imported.customCardPool;
           if (Array.isArray(imported.bookmarkedCards)) state.bookmarkedCards = imported.bookmarkedCards;
-          if (imported.customCardVersions && typeof imported.customCardVersions === 'object' && !Array.isArray(imported.customCardVersions)) {
+          if (imported.customCardVersions &amp;&amp; typeof imported.customCardVersions === 'object' &amp;&amp; !Array.isArray(imported.customCardVersions)) {
             state.customCardVersions = imported.customCardVersions;
           }
           if (imported.preferredVersions) state.preferredVersions = imported.preferredVersions;
-          if (isAdministrator() && imported.orientationMetronSettings && typeof imported.orientationMetronSettings === 'object' && !Array.isArray(imported.orientationMetronSettings)) {
+          if (isAdministrator() &amp;&amp; imported.orientationMetronSettings &amp;&amp; typeof imported.orientationMetronSettings === 'object' &amp;&amp; !Array.isArray(imported.orientationMetronSettings)) {
             state.orientationMetronSettings = imported.orientationMetronSettings;
           }
-          if (isAdministrator() && imported.recordPointConfig && typeof imported.recordPointConfig === 'object') {
+          if (isAdministrator() &amp;&amp; imported.recordPointConfig &amp;&amp; typeof imported.recordPointConfig === 'object') {
             state.recordPointConfig = normalizeRecordPointConfig(imported.recordPointConfig);
             try {
               await publishRecordPointConfig(state.recordPointConfig);
@@ -1531,9 +1844,13 @@ function bindEvents() {
 
 // =========================================================================
 Object.assign(window, {
+  ensureInspectorAccessibilityPanel,
+  renderInspectorAccessibilityDetails,
   openCardInspector,
   renderDeckVault,
   renderRoadmapPage,
+  renderSupportedGameOrientationsSection,
+  renderOrientationCombinationTester,
   switchTopPage,
   setSidebarMode,
   renderGameFilterCheckboxes,
