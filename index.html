@@ -14,11 +14,6 @@
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            display: ['Cinzel', 'serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
           colors: {
             abyss: {
               950: '#040812',
@@ -26,74 +21,57 @@
               850: '#0a1124',
               800: '#0f1933',
               700: '#18264a',
-              600: '#243766',
+              600: '#243766'
             },
             starlight: {
               50: '#fefce8',
               100: '#fef9c3',
               200: '#fef08a',
-              300: '#fde047',
-              400: '#facc15',
-              500: '#eab308',
+              300: '#fde047'
             }
+          },
+          fontFamily: {
+            display: ['Cinzel', 'serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
           }
         }
       }
     };
   </script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
-<body class="bg-abyss-950 text-starlight-50 font-sans antialiased selection:bg-starlight-300/30 selection:text-starlight-100 overflow-x-hidden">
+<body class="bg-abyss-950 text-starlight-50 font-sans antialiased selection:bg-starlight-300/30 selection:text-starlight-100 overflow-x-hidden min-h-screen flex flex-col">
 
-  <!-- ===================================================================== -->
-  <!-- SHARED PUBLIC DECK VIEW BANNER (SHOWN WHEN ?uid=...&deck=... IS OPEN) -->
-  <!-- ===================================================================== -->
-  <div id="sharedDeckBanner" class="hidden bg-gradient-to-r from-indigo-950 via-purple-950 to-abyss-900 border-b-2 border-starlight-300 px-4 sm:px-6 py-3">
-    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3 flex-wrap">
-        <span class="px-2.5 py-1 rounded-lg bg-starlight-300 text-abyss-950 font-mono text-xs font-extrabold uppercase tracking-wider">
-          Shared Public Deck
-        </span>
-        <div>
-          <h2 id="sharedBannerDeckTitle" class="font-display text-base sm:text-lg font-bold text-starlight-50">Shared Deck</h2>
-          <p id="sharedBannerMeta" class="text-xs text-starlight-200 font-mono">Published by —</p>
-        </div>
+  <!-- SHARED PUBLIC DECK BANNER -->
+  <div id="sharedDeckBanner" class="hidden bg-indigo-950/95 border-b border-indigo-400/50 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200 font-mono text-[10px] font-bold uppercase">Shared Public Deck</span>
+        <strong id="sharedBannerDeckTitle" class="font-display text-sm text-starlight-100">Shared Deck</strong>
       </div>
-
-      <div class="flex items-center gap-2 flex-wrap">
-        <button id="cloneSharedDeckBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-abyss-950 font-bold text-xs shadow-lg transition cursor-pointer">
-          + Clone Deck to My Deckslots
-        </button>
-        <button id="exitSharedDeckBtn" type="button" class="px-3.5 py-2 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-100 font-semibold text-xs transition cursor-pointer">
-          Exit Shared View
-        </button>
-      </div>
+      <div id="sharedBannerMeta" class="text-xs text-slate-300 mt-0.5">Published by —</div>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <button id="cloneSharedDeckBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-abyss-950 font-bold text-xs shadow-lg transition cursor-pointer">
+        + Clone Deck to My Deckslots
+      </button>
+      <button id="exitSharedDeckBtn" type="button" class="px-3.5 py-2 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-100 font-semibold text-xs transition cursor-pointer">
+        Exit Shared View
+      </button>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- TOP NAVIGATION BAR                                                    -->
-  <!-- ===================================================================== -->
-  <header class="sticky top-0 z-30 bg-abyss-900/95 backdrop-blur-md border-b border-abyss-700/90 px-3 sm:px-6 py-2.5">
-    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+  <!-- TOP HEADER & NAVIGATION -->
+  <header class="sticky top-0 z-40 bg-abyss-900/95 backdrop-blur-md border-b border-abyss-700 px-3 sm:px-5 py-2.5">
+    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3 flex-wrap">
-        <button id="brandHomeBtn" type="button" class="flex items-center gap-2.5 text-left group cursor-pointer">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-starlight-200 via-starlight-400 to-amber-600 flex items-center justify-center shadow-lg shadow-starlight-400/20 text-abyss-950 font-bold shrink-0 group-hover:scale-105 transition">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-              <circle cx="12" cy="12" r="8" />
-              <path d="M12 4a8 8 0 0 1 6.9 4M12 20a8 8 0 0 1-6.9-4" stroke-linecap="round"/>
-              <polygon points="12,8 15,12 12,16 9,12" fill="currentColor" />
-            </svg>
-          </div>
-          <div>
-            <h1 class="font-display text-base sm:text-lg font-black tracking-wide text-starlight-50 leading-tight">
-              ECLECTICA <span class="text-starlight-300 font-sans text-[11px] font-bold uppercase tracking-widest ml-1">ECG Cloud</span>
-            </h1>
-            <p class="text-[11px] text-slate-400 hidden xl:block">14-Game Scryfall-Syntax Deckbuilder · Multi-Device Sync</p>
-          </div>
+        <button id="brandHomeBtn" type="button" class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-abyss-950 border border-starlight-300/40 hover:border-starlight-300 transition cursor-pointer">
+          <span class="w-6 h-6 rounded-lg bg-gradient-to-br from-starlight-300 to-amber-500 text-abyss-950 font-display font-black text-xs flex items-center justify-center shadow">E</span>
+          <span class="font-display text-sm sm:text-base font-extrabold tracking-wider text-starlight-100">ECLECTICA <span class="text-starlight-300 text-xs font-mono">ECG CLOUD</span></span>
         </button>
 
-        <!-- Primary 6-Tab Navigation -->
+        <!-- Primary Navigation -->
         <nav class="flex items-center gap-1 bg-abyss-950 p-1 rounded-xl border border-abyss-700 flex-wrap">
           <button data-page="home" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer flex items-center gap-1.5">
             <span>Home</span>
@@ -113,13 +91,9 @@
             <span id="navDeckCountPill" class="px-1.5 py-0.2 rounded-full bg-abyss-800 text-starlight-300 font-mono text-[10px]">16</span>
           </button>
 
-          <button data-page="formats" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer flex items-center gap-1.5">
-            <span>Formats</span>
+          <button data-page="information" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer flex items-center gap-1.5">
+            <span>Information</span>
             <span id="navActiveFormatBadge" class="px-1.5 py-0.2 rounded-full bg-purple-500/25 text-purple-200 font-mono text-[10px]">Ouroboros</span>
-          </button>
-
-          <button data-page="roadmap" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer flex items-center gap-1.5">
-            <span>To-Be-Supported</span>
           </button>
         </nav>
       </div>
@@ -127,8 +101,7 @@
       <!-- Right Global Deck + Firebase Cloud Account Controls -->
       <div class="flex items-center gap-2 flex-wrap">
         <div class="flex items-center gap-1 bg-abyss-850 border border-abyss-600 rounded-xl p-1">
-          <select id="deckSelector" aria-label="Select Active Deckslot" class="text-xs font-semibold px-2.5 py-1 rounded-lg max-w-[165px] sm:max-w-[205px] truncate cursor-pointer border border-abyss-700">
-          </select>
+          <select id="deckSelector" aria-label="Select Active Deckslot" class="text-xs font-semibold px-2.5 py-1 rounded-lg max-w-[165px] sm:max-w-[205px] truncate cursor-pointer border border-abyss-700"></select>
           <button id="renameDeckBtn" title="Rename Active Deckslot" class="p-1.5 text-starlight-200 hover:text-starlight-300 hover:bg-abyss-700 rounded-lg transition cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
           </button>
@@ -175,11 +148,11 @@
     </div>
   </header>
 
-  <!-- ===================================================================== -->
-  <!-- PAGE 0: HOMEPAGE — LIVE CARD FAN + PURE VECTOR LOGOS                 -->
-  <!-- ===================================================================== -->
-  <section id="pageHome" class="tabletop-bg min-h-[calc(100vh-61px)] flex flex-col items-center justify-center p-2.5 sm:p-5">
-    <div class="w-full max-w-[1540px] mx-auto flex flex-col items-center gap-2.5">
+  <!-- =================================================================== -->
+  <!-- PAGE 1: HOME (PERIMETER VECTOR LOGOS + LIVE RANDOM FAN)             -->
+  <!-- =================================================================== -->
+  <section id="pageHome" class="flex-1 tabletop-bg p-3 sm:p-5 flex flex-col justify-center">
+    <div class="max-w-[1600px] w-full mx-auto space-y-3 sm:space-y-4">
       <div id="homeLogosTop" class="w-full flex flex-wrap items-center justify-center gap-2 px-1"></div>
 
       <div class="w-full flex flex-col lg:flex-row items-center justify-center gap-3 sm:gap-4">
@@ -187,11 +160,11 @@
 
         <!-- CYCLICAL FAN OF X - 1 RANDOM CARDS, WHERE X IS THE SUPPORTED-GAME COUNT -->
         <div class="w-full max-w-[540px] sm:max-w-[620px] xl:max-w-[660px] aspect-[3/2] bg-abyss-900/95 border-2 border-starlight-300/60 rounded-3xl p-2.5 sm:p-3.5 shadow-2xl collage-frame-glow flex flex-col justify-between relative overflow-hidden">
-          <div class="flex items-center gap-2 pb-2 px-1 border-b border-abyss-700 shrink-0">
+          <div class="flex items-center justify-between gap-2 pb-2 px-1 border-b border-abyss-700 shrink-0">
             <div class="flex items-center gap-2">
               <span id="collageLiveSpinner" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
               <span class="font-display text-xs sm:text-sm font-bold tracking-wider text-starlight-200 uppercase">
-                <span id="homeFanTitle">12-Card Live Random Fan</span>
+                <span id="homeFanTitle">14-Card Live Random Fan</span>
               </span>
             </div>
             <div class="flex items-center gap-1.5">
@@ -210,7 +183,7 @@
           <div id="homeCollageGrid" class="flex-1 min-h-0 relative overflow-hidden"></div>
 
           <div class="pt-1.5 px-1 border-t border-abyss-700 flex items-center justify-between text-[10px] text-slate-300 font-mono shrink-0">
-            <span id="homeCollageStatsText">Drawing 12 random cards from the supported games...</span>
+            <span id="homeCollageStatsText">Drawing random cards from the supported games...</span>
             <span class="text-starlight-300">Click any card to inspect / +Add</span>
           </div>
         </div>
@@ -222,10 +195,10 @@
     </div>
   </section>
 
-  <!-- ===================================================================== -->
-  <!-- PAGE 1: DECKBUILDER & VISUAL SPOILER WORKSPACE                        -->
-  <!-- ===================================================================== -->
-  <div id="pageStudio" class="hidden max-w-[1920px] mx-auto flex-col lg:flex-row min-h-[calc(100vh-61px)]">
+  <!-- =================================================================== -->
+  <!-- PAGE 2: DECKBUILDER STUDIO                                          -->
+  <!-- =================================================================== -->
+  <section id="pageStudio" class="hidden flex-1 flex-col lg:flex-row min-h-0">
 
     <!-- LEFT SIDEBAR: UNIFIED SCRYFALL/SWUDB SYNTAX SEARCH + BOOKMARKS + CUSTOM CREATOR -->
     <aside id="studioLeftSidebar" class="w-full lg:w-[440px] xl:w-[470px] shrink-0 bg-abyss-900/95 border-b lg:border-b-0 lg:border-r border-abyss-700 flex flex-col">
@@ -284,8 +257,7 @@
                 <button type="button" id="clearGamesBtn" class="text-slate-400 hover:text-starlight-100 cursor-pointer">None</button>
               </div>
             </div>
-            <div id="gameFilterCheckboxes" class="flex flex-wrap gap-1 max-h-28 overflow-y-auto pr-1">
-            </div>
+            <div id="gameFilterCheckboxes" class="flex flex-wrap gap-1 max-h-28 overflow-y-auto pr-1"></div>
           </div>
 
           <!-- COLLAPSIBLE SCRYFALL / SWUDB UNIFIED SYNTAX BUILDER & CHEATSHEET -->
@@ -391,7 +363,7 @@
         </div>
       </div>
 
-      <!-- PANEL A2: BOOKMARKED CARDS VAULT (SAVED WITHOUT ADDING TO A DECK) -->
+      <!-- PANEL A2: BOOKMARKED CARDS VAULT -->
       <div id="sidebarBookmarksSection" class="hidden flex-1 flex flex-col min-h-0">
         <div class="p-3 border-b border-abyss-700 bg-abyss-900/80 flex items-center justify-between gap-2">
           <div>
@@ -495,7 +467,7 @@
       </div>
     </aside>
 
-    <!-- RIGHT WORKSPACE: VISUAL SPOILER + SHARE DECK + SORTING + TAGS + SAMPLE HAND -->
+    <!-- RIGHT WORKSPACE: VISUAL SPOILER + SHARE DECK + SORTING + TAGS + SAMPLE HAND + ORIENTATIONS -->
     <main class="flex-1 tabletop-bg flex flex-col min-w-0">
 
       <!-- Top Deck Header & Format Telemetry -->
@@ -512,13 +484,11 @@
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
-            <!-- Share / Publish Deck Button -->
             <button id="openShareDeckModalBtn" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 font-bold text-xs transition cursor-pointer flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
               <span>Share Deck</span>
             </button>
 
-            <!-- Sample Opening Hand Button directly on Deck Page -->
             <button id="toggleSampleHandBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-bold text-xs transition cursor-pointer flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
               <span>Draw Sample Hand</span>
@@ -530,8 +500,7 @@
 
             <div class="flex items-center gap-1.5 bg-abyss-950 border border-purple-500/40 rounded-xl px-2.5 py-1">
               <span class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Format:</span>
-              <select id="activeFormatSelector" class="text-xs font-bold rounded px-1.5 py-0.5 border border-abyss-700 cursor-pointer">
-              </select>
+              <select id="activeFormatSelector" class="text-xs font-bold rounded px-1.5 py-0.5 border border-abyss-700 cursor-pointer"></select>
             </div>
 
             <div class="flex flex-col gap-1.5 bg-abyss-950 border border-abyss-700 rounded-xl px-3 py-1.5 font-mono text-xs">
@@ -558,7 +527,7 @@
           </div>
         </div>
 
-        <!-- COLLAPSIBLE SAMPLE OPENING-HAND DRAWER ON DECK PAGE -->
+        <!-- COLLAPSIBLE SAMPLE OPENING-HAND DRAWER -->
         <div id="sampleHandDrawer" class="hidden bg-abyss-950/95 border border-sky-500/40 rounded-2xl p-3.5 space-y-3 shadow-xl">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-abyss-800 pb-2">
             <div class="flex items-center gap-2.5">
@@ -593,6 +562,47 @@
             </button>
           </div>
           <div id="formatAuditList" class="space-y-1 text-slate-200"></div>
+        </div>
+
+        <!-- Deck Orientations (Primary / Secondary) & 7 Independent Deck-Detail Metrics -->
+        <div id="deckOrientationMetricsPanel" class="bg-abyss-950/90 border border-abyss-700 rounded-xl p-3 text-xs space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-emerald-300 uppercase tracking-wider text-[10px]">Deck Orientations &amp; Metron Metrics</span>
+              <span id="deckOrientationSummaryBadge" class="px-2 py-0.5 rounded-full bg-abyss-900 border border-abyss-700 font-mono text-[10px] text-starlight-200">No orientations selected</span>
+            </div>
+            <button id="toggleDeckOrientationMetricsBtn" type="button" class="text-[11px] text-emerald-300 hover:underline font-semibold cursor-pointer">
+              Show 7 Metrics &amp; Role Controls ▾
+            </button>
+          </div>
+
+          <div id="deckOrientationMetricsBody" class="hidden space-y-3 pt-2 border-t border-abyss-800">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="bg-abyss-900/80 border border-abyss-700 rounded-xl p-2.5 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] uppercase tracking-wider font-bold text-starlight-300">Primary Orientations (User-Arbitrated)</span>
+                </div>
+                <div id="deckPrimaryOrientationsList" class="flex flex-wrap gap-1.5 min-h-[24px]"></div>
+                <div class="flex gap-1.5">
+                  <select id="addPrimaryOrientationSelect" aria-label="Add Primary Orientation" class="flex-1 rounded-lg px-2 py-1 text-xs border border-abyss-600"></select>
+                  <button id="addPrimaryOrientationBtn" type="button" class="px-2.5 py-1 rounded-lg bg-starlight-300 hover:bg-starlight-200 text-abyss-950 font-bold text-xs cursor-pointer">+ Primary</button>
+                </div>
+              </div>
+
+              <div class="bg-abyss-900/80 border border-abyss-700 rounded-xl p-2.5 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] uppercase tracking-wider font-bold text-sky-300">Secondary Orientations (User-Arbitrated)</span>
+                </div>
+                <div id="deckSecondaryOrientationsList" class="flex flex-wrap gap-1.5 min-h-[24px]"></div>
+                <div class="flex gap-1.5">
+                  <select id="addSecondaryOrientationSelect" aria-label="Add Secondary Orientation" class="flex-1 rounded-lg px-2 py-1 text-xs border border-abyss-600"></select>
+                  <button id="addSecondaryOrientationBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-abyss-950 font-bold text-xs cursor-pointer">+ Secondary</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="deckSevenMetricsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+          </div>
         </div>
 
         <!-- View Mode, Alphabetical/Tag Sorting, Tag Filter Pills, & Zoom Controls -->
@@ -655,7 +665,6 @@
               <input id="cardSizeSlider" type="range" min="1" max="4" step="1" value="2" class="w-20 accent-starlight-300 cursor-pointer" />
               <span id="cardSizeLabel" class="text-[11px] font-mono text-starlight-300 w-7">Med</span>
             </div>
-
           </div>
         </div>
 
@@ -668,22 +677,17 @@
       <!-- Active Deck Visual Canvas -->
       <div id="deckCanvas" class="flex-1 p-4 sm:p-6 overflow-y-auto"></div>
     </main>
-  </div>
+  </section>
 
-  <!-- ===================================================================== -->
-  <!-- PAGE 2: INTERACTIVE GOLDFISH PLAYTEST SECTION                         -->
-  <!-- ===================================================================== -->
-  <div id="pagePlaytest" class="hidden tabletop-bg min-h-[calc(100vh-61px)] p-3 sm:p-6">
-    <div class="max-w-[1800px] mx-auto space-y-4">
-      <div class="bg-abyss-900 border border-emerald-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-xl">
-        <div class="flex items-center gap-3 flex-wrap">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold uppercase">Goldfish Playtest Table</span>
-              <h2 id="playtestDeckName" class="font-display text-lg font-bold text-starlight-50">ECG deck #1</h2>
-            </div>
-            <p class="text-xs text-slate-300 mt-0.5">Click cards in Hand to play to Battlefield · Click cards on Battlefield to Tap/Untap or add counters.</p>
-          </div>
+  <!-- =================================================================== -->
+  <!-- PAGE 3: GOLDFISH PLAYTEST TABLE                                     -->
+  <!-- =================================================================== -->
+  <section id="pagePlaytest" class="hidden flex-1 tabletop-bg p-4 sm:p-6 space-y-4">
+    <div class="max-w-7xl mx-auto space-y-4">
+      <div class="bg-abyss-900 border border-abyss-700 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-[10px] uppercase tracking-wider font-mono text-emerald-300 font-bold">Goldfish Playtest Table</span>
+          <h2 id="playtestDeckName" class="font-display text-xl font-bold text-starlight-50">ECG deck #1</h2>
         </div>
 
         <div class="flex items-center gap-2.5 flex-wrap font-mono text-xs">
@@ -778,25 +782,20 @@
         </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- ===================================================================== -->
-  <!-- PAGE 3: DECKSLOTS VAULT                                               -->
-  <!-- ===================================================================== -->
-  <div id="pageVault" class="hidden max-w-[1600px] mx-auto p-4 sm:p-8 space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-4 bg-abyss-900 border border-abyss-700 rounded-2xl p-5">
+  <!-- =================================================================== -->
+  <!-- PAGE 4: DECKSLOTS VAULT                                             -->
+  <!-- =================================================================== -->
+  <section id="pageVault" class="hidden max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-4">
+    <div class="bg-abyss-900 border border-abyss-700 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <h2 class="font-display text-xl sm:text-2xl font-bold text-starlight-50">ECG Deckslots Vault</h2>
-          <span id="vaultCapacityBadge" class="px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold">
-            1 Deckslot
-          </span>
+        <div class="flex items-center gap-2">
+          <h2 class="font-display text-xl font-bold text-starlight-100">ECG Deckslots Vault</h2>
+          <span id="vaultCapacityBadge" class="px-2.5 py-0.5 rounded-full bg-starlight-300/20 text-starlight-300 font-mono text-xs font-bold">1 Deckslot</span>
         </div>
-        <p class="text-xs sm:text-sm text-slate-300 mt-1">
-          Starts with one clean deckslot. Add or remove deckslots freely; your slots sync across your signed-in devices.
-        </p>
+        <p class="text-xs text-slate-300 mt-0.5">Manage your deckslots, folders, exemplars, and sample-feature fans across signed-in devices.</p>
       </div>
-
       <button id="vaultAddSlotBtn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-starlight-300 to-amber-500 hover:from-starlight-200 hover:to-amber-400 text-abyss-950 font-bold text-xs shadow transition cursor-pointer">
         + Add Deckslot
       </button>
@@ -818,106 +817,143 @@
     </div>
 
     <div id="deckVaultGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
-  </div>
+  </section>
 
-  <!-- ===================================================================== -->
-  <!-- PAGE 4: FORMATS & POINTS-PRINCIPLE STUDIO (OUROBOROS + SPECS)         -->
-  <!-- ===================================================================== -->
-  <div id="pageFormats" class="hidden max-w-[1600px] mx-auto p-4 sm:p-8 space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-4 bg-abyss-900 border border-purple-500/40 rounded-2xl p-5">
+  <!-- =================================================================== -->
+  <!-- PAGE 5: INFORMATION (FORMATS, ALL ORIENTATIONS, TESTER, ROADMAP)    -->
+  <!-- =================================================================== -->
+  <section id="pageInformation" class="hidden max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-8">
+    <div class="bg-abyss-900/90 border border-abyss-700 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <h2 class="font-display text-xl sm:text-2xl font-bold text-starlight-50">ECG Formats &amp; Points-Principle Studio</h2>
-          <span class="px-2.5 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-200 font-mono text-xs font-bold">
-            Ouroboros + Adjustable Points Specs
-          </span>
+        <h2 class="font-display text-2xl font-bold text-starlight-100">Eclectica Information &amp; Rules Studio</h2>
+        <p class="text-xs text-slate-300 mt-1">Formats, Supported-Game Orientations, the Orientation-Combination Tester-Observer, and To-Be-Supported Games.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="#infoFormatsSection" class="px-3 py-1.5 rounded-lg bg-abyss-950 hover:bg-abyss-800 border border-abyss-700 text-xs font-semibold text-purple-200 transition">Formats</a>
+        <a href="#infoOrientationsSection" class="px-3 py-1.5 rounded-lg bg-abyss-950 hover:bg-abyss-800 border border-abyss-700 text-xs font-semibold text-emerald-200 transition">Supported Orientations</a>
+        <a href="#infoTesterSection" class="px-3 py-1.5 rounded-lg bg-abyss-950 hover:bg-abyss-800 border border-abyss-700 text-xs font-semibold text-starlight-300 transition">Tester-Observer</a>
+        <a href="#infoRoadmapSection" class="px-3 py-1.5 rounded-lg bg-abyss-950 hover:bg-abyss-800 border border-abyss-700 text-xs font-semibold text-amber-200 transition">To-Be-Supported</a>
+      </div>
+    </div>
+
+    <!-- 1. FORMATS -->
+    <div id="infoFormatsSection" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="font-display text-xl font-bold text-purple-200">Formats &amp; Points-Principle Studio</h3>
+          <p class="text-xs text-slate-300">Configure granular Points-Principle &amp; Format-Principle rules on Ouroboros or custom formats.</p>
         </div>
-        <p class="text-xs sm:text-sm text-slate-300 mt-1 max-w-4xl leading-relaxed">
-          Configure granular Points-Principle &amp; Format-Principle rules directly on <strong class="text-starlight-300">Ouroboros</strong> (permanent core format) or create custom formats.
-        </p>
+        <button id="createNewFormatBtn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white font-bold text-xs shadow transition cursor-pointer">
+          + Create Custom Format
+        </button>
       </div>
 
-      <button id="createNewFormatBtn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white font-bold text-xs shadow transition cursor-pointer">
-        + Create Custom Format
-      </button>
+      <div id="formatsDirectoryView" class="space-y-4">
+        <div id="formatsListContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+      <div id="formatDetailView" class="hidden space-y-4">
+        <button id="formatsBackBtn" type="button" class="px-3 py-2 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-100 text-xs font-semibold cursor-pointer">← All Formats</button>
+        <div class="bg-abyss-900 border border-abyss-700 rounded-2xl p-5 sm:p-6 space-y-5" id="formatEditorContainer"></div>
+        <div id="formatPointsListContainer" class="bg-abyss-900 border border-abyss-700 rounded-2xl p-5 sm:p-6"></div>
+      </div>
+      <section id="adminRecordPointSettings" class="hidden bg-abyss-900 border border-purple-500/40 rounded-2xl p-5 sm:p-6 space-y-3">
+        <div>
+          <h3 class="font-display text-lg font-bold text-purple-200">Game Record &amp; Points Defaults</h3>
+          <p class="text-xs text-slate-300 mt-1">Game-wide changes update cards without individual overrides. Per-card overrides remain in force. Chaotic's Record value is intentionally unset pending its later review.</p>
+        </div>
+        <div id="adminRecordPointGames" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
+        <div class="flex justify-end">
+          <button id="saveRecordPointSettingsBtn" type="button" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer">Save Game Defaults</button>
+        </div>
+      </section>
+      <section id="adminOrientationMetronSettings" class="hidden bg-abyss-900 border border-emerald-500/40 rounded-2xl p-5 sm:p-6 space-y-3">
+        <div>
+          <h3 class="font-display text-lg font-bold text-emerald-200">Orientation &amp; Metron Configuration</h3>
+          <p class="text-xs text-slate-300 mt-1">Administrator-managed JSON. Define source-game orientations, gestalt permissions, encapsulation, metron particularization, and native taxes without inferred cross-game mappings.</p>
+        </div>
+        <textarea id="adminOrientationMetronJson" rows="10" spellcheck="false" class="w-full bg-abyss-950 border border-abyss-600 rounded-xl p-3 font-mono text-xs text-starlight-100 focus:outline-none"></textarea>
+        <div class="flex justify-end">
+          <button id="saveOrientationMetronBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-abyss-950 font-bold text-xs cursor-pointer">Save Configuration</button>
+        </div>
+      </section>
     </div>
 
-    <div id="formatsDirectoryView" class="space-y-4">
-      <div id="formatsListContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    <!-- 2. ORIENTATIONS OF ALL SUPPORTED GAMES -->
+    <div id="infoOrientationsSection" class="bg-abyss-900/75 border border-emerald-500/35 rounded-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-abyss-700 pb-3">
+        <div>
+          <h3 class="font-display text-xl font-bold text-emerald-200">Orientations of All Supported Games</h3>
+          <p class="text-xs text-slate-300 mt-0.5">Microcosmic capacities, macrocosmic morphological signatures, metron particularization, hypermetronic restrictions, and native taxes across all 15 supported games.</p>
+        </div>
+        <input id="supportedGamesOrientationsFilter" type="text" placeholder="Filter by game or orientation..." class="w-full sm:w-64 bg-abyss-950 border border-abyss-600 rounded-xl px-3 py-2 text-xs text-starlight-50 placeholder-slate-400 focus:outline-none" />
+      </div>
+      <div id="supportedGamesOrientationsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
     </div>
-    <div id="formatDetailView" class="hidden space-y-4">
-      <button id="formatsBackBtn" type="button" class="px-3 py-2 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-100 text-xs font-semibold cursor-pointer">← All Formats</button>
-      <div class="bg-abyss-900 border border-abyss-700 rounded-2xl p-5 sm:p-6 space-y-5" id="formatEditorContainer"></div>
-      <div id="formatPointsListContainer" class="bg-abyss-900 border border-abyss-700 rounded-2xl p-5 sm:p-6"></div>
-    </div>
-    <section id="adminRecordPointSettings" class="hidden bg-abyss-900 border border-purple-500/40 rounded-2xl p-5 sm:p-6 space-y-3">
-      <div>
-        <h3 class="font-display text-lg font-bold text-purple-200">Game Record &amp; Points Defaults</h3>
-        <p class="text-xs text-slate-300 mt-1">Game-wide changes update cards without individual overrides. Per-card overrides remain in force. Chaotic's Record value is intentionally unset pending its later review.</p>
-      </div>
-      <div id="adminRecordPointGames" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
-      <div class="flex justify-end">
-        <button id="saveRecordPointSettingsBtn" type="button" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer">Save Game Defaults</button>
-      </div>
-    </section>
-    <section id="adminOrientationMetronSettings" class="hidden bg-abyss-900 border border-emerald-500/40 rounded-2xl p-5 sm:p-6 space-y-3">
-      <div>
-        <h3 class="font-display text-lg font-bold text-emerald-200">Orientation &amp; Metron Configuration</h3>
-        <p class="text-xs text-slate-300 mt-1">Administrator-managed JSON. Define source-game orientations, gestalt permissions, encapsulation, metron particularization, and native taxes without inferred cross-game mappings.</p>
-      </div>
-      <textarea id="adminOrientationMetronJson" rows="10" spellcheck="false" class="w-full bg-abyss-950 border border-abyss-600 rounded-xl p-3 font-mono text-xs text-starlight-100 focus:outline-none"></textarea>
-      <div class="flex justify-end">
-        <button id="saveOrientationMetronBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-abyss-950 font-bold text-xs cursor-pointer">Save Configuration</button>
-      </div>
-    </section>
-  </div>
 
-  <!-- ===================================================================== -->
-  <!-- PAGE 5: TO-BE-SUPPORTED GAMES (STRICTLY GROUPED WITHIN SUBCATEGORIES) -->
-  <!-- ===================================================================== -->
-  <div id="pageRoadmap" class="hidden max-w-[1600px] mx-auto p-4 sm:p-8 space-y-6">
-    <div class="bg-gradient-to-r from-amber-500/15 via-abyss-900 to-sky-500/15 border border-starlight-300/50 rounded-2xl p-5 sm:p-6 shadow-xl">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="space-y-1.5">
-          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-starlight-300/20 border border-starlight-300/40 text-starlight-200 font-mono text-[11px] font-bold uppercase tracking-wider">
-            Pending Online Database Support
+    <!-- 3. ORIENTATION-COMBINATION TESTER-OBSERVER -->
+    <div id="infoTesterSection" class="bg-abyss-900/75 border border-starlight-300/40 rounded-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-abyss-700 pb-3">
+        <div>
+          <h3 class="font-display text-xl font-bold text-starlight-200">Orientation-Combination Tester-Observer</h3>
+          <p class="text-xs text-slate-300 mt-0.5">Select any combination of orientations across one or more games (arbitrary k-orientation unions) to observe accessible orientations and subset / superset / selfsameset encapsulation relations in real time.</p>
+        </div>
+        <button id="orientationTesterClearBtn" type="button" class="px-3 py-1.5 rounded-lg bg-abyss-800 hover:bg-rose-600 text-xs font-semibold text-starlight-100 hover:text-white cursor-pointer">
+          Clear Selection
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-starlight-200 mb-1">1. Filter Game</label>
+          <select id="orientationTesterGameSelect" class="w-full rounded-xl px-3 py-2 text-xs border border-abyss-600"></select>
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-starlight-200 mb-1">2. Add Orientation to Union</label>
+          <div class="flex gap-1.5">
+            <select id="orientationTesterOrientationSelect" class="flex-1 rounded-xl px-3 py-2 text-xs border border-abyss-600"></select>
+            <button id="orientationTesterAddBtn" type="button" class="px-3.5 py-2 rounded-xl bg-starlight-300 hover:bg-starlight-200 text-abyss-950 font-bold text-xs cursor-pointer">+ Add</button>
           </div>
-          <h2 class="font-display text-xl sm:text-2xl font-bold text-starlight-50">
-            To-Be-Supported Card Games (Within Subcategories)
-          </h2>
-          <p class="text-sm sm:text-base font-semibold text-starlight-200">
-            "These are games that are going to be added to this program, but which currently lack the necessary online support"
-          </p>
         </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-starlight-200 mb-1">Quick-Toggle Common Orientations</label>
+          <div id="orientationTesterQuickChips" class="flex flex-wrap gap-1 max-h-20 overflow-y-auto"></div>
+        </div>
+      </div>
 
+      <div class="bg-abyss-950 border border-abyss-700 rounded-xl p-3 space-y-2">
+        <div class="text-[10px] uppercase tracking-wider text-starlight-300 font-bold">Active k-Orientation Union</div>
+        <div id="orientationTesterSelectedChips" class="flex flex-wrap gap-1.5 min-h-[24px]"></div>
+      </div>
+
+      <div id="orientationTesterResults" class="space-y-3"></div>
+    </div>
+
+    <!-- 4. TO-BE-SUPPORTED GAMES -->
+    <div id="infoRoadmapSection" class="space-y-4">
+      <div class="bg-abyss-900/80 border border-abyss-700 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 class="font-display text-xl font-bold text-amber-200">To-Be-Supported Card Games (Within Subcategories)</h3>
+          <p class="text-xs text-slate-300 mt-1">"These are games that are going to be added to this program, but which currently lack the necessary online support"</p>
+        </div>
         <div class="shrink-0">
           <input id="roadmapFilterInput" type="text" placeholder="Filter games or subcategories..." class="w-full md:w-64 bg-abyss-950 border border-abyss-600 focus:border-starlight-300 rounded-xl px-3.5 py-2.5 text-xs text-starlight-50 placeholder-slate-400 focus:outline-none" />
         </div>
       </div>
-
-      <div id="roadmapSubcategoryPills" class="flex flex-wrap gap-1.5 mt-4 pt-3 border-t border-abyss-700"></div>
+      <div id="roadmapSubcategoryPills" class="flex flex-wrap gap-1.5"></div>
+      <div id="roadmapCategoriesContainer" class="space-y-8"></div>
     </div>
+  </section>
 
-    <div id="roadmapCategoriesContainer" class="space-y-8"></div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 0: FIREBASE AUTHENTICATION MODAL (SIGN IN / REGISTER / GOOGLE)  -->
-  <!-- ===================================================================== -->
-  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-    <div class="bg-abyss-900 border border-indigo-400/50 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
-      <div class="flex items-center justify-between px-5 py-3.5 border-b border-abyss-700 bg-abyss-950/80">
-        <div>
-          <h3 class="font-display text-lg font-bold text-starlight-50">Eclectica Cloud Account</h3>
-          <p class="text-[11px] text-slate-300">Sync your 16+ deckslots, formats, &amp; preferred printings across devices</p>
-        </div>
-        <button id="closeAuthModalBtn" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-abyss-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+  <!-- =================================================================== -->
+  <!-- MODAL: FIREBASE AUTHENTICATION                                      -->
+  <!-- =================================================================== -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md bg-abyss-900 border border-abyss-600 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-abyss-700 flex items-center justify-between">
+        <h3 class="font-display text-base font-bold text-starlight-100">Eclectica Cloud Account</h3>
+        <button id="closeAuthModalBtn" type="button" class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
       </div>
-
       <div class="p-5 space-y-4">
-        <!-- Mode Toggle Tabs -->
         <div class="grid grid-cols-2 gap-1.5 bg-abyss-950 p-1 rounded-xl border border-abyss-700">
           <button id="authTabSignInBtn" type="button" class="py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow cursor-pointer">
             Sign In
@@ -927,7 +963,6 @@
           </button>
         </div>
 
-        <!-- Google Sign-In Button -->
         <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs shadow flex items-center justify-center gap-2.5 transition cursor-pointer">
           <svg class="w-4 h-4" viewBox="0 0 24 24">
             <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
@@ -975,18 +1010,15 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL 0B: PUBLIC SHARE DECK LINK MODAL                                -->
-  <!-- ===================================================================== -->
-  <div id="shareDeckModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-    <div class="bg-abyss-900 border border-indigo-400/50 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
-      <div class="flex items-center justify-between px-5 py-3.5 border-b border-abyss-700 bg-abyss-950/80">
-        <h3 class="font-display text-lg font-bold text-starlight-50">Share / Publish Deck Link</h3>
-        <button id="closeShareDeckModalBtn" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-abyss-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+  <!-- =================================================================== -->
+  <!-- MODAL: SHARE PUBLIC DECK                                            -->
+  <!-- =================================================================== -->
+  <div id="shareDeckModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md bg-abyss-900 border border-abyss-600 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-abyss-700 flex items-center justify-between">
+        <h3 class="font-display text-base font-bold text-starlight-100">Share / Publish Deck Link</h3>
+        <button id="closeShareDeckModalBtn" type="button" class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
       </div>
-
       <div class="p-5 space-y-4 text-xs">
         <p class="text-slate-300 leading-relaxed">
           Publish <strong id="shareModalDeckName" class="text-starlight-200">ECG deck #1</strong> to a public URL so anyone can inspect its Visual Spoiler, Grouped Stacks, and Format breakdown—and clone a copy into their own deckslots.
@@ -1029,19 +1061,17 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL 1: CARD INSPECTOR + PERSISTENT VERSION SELECTOR + DECK TAGS     -->
-  <!-- ===================================================================== -->
-  <div id="cardInspectorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-    <div class="bg-abyss-900 border border-abyss-600 rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl">
-      <div class="flex items-center justify-between px-5 py-3.5 border-b border-abyss-700 bg-abyss-950/70">
-        <div class="flex items-center gap-2.5">
-          <span id="inspectorGameBadge" class="px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wider">MTG</span>
-          <h3 id="inspectorCardName" class="font-display text-lg font-bold text-starlight-50">Card Name</h3>
+  <!-- =================================================================== -->
+  <!-- MODAL: CARD INSPECTOR                                               -->
+  <!-- =================================================================== -->
+  <div id="cardInspectorModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-4xl bg-abyss-900 border border-abyss-600 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-abyss-700 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="inspectorGameBadge" class="px-2.5 py-0.5 rounded-md text-xs font-mono font-extrabold uppercase tracking-wider border shadow">MTG</span>
+          <h3 id="inspectorCardName" class="font-display text-lg font-bold text-starlight-50 truncate">Card Name</h3>
         </div>
-        <button id="closeInspectorBtn" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-abyss-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+        <button id="closeInspectorBtn" type="button" class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
       </div>
 
       <div class="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-start max-h-[86vh] overflow-y-auto">
@@ -1049,7 +1079,6 @@
           <div id="inspectorImageContainer" class="w-full max-w-[290px] rounded-2xl overflow-hidden shadow-2xl border border-abyss-600 bg-abyss-950"></div>
           <div id="inspectorCardFaceControls" class="hidden w-full max-w-[290px] flex items-center justify-center gap-2"></div>
 
-          <!-- Bookmark Card Action Button -->
           <button id="inspectorBookmarkBtn" type="button" class="w-full max-w-[290px] py-2 px-3 rounded-xl bg-abyss-950 hover:bg-abyss-800 border border-starlight-300/50 text-starlight-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer">
             <span id="inspectorBookmarkIcon">☆</span>
             <span id="inspectorBookmarkLabel">Bookmark Card (Save Without Adding)</span>
@@ -1060,23 +1089,19 @@
             <div id="inspectorDeckZoneActions" class="space-y-1.5"></div>
           </div>
 
-          <!-- Deck-Specific Preferred Version Selector -->
           <div id="inspectorDeckSpecificVersionBox" class="w-full max-w-[290px] bg-indigo-950/50 border border-indigo-400/50 rounded-xl p-2.5 space-y-1">
             <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-indigo-200 font-bold">
               <span>Preferred Version FOR THIS SPECIFIC DECK</span>
             </div>
-            <select id="inspectorDeckVersionSelect" class="w-full rounded-lg px-2 py-1.5 text-xs border border-indigo-400/40 cursor-pointer">
-            </select>
+            <select id="inspectorDeckVersionSelect" class="w-full rounded-lg px-2 py-1.5 text-xs border border-indigo-400/40 cursor-pointer"></select>
           </div>
 
-          <!-- Global Sticky Version Selector -->
           <div class="w-full max-w-[290px] bg-abyss-950 border border-abyss-600 rounded-xl p-2.5 space-y-1">
             <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-starlight-300 font-bold">
               <span>Global Default Version</span>
               <span id="inspectorVersionCountBadge" class="font-mono text-slate-300">1</span>
             </div>
-            <select id="inspectorVersionSelect" class="w-full rounded-lg px-2 py-1.5 text-xs border border-abyss-600 cursor-pointer">
-            </select>
+            <select id="inspectorVersionSelect" class="w-full rounded-lg px-2 py-1.5 text-xs border border-abyss-600 cursor-pointer"></select>
           </div>
         </div>
 
@@ -1102,12 +1127,23 @@
             <div id="inspectorSetInfo" class="text-xs text-starlight-200 mt-0.5">—</div>
           </div>
 
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="bg-abyss-950 border border-emerald-500/35 rounded-xl p-2.5">
+              <div class="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">Isometronic Requirements</div>
+              <div id="inspectorIsometronicReq" class="text-xs font-mono text-starlight-50 mt-0.5">—</div>
+              <div id="inspectorAmbimetronicReq" class="text-[10px] text-amber-300 mt-1"></div>
+            </div>
+            <div class="bg-abyss-950 border border-sky-500/35 rounded-xl p-2.5">
+              <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">Nonisometronic Requirements</div>
+              <div id="inspectorNonisometronicReq" class="text-xs font-mono text-starlight-50 mt-0.5">—</div>
+            </div>
+          </div>
+
           <div class="bg-abyss-950 border border-abyss-700 rounded-xl p-3">
             <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Rules / Oracle Text</div>
             <p id="inspectorOracleText" class="text-xs sm:text-sm text-starlight-50 whitespace-pre-line leading-relaxed max-h-24 overflow-y-auto">—</p>
           </div>
 
-          <!-- ALL PRINTINGS VISUAL GALLERY -->
           <div class="bg-abyss-950 border border-abyss-700 rounded-xl p-3 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] uppercase tracking-wider text-starlight-300 font-bold">All Printings Gallery (1st Printed → Newest)</span>
@@ -1130,7 +1166,6 @@
             <button type="submit" class="w-full rounded-lg bg-amber-500 hover:bg-amber-400 px-3 py-2 text-xs font-bold text-abyss-950 cursor-pointer">+ Add Uploaded Version</button>
           </form>
 
-          <!-- Custom Deck Tags Manager -->
           <div id="inspectorDeckTagsSection" class="bg-sky-950/30 border border-sky-500/40 rounded-xl p-3 space-y-2">
             <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">Custom Deck Tags (For Sorting &amp; Grouping)</div>
             <div id="inspectorTagsChips" class="flex flex-wrap gap-1.5"></div>
@@ -1142,30 +1177,32 @@
 
           <div id="inspectorGlobalValuesBox" class="bg-purple-950/30 border border-purple-500/40 rounded-xl p-3 space-y-2">
             <div>
-                <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Card Record &amp; Points Values</div>
-                <div class="text-[11px] text-slate-300">A card-level value overrides its game's default and is preserved across game-wide updates.</div>
+              <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Card Record &amp; Points Values</div>
+              <div class="text-[11px] text-slate-300">A card-level value overrides its game's default and is preserved across game-wide updates.</div>
             </div>
             <div class="flex flex-wrap items-end gap-2">
-                <label class="text-[10px] text-purple-200">Record value
+              <label class="text-[10px] text-purple-200">Record value
                 <input id="inspectorRecordInput" type="number" min="1" class="w-20 bg-abyss-950 border border-purple-400/50 rounded-lg px-2 py-1 text-xs font-mono text-center text-starlight-200 focus:outline-none" aria-label="Record value" />
-                </label>
-                <label class="text-[10px] text-purple-200">Points value
-                  <input id="inspectorGlobalPointInput" type="number" min="0" class="w-20 bg-abyss-950 border border-purple-400/50 rounded-lg px-2 py-1 text-xs font-mono text-center text-starlight-200 focus:outline-none" aria-label="Points value" />
-                </label>
-                <button id="inspectorSaveGlobalValuesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">Save Values</button>
-                <button id="inspectorClearValueOverridesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-abyss-800 hover:bg-abyss-700 text-xs font-bold cursor-pointer">Use Game Defaults</button>
+              </label>
+              <label class="text-[10px] text-purple-200">Points value
+                <input id="inspectorGlobalPointInput" type="number" min="0" class="w-20 bg-abyss-950 border border-purple-400/50 rounded-lg px-2 py-1 text-xs font-mono text-center text-starlight-200 focus:outline-none" aria-label="Points value" />
+              </label>
+              <button id="inspectorSaveGlobalValuesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">Save Values</button>
+              <button id="inspectorClearValueOverridesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-abyss-800 hover:bg-abyss-700 text-xs font-bold cursor-pointer">Use Game Defaults</button>
             </div>
           </div>
+
           <div id="inspectorFormatPointCostBox" class="bg-purple-950/30 border border-purple-500/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-                <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Custom Format Point Cost (<span id="inspectorFormatName">Ouroboros</span>)</div>
-                <div class="text-[11px] text-slate-300">Set a format-specific value outside Ouroboros.</div>
+              <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Custom Format Point Cost (<span id="inspectorFormatName">Ouroboros</span>)</div>
+              <div class="text-[11px] text-slate-300">Set a format-specific value outside Ouroboros.</div>
             </div>
             <div class="flex items-center gap-1.5">
-                <input id="inspectorPointInput" type="number" min="0" max="500" class="w-16 bg-abyss-950 border border-purple-400/50 rounded-lg px-2 py-1 text-xs font-mono text-center text-starlight-200 focus:outline-none" />
-                <button id="inspectorSavePointBtn" type="button" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">Set Pts</button>
+              <input id="inspectorPointInput" type="number" min="0" max="500" class="w-16 bg-abyss-950 border border-purple-400/50 rounded-lg px-2 py-1 text-xs font-mono text-center text-starlight-200 focus:outline-none" />
+              <button id="inspectorSavePointBtn" type="button" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">Set Pts</button>
             </div>
           </div>
+
           <div class="bg-rose-950/25 border border-rose-500/30 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="text-[10px] uppercase tracking-wider text-rose-200 font-bold">Manual Card Ban (<span id="inspectorBanFormatName">Ouroboros</span>)</div>
@@ -1173,25 +1210,19 @@
             </div>
             <button id="inspectorBanToggleBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">Ban Card</button>
           </div>
-
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL 2: BULK DECKLIST IMPORTER                                        -->
-  <!-- ===================================================================== -->
-  <div id="bulkImportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-    <div class="bg-abyss-900 border border-abyss-600 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl">
-      <div class="flex items-center justify-between px-5 py-3.5 border-b border-abyss-700 bg-abyss-950/70">
-        <div>
-          <h3 class="font-display text-lg font-bold text-starlight-50">Bulk Cross-Game Importer</h3>
-          <p class="text-xs text-slate-300">Optional quantity and game code; lines without a quantity default to 1.</p>
-        </div>
-        <button id="closeBulkImportBtn" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-abyss-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+  <!-- =================================================================== -->
+  <!-- MODAL: BULK IMPORT                                                  -->
+  <!-- =================================================================== -->
+  <div id="bulkImportModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-abyss-900 border border-abyss-600 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-abyss-700 flex items-center justify-between">
+        <h3 class="font-display text-base font-bold text-starlight-100">Bulk Import Multi-Game Decklist</h3>
+        <button id="closeBulkImportBtn" type="button" class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
       </div>
 
       <div class="p-5 space-y-4 max-h-[85vh] overflow-y-auto">
@@ -1241,16 +1272,14 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL 3: BACKUP / EXPORT / RESTORE                                    -->
-  <!-- ===================================================================== -->
-  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-    <div class="bg-abyss-900 border border-abyss-600 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl">
-      <div class="flex items-center justify-between px-5 py-3.5 border-b border-abyss-700 bg-abyss-950/70">
-        <h3 class="font-display text-lg font-bold text-starlight-50">Export, Share &amp; Full Studio Backup</h3>
-        <button id="closeExportModalBtn" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-abyss-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+  <!-- =================================================================== -->
+  <!-- MODAL: EXPORT / RESTORE                                             -->
+  <!-- =================================================================== -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-abyss-900 border border-abyss-600 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-abyss-700 flex items-center justify-between">
+        <h3 class="font-display text-base font-bold text-starlight-100">Export / Restore ECG Studio</h3>
+        <button id="closeExportModalBtn" type="button" class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
       </div>
 
       <div class="p-5 space-y-4">
@@ -1282,26 +1311,24 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL 4: CUSTOM DIALOG                                                -->
-  <!-- ===================================================================== -->
-  <div id="customDialogModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-    <div class="bg-abyss-900 border border-abyss-600 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
-      <h3 id="dialogTitle" class="font-display text-lg font-bold text-starlight-50">Confirm</h3>
-      <p id="dialogMessage" class="text-xs text-slate-300 leading-relaxed hidden"></p>
-      <input id="dialogInput" type="text" class="w-full bg-abyss-950 border border-abyss-600 focus:border-starlight-300 rounded-xl px-3 py-2 text-sm text-starlight-50 focus:outline-none" />
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="dialogCancelBtn" class="px-4 py-2 rounded-xl bg-abyss-800 hover:bg-abyss-700 text-starlight-100 text-xs font-semibold cursor-pointer">Cancel</button>
-        <button id="dialogConfirmBtn" class="px-4 py-2 rounded-xl bg-starlight-300 hover:bg-starlight-200 text-abyss-950 text-xs font-bold cursor-pointer">Confirm</button>
+  <!-- =================================================================== -->
+  <!-- MODAL: CUSTOM DIALOG                                                -->
+  <!-- =================================================================== -->
+  <div id="customDialogModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md bg-abyss-900 border border-abyss-600 rounded-2xl shadow-2xl p-5 space-y-4">
+      <h3 id="dialogTitle" class="font-display text-base font-bold text-starlight-100">Confirm</h3>
+      <p id="dialogMessage" class="hidden text-xs text-slate-300 leading-relaxed"></p>
+      <input id="dialogInput" type="text" class="hidden w-full bg-abyss-950 border border-abyss-600 focus:border-starlight-300 rounded-xl px-3 py-2 text-xs text-starlight-50 focus:outline-none" />
+      <div class="flex items-center justify-end gap-2">
+        <button id="dialogCancelBtn" type="button" class="px-4 py-2 rounded-xl bg-abyss-800 hover:bg-abyss-700 text-starlight-100 text-xs font-semibold cursor-pointer">Cancel</button>
+        <button id="dialogConfirmBtn" type="button" class="px-4 py-2 rounded-xl bg-starlight-300 hover:bg-starlight-200 text-abyss-950 text-xs font-bold cursor-pointer">Confirm</button>
       </div>
     </div>
   </div>
 
-  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[1] flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- ===================================================================== -->
-  <!-- FIREBASE MODULAR SDK (AUTH + CLOUD FIRESTORE) + ECLECTICA ENGINE      -->
-  <!-- ===================================================================== -->
-  <script type="module" src="js/bootstrap.js"></script>
+  <script type="module" src="./js/bootstrap.js"></script>
 </body>
 </html>
