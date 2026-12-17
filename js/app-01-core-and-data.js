@@ -1,4 +1,5 @@
 'use strict';
+
 const {
   initializeApp,
   getAuth,
@@ -194,9 +195,26 @@ function getDeckZoneCards(deck, zone = state.activeDeckZone) {
   return (deck?.cards || []).filter(card => getCardZone(card) === zone);
 }
 
-function normalizeOrientationTokenList(list) {
+function normalizeOrientationSelectionList(list) {
   if (!Array.isArray(list)) return [];
-  return Array.from(new Set(list.map(item => String(item || '').trim()).filter(Boolean)));
+  const seen = new Set();
+  const out = [];
+  list.forEach(item => {
+    if (typeof item === 'string' && item.trim()) {
+      const key = item.trim();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(key);
+      }
+    } else if (item && typeof item.key === 'string' && item.key.trim()) {
+      const key = item.key.trim();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(key);
+      }
+    }
+  });
+  return out;
 }
 
 function normalizeDeck(deck) {
@@ -211,20 +229,20 @@ function normalizeDeck(deck) {
   const savedSampleFeatureIds = Array.isArray(deck.sampleFeatureCardIds)
     ? deck.sampleFeatureCardIds
     : (Array.isArray(deck.featuredCardIds) ? deck.featuredCardIds : []);
-  const primaryOrientations = normalizeOrientationTokenList(deck.primaryOrientations);
+  const primaryOrientations = normalizeOrientationSelectionList(deck.primaryOrientations);
   const primarySet = new Set(primaryOrientations);
-  const secondaryOrientations = normalizeOrientationTokenList(deck.secondaryOrientations)
-    .filter(token => !primarySet.has(token));
+  const secondaryOrientations = normalizeOrientationSelectionList(deck.secondaryOrientations)
+    .filter(key => !primarySet.has(key));
   return {
     ...deckData,
     cards,
+    primaryOrientations,
+    secondaryOrientations,
     folderIds: Array.from(new Set(
       Array.isArray(deck.folderIds)
         ? deck.folderIds.filter(id => typeof id === 'string')
         : (typeof legacyFolderId === 'string' && legacyFolderId ? [legacyFolderId] : [])
     )),
-    primaryOrientations,
-    secondaryOrientations,
     exemplarFeatureId,
     sampleFeatureCardIds: savedSampleFeatureIds
       .filter(key => key !== exemplarFeatureId && validFeatureKeys.has(key))
@@ -391,505 +409,683 @@ const SUPPORTED_GAME_COUNT = ALL_SUPPORTED_GAMES.filter(game => game.id !== 'CUS
 const HOME_FAN_CARD_COUNT = Math.max(0, SUPPORTED_GAME_COUNT - 1);
 
 // =========================================================================
-// 2. ORIENTATION PARTICULARITIES, METRONS, & ACCESSIBILITY ENGINE
+// 2. ORIENTATIONS, EFFECT-GESTALTS, & METRON ARCHITECTURE (ALL 15 GAMES)
 // =========================================================================
-const GAME_ORIENTATION_PARTICULARITIES = {
+const EFFECT_GESTALT_AXES = [
+  'EG_Combatant_Removal',
+  'EG_NonCombatant_Removal',
+  'EG_Direct_Damage',
+  'EG_Negation_Control',
+  'EG_Draw_Selection',
+  'EG_Tutoring',
+  'EG_Metron_Acceleration',
+  'EG_Recursion',
+  'EG_Tempo_Displacement',
+  'EG_Hand_Archive_Disruption',
+  'EG_Tax_Restriction',
+  'EG_Stat_Modification',
+  'EG_Token_Generation',
+  'EG_Vitality_Protection'
+];
+
+// Each microcosmic orientation carries its <Normalized (N), Deviational (D), Orthogonal (O)>
+// signature across the 14 Effect-Gestalt axes derived from ECG Game-Inventory.
+function buildMorphSig(nAxes = [], dAxes = []) {
+  const sig = {};
+  const nSet = new Set(nAxes);
+  const dSet = new Set(dAxes);
+  EFFECT_GESTALT_AXES.forEach(axis => {
+    if (nSet.has(axis)) sig[axis] = 'N';
+    else if (dSet.has(axis)) sig[axis] = 'D';
+    else sig[axis] = 'O';
+  });
+  return sig;
+}
+
+const SUPPORTED_GAME_ORIENTATION_SPECS = {
   MTG: {
     gameId: 'MTG',
-    title: 'Magic: The Gathering',
-    orientations: ['White', 'Blue', 'Black', 'Red', 'Green', 'Colorless'],
+    orientationSystemName: '5 Colors (+ Colorless)',
+    usesMetrons: true,
     particularizesMetrons: true,
-    hasNonisometronicInclusion: false,
-    hasIsometronicPayment: true,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Open deckbuilding in Ouroboros (color identity applies only if a format/effect specifies it).',
-    isometronicRule: 'Particularized Mana (WUBRG + Colorless); colored pips require matching or encapsulating metrons.',
-    ambimetronicRule: 'None by default.',
-    notes: 'Lands are Terrain metron-producers; mana rocks/dorks are permanent non-Terrain producers; rituals/Treasures are temporary producers.'
+    hypermetronicMode: 'format_dependent',
+    nativeTaxSummary: 'No native surcharge in Ouroboros; Commander-style color identity is format-dependent.',
+    particularitiesSummary: '5 Colors (White, Blue, Black, Red, Green) + Colorless. Particularized mana metrons (WUBRG + C).',
+    orientations: [
+      { name: 'White', code: 'W', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Tutoring', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption']) },
+      { name: 'Blue', code: 'U', sig: buildMorphSig(['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation']) },
+      { name: 'Black', code: 'B', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Tutoring', 'EG_Recursion', 'EG_Hand_Archive_Disruption'], ['EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation', 'EG_Vitality_Protection']) },
+      { name: 'Red', code: 'R', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Metron_Acceleration', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Vitality_Protection']) },
+      { name: 'Green', code: 'G', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Stat_Modification', 'EG_Token_Generation', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Recursion', 'EG_Tempo_Displacement']) },
+      { name: 'Colorless', code: 'C', sig: buildMorphSig(['EG_Metron_Acceleration'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Stat_Modification']) }
+    ]
   },
   YGO: {
     gameId: 'YGO',
-    title: 'Yu-Gi-Oh!',
-    orientations: ['DARK', 'LIGHT', 'EARTH', 'WATER', 'FIRE', 'WIND', 'DIVINE'],
+    orientationSystemName: '6 Attributes (+ DIVINE) × Monster Types',
+    usesMetrons: false,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: false,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Open deckbuilding globally; archetype/summon locks exist only on specific card text.',
-    isometronicRule: 'Non-metron economy; no metron-payment requirements.',
-    ambimetronicRule: 'None.',
-    notes: 'Orientations derive from Attributes (DARK, LIGHT, EARTH, WATER, FIRE, WIND, DIVINE) and Types.'
+    hypermetronicMode: 'open',
+    nativeTaxSummary: 'Non-metron economy; open deckbuilding globally (archetype/summon locks exist only on card text).',
+    particularitiesSummary: 'Attributes: DARK, LIGHT, EARTH, WATER, FIRE, WIND, DIVINE. Uses Special Summon / Tribute economy instead of metrons.',
+    orientations: [
+      { name: 'DARK', code: 'DARK', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Token_Generation'], ['EG_Tempo_Displacement', 'EG_Stat_Modification', 'EG_Vitality_Protection']) },
+      { name: 'LIGHT', code: 'LIGHT', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Tutoring', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Stat_Modification', 'EG_Token_Generation']) },
+      { name: 'EARTH', code: 'EARTH', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Tutoring', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Direct_Damage', 'EG_Recursion', 'EG_Vitality_Protection']) },
+      { name: 'WATER', code: 'WATER', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption'], ['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation', 'EG_Vitality_Protection']) },
+      { name: 'FIRE', code: 'FIRE', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Tutoring'], ['EG_Negation_Control', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation']) },
+      { name: 'WIND', code: 'WIND', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Tutoring', 'EG_Tempo_Displacement'], ['EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation']) }
+    ]
   },
   PKM: {
     gameId: 'PKM',
-    title: 'Pokémon TCG',
-    orientations: ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal', 'Fairy', 'Dragon', 'Colorless'],
+    orientationSystemName: '11 Energy / Pokémon Types',
+    usesMetrons: true,
     particularizesMetrons: true,
-    hasNonisometronicInclusion: false,
-    hasIsometronicPayment: true,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Open deckbuilding globally.',
-    isometronicRule: 'Particularized Energy metrons; attack costs require matching Energy types or Colorless.',
-    ambimetronicRule: 'None.',
-    notes: 'Basic/Special Energy cards function as metron-producers.'
+    hypermetronicMode: 'open',
+    nativeTaxSummary: 'Open deckbuilding; Energy metrons are particularized by type (Colorless costs accept any Energy).',
+    particularitiesSummary: 'Grass, Fire, Water, Lightning, Psychic, Fighting, Darkness, Metal, Fairy, Dragon, Colorless.',
+    orientations: [
+      { name: 'Grass', code: 'G', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Vitality_Protection'], ['EG_Draw_Selection', 'EG_Tempo_Displacement', 'EG_Tax_Restriction', 'EG_Stat_Modification']) },
+      { name: 'Fire', code: 'R', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Metron_Acceleration'], ['EG_Recursion', 'EG_Stat_Modification']) },
+      { name: 'Water', code: 'W', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Tempo_Displacement', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Tutoring', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction']) },
+      { name: 'Lightning', code: 'L', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Metron_Acceleration', 'EG_Tempo_Displacement'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection']) },
+      { name: 'Psychic', code: 'P', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Tax_Restriction'], ['EG_Vitality_Protection']) },
+      { name: 'Fighting', code: 'F', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Stat_Modification'], ['EG_NonCombatant_Removal', 'EG_Metron_Acceleration']) },
+      { name: 'Darkness', code: 'D', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction'], ['EG_Direct_Damage', 'EG_Tempo_Displacement']) },
+      { name: 'Metal', code: 'M', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Metron_Acceleration', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_NonCombatant_Removal', 'EG_Tutoring', 'EG_Recursion']) },
+      { name: 'Dragon', code: 'N', sig: buildMorphSig(['EG_Combatant_Removal'], ['EG_Direct_Damage', 'EG_Metron_Acceleration']) },
+      { name: 'Colorless', code: 'C', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Tutoring'], ['EG_Hand_Archive_Disruption', 'EG_Vitality_Protection']) }
+    ]
   },
   HS: {
     gameId: 'HS',
-    title: 'Hearthstone',
-    orientations: ['Death Knight', 'Demon Hunter', 'Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior', 'Neutral'],
+    orientationSystemName: '11 Hero Classes (+ Neutral)',
+    usesMetrons: true,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Hard-nonisometronic Hero Class (+ Death Knight Rune axes) Archive inclusion lock.',
-    isometronicRule: 'Unparticularized Mana Crystals; any valid metrons can pay costs once included.',
-    ambimetronicRule: 'None.',
-    notes: 'Unparticularized metron-producers from HS can pay particularized costs if Archive orientations encapsulate them.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard-hypermetronic Class restriction in native HS; unparticularized Mana Crystals.',
+    particularitiesSummary: 'Death Knight, Demon Hunter, Druid, Hunter, Mage, Paladin, Priest, Rogue, Shaman, Warlock, Warrior, Neutral.',
+    orientations: [
+      { name: 'Death Knight', code: 'DK', sig: buildMorphSig(['EG_Recursion', 'EG_Token_Generation', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Tempo_Displacement']) },
+      { name: 'Demon Hunter', code: 'DH', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Token_Generation'], ['EG_Combatant_Removal', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction']) },
+      { name: 'Druid', code: 'DRU', sig: buildMorphSig(['EG_Metron_Acceleration', 'EG_Stat_Modification', 'EG_Token_Generation', 'EG_Vitality_Protection'], ['EG_Draw_Selection', 'EG_Hand_Archive_Disruption']) },
+      { name: 'Hunter', code: 'HUN', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Tutoring', 'EG_Stat_Modification'], ['EG_Negation_Control', 'EG_Token_Generation']) },
+      { name: 'Mage', code: 'MAG', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tempo_Displacement', 'EG_Tax_Restriction'], ['EG_Tutoring', 'EG_Metron_Acceleration']) },
+      { name: 'Paladin', code: 'PAL', sig: buildMorphSig(['EG_Tutoring', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_Negation_Control', 'EG_Recursion']) },
+      { name: 'Priest', code: 'PRI', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Tutoring', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Hand_Archive_Disruption']) },
+      { name: 'Rogue', code: 'ROG', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption'], ['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Tutoring', 'EG_Stat_Modification']) },
+      { name: 'Shaman', code: 'SHA', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Tempo_Displacement', 'EG_Token_Generation'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection']) },
+      { name: 'Warlock', code: 'WARL', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Recursion', 'EG_Hand_Archive_Disruption'], ['EG_Metron_Acceleration', 'EG_Token_Generation', 'EG_Vitality_Protection']) },
+      { name: 'Warrior', code: 'WARR', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Tutoring', 'EG_Stat_Modification', 'EG_Vitality_Protection'], []) },
+      { name: 'Neutral', code: 'NEU', sig: buildMorphSig(['EG_NonCombatant_Removal'], ['EG_Draw_Selection', 'EG_Stat_Modification', 'EG_Vitality_Protection']) }
+    ]
   },
   SWU: {
     gameId: 'SWU',
-    title: 'Star Wars: Unlimited',
-    orientations: ['Heroism', 'Villainy', 'Vigilance', 'Command', 'Aggression', 'Cunning', 'Neutral'],
+    orientationSystemName: '6 Aspects (Dualistic + Non-Dualistic)',
+    usesMetrons: true,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: false,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: true,
-    nonisometronicRule: 'Soft/ambimetronic Leader + Base Aspect matching; cards outside selected Aspects remain includable.',
-    isometronicRule: 'Unparticularized Resource metrons.',
-    ambimetronicRule: 'Ambimetronic Aspect Penalty: +2 metrons per unpermitted Aspect on a card.',
-    notes: 'Dualistic Aspects (Heroism, Villainy) and Non-Dualistic Aspects (Vigilance, Command, Aggression, Cunning).'
+    hypermetronicMode: 'soft',
+    nativeTaxSummary: 'Ambimetronic Aspects: +2 resource penalty per unpermitted Aspect on a card.',
+    particularitiesSummary: 'Dualistic: Heroism, Villainy. Non-Dualistic: Vigilance, Command, Aggression, Cunning. Unparticularized resources.',
+    orientations: [
+      { name: 'Vigilance', code: 'VIG', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Stat_Modification', 'EG_Token_Generation']) },
+      { name: 'Command', code: 'CMD', sig: buildMorphSig(['EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Combatant_Removal', 'EG_Negation_Control', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Vitality_Protection']) },
+      { name: 'Aggression', code: 'AGG', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Stat_Modification'], ['EG_Draw_Selection', 'EG_Tempo_Displacement', 'EG_Token_Generation']) },
+      { name: 'Cunning', code: 'CUN', sig: buildMorphSig(['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Stat_Modification']) },
+      { name: 'Heroism', code: 'HER', sig: buildMorphSig(['EG_Tutoring', 'EG_Stat_Modification', 'EG_Token_Generation', 'EG_Vitality_Protection'], ['EG_Draw_Selection', 'EG_Recursion']) },
+      { name: 'Villainy', code: 'VIL', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Token_Generation'], ['EG_Combatant_Removal', 'EG_Metron_Acceleration']) }
+    ]
   },
   CHAOTIC: {
     gameId: 'CHAOTIC',
-    title: 'Chaotic TCG',
-    orientations: ['OverWorld', 'UnderWorld', 'Mipedian', 'Danian', 'Fire', 'Air', 'Earth', 'Water', 'Generic'],
-    particularizesMetrons: true,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: true,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Tribe-loyalty rules (mixed Tribes penalize/disable Loyal abilities).',
-    isometronicRule: 'Element-gated Attack checks and Tribe-matched Mugic counter costs.',
-    ambimetronicRule: 'None.',
-    notes: 'Record value is TBHL (To-be-handled later). Mugic counters and Elemental stats govern ability access.'
+    orientationSystemName: '4 Tribes × 4 Elements',
+    usesMetrons: true,
+    particularizesMetrons: false,
+    hypermetronicMode: 'soft',
+    nativeTaxSummary: 'Tribe-loyalty penalties on mixed Tribes; Element-gated Attack/Mugic checks.',
+    particularitiesSummary: 'Tribes: OverWorld, UnderWorld, Mipedian, Danian. Elements: Fire, Air, Earth, Water.',
+    orientations: [
+      { name: 'OverWorld', code: 'OW', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Recursion', 'EG_Tempo_Displacement']) },
+      { name: 'UnderWorld', code: 'UW', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Stat_Modification'], ['EG_Negation_Control', 'EG_Metron_Acceleration', 'EG_Tax_Restriction']) },
+      { name: 'Mipedian', code: 'MIP', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Tempo_Displacement', 'EG_Stat_Modification'], ['EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring']) },
+      { name: 'Danian', code: 'DAN', sig: buildMorphSig(['EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Stat_Modification'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Hand_Archive_Disruption', 'EG_Vitality_Protection']) },
+      { name: 'Fire', code: 'FIRE', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Stat_Modification'], []) },
+      { name: 'Air', code: 'AIR', sig: buildMorphSig(['EG_Tempo_Displacement', 'EG_Stat_Modification'], ['EG_Direct_Damage', 'EG_Draw_Selection']) },
+      { name: 'Earth', code: 'EARTH', sig: buildMorphSig(['EG_Stat_Modification'], ['EG_Vitality_Protection']) },
+      { name: 'Water', code: 'WATER', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Tempo_Displacement']) }
+    ]
   },
   GWENT: {
     gameId: 'GWENT',
-    title: 'Gwent',
-    orientations: ['Northern Realms', 'Nilfgaard', 'Monsters', 'Scoia\'tael', 'Skellige', 'Syndicate', 'Neutral'],
+    orientationSystemName: '6 Factions (+ Neutral)',
+    usesMetrons: false,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Hard-nonisometronic Faction Archive lock (1 Faction + Neutral) with Provision budget.',
-    isometronicRule: 'Syndicate Coins/Profit/Hoard act as faction-specific resource economy; otherwise non-metron.',
-    ambimetronicRule: 'None.',
-    notes: 'Factions define strict inclusion boundaries.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard Faction deck lock (1 Faction + Neutral) with Provision budget; Syndicate uses Coins.',
+    particularitiesSummary: 'Northern Realms, Nilfgaard, Monsters, Scoia\'tael, Skellige, Syndicate, Neutral.',
+    orientations: [
+      { name: 'Northern Realms', code: 'NR', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Stat_Modification', 'EG_Token_Generation', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_Metron_Acceleration']) },
+      { name: 'Nilfgaard', code: 'NG', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction'], ['EG_Direct_Damage', 'EG_Recursion', 'EG_Stat_Modification', 'EG_Token_Generation']) },
+      { name: 'Monsters', code: 'MO', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Recursion', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Tempo_Displacement', 'EG_Vitality_Protection']) },
+      { name: 'Scoia\'tael', code: 'ST', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Vitality_Protection']) },
+      { name: 'Skellige', code: 'SK', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Recursion', 'EG_Vitality_Protection'], ['EG_Tutoring', 'EG_Hand_Archive_Disruption', 'EG_Stat_Modification', 'EG_Token_Generation']) },
+      { name: 'Syndicate', code: 'SY', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Metron_Acceleration', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Tax_Restriction']) }
+    ]
   },
   LOR: {
     gameId: 'LOR',
-    title: 'Disney Lorcana',
-    orientations: ['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel'],
+    orientationSystemName: '6 Inks',
+    usesMetrons: true,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Hard-nonisometronic 2-Ink maximum Archive inclusion restriction.',
-    isometronicRule: 'Unparticularized Inkwell metrons.',
-    ambimetronicRule: 'None.',
-    notes: 'Inkable cards function as Inkwell Terrain/permanent metron-producers.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard 2-Ink maximum deckbuilding restriction; unparticularized Inkwell metrons.',
+    particularitiesSummary: 'Amber, Amethyst, Emerald, Ruby, Sapphire, Steel.',
+    orientations: [
+      { name: 'Amber', code: 'AMB', sig: buildMorphSig(['EG_Tutoring', 'EG_Recursion', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Metron_Acceleration', 'EG_Tax_Restriction']) },
+      { name: 'Amethyst', code: 'AME', sig: buildMorphSig(['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Tax_Restriction'], ['EG_Combatant_Removal', 'EG_Tutoring', 'EG_Stat_Modification', 'EG_Vitality_Protection']) },
+      { name: 'Emerald', code: 'EME', sig: buildMorphSig(['EG_Negation_Control', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Recursion', 'EG_Stat_Modification']) },
+      { name: 'Ruby', code: 'RUB', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Stat_Modification'], ['EG_Direct_Damage', 'EG_Tempo_Displacement']) },
+      { name: 'Sapphire', code: 'SAP', sig: buildMorphSig(['EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Draw_Selection']) },
+      { name: 'Steel', code: 'STL', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Hand_Archive_Disruption']) }
+    ]
   },
   ANR: {
     gameId: 'ANR',
-    title: 'Android: Netrunner',
-    orientations: ['Haas-Bioroid', 'Jinteki', 'NBN', 'Weyland Consortium', 'Anarch', 'Criminal', 'Shaper', 'Neutral'],
+    orientationSystemName: '7 Factions (+ Mini-Factions)',
+    usesMetrons: true,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: true,
-    nonisometronicRule: 'Hard-nonisometronic Identity Faction lock (Corp vs. Runner) with Influence budget for cross-faction splashing.',
-    isometronicRule: 'Unparticularized Credits.',
-    ambimetronicRule: 'Influence pips act as Archive-level splash cost.',
-    notes: 'Strict asymmetric Corp/Runner separation.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard Identity faction lock with Influence budget for cross-faction splashing.',
+    particularitiesSummary: 'Corp: Haas-Bioroid, Jinteki, NBN, Weyland. Runner: Anarch, Criminal, Shaper (+ Mini-factions).',
+    orientations: [
+      { name: 'Haas-Bioroid', code: 'HB', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Tempo_Displacement', 'EG_Stat_Modification']) },
+      { name: 'Jinteki', code: 'JIN', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption'], ['EG_Vitality_Protection']) },
+      { name: 'NBN', code: 'NBN', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Tempo_Displacement', 'EG_Tax_Restriction'], ['EG_Negation_Control', 'EG_Tutoring', 'EG_Metron_Acceleration']) },
+      { name: 'Weyland Consortium', code: 'WEY', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Tax_Restriction', 'EG_Stat_Modification'], ['EG_Hand_Archive_Disruption']) },
+      { name: 'Anarch', code: 'ANA', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Stat_Modification'], ['EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Metron_Acceleration']) },
+      { name: 'Criminal', code: 'CRI', sig: buildMorphSig(['EG_Metron_Acceleration', 'EG_Tempo_Displacement'], ['EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection']) },
+      { name: 'Shaper', code: 'SHA', sig: buildMorphSig(['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Recursion']) }
+    ]
   },
   FAB: {
     gameId: 'FAB',
-    title: 'Flesh and Blood',
-    orientations: ['Warrior', 'Brute', 'Guardian', 'Ninja', 'Mechanologist', 'Ranger', 'Runeblade', 'Wizard', 'Illusionist', 'Assassin', 'Merchant', 'Bard', 'Shapeshifter', 'Adjudicator', 'Light', 'Shadow', 'Earth', 'Ice', 'Lightning', 'Draconic', 'Royal', 'Mystic', 'Generic'],
+    orientationSystemName: 'Classes + Talents + 3-Color Pitch',
+    usesMetrons: true,
     particularizesMetrons: true,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: true,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Hard-nonisometronic Hero Class and Talent Archive lock.',
-    isometronicRule: '3-color Pitch (Red=1, Yellow=2, Blue=3) metron segmentation.',
-    ambimetronicRule: 'None.',
-    notes: 'Class + Talent govern inclusion; Pitch values provide temporary metrons.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard Hero Class/Talent lock + 3-color Pitch (Red=1, Yellow=2, Blue=3) metron segmentation.',
+    particularitiesSummary: 'Classes (Warrior, Brute, Guardian, Ninja, Mechanologist, Ranger, Runeblade, Wizard, Illusionist, Assassin, Merchant) + Talents (Light, Shadow, Earth, Ice, Lightning).',
+    orientations: [
+      { name: 'Warrior', code: 'WAR', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Stat_Modification'], ['EG_Tutoring']) },
+      { name: 'Brute', code: 'BRU', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Stat_Modification'], ['EG_NonCombatant_Removal']) },
+      { name: 'Guardian', code: 'GUA', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Vitality_Protection'], ['EG_Negation_Control']) },
+      { name: 'Ninja', code: 'NIN', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Tempo_Displacement', 'EG_Stat_Modification'], []) },
+      { name: 'Mechanologist', code: 'MEC', sig: buildMorphSig(['EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Token_Generation'], ['EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Recursion']) },
+      { name: 'Ranger', code: 'RAN', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Tutoring', 'EG_Stat_Modification'], ['EG_Direct_Damage']) },
+      { name: 'Runeblade', code: 'RUN', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Tutoring', 'EG_Token_Generation'], ['EG_Combatant_Removal', 'EG_Metron_Acceleration', 'EG_Stat_Modification']) },
+      { name: 'Wizard', code: 'WIZ', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Negation_Control'], ['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Metron_Acceleration']) },
+      { name: 'Illusionist', code: 'ILL', sig: buildMorphSig(['EG_Negation_Control', 'EG_Recursion', 'EG_Token_Generation', 'EG_Vitality_Protection'], ['EG_Tutoring', 'EG_Stat_Modification']) },
+      { name: 'Assassin', code: 'ASS', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Hand_Archive_Disruption'], ['EG_Tempo_Displacement', 'EG_Tax_Restriction']) },
+      { name: 'Light Talent', code: 'LGT', sig: buildMorphSig(['EG_Tax_Restriction', 'EG_Vitality_Protection'], []) },
+      { name: 'Shadow Talent', code: 'SHD', sig: buildMorphSig(['EG_Recursion', 'EG_Hand_Archive_Disruption'], ['EG_Direct_Damage']) },
+      { name: 'Ice Talent', code: 'ICE', sig: buildMorphSig(['EG_Negation_Control', 'EG_Tempo_Displacement', 'EG_Tax_Restriction'], ['EG_Hand_Archive_Disruption']) }
+    ]
   },
   AHC: {
     gameId: 'AHC',
-    title: 'Arkham Horror LCG',
-    orientations: ['Guardian', 'Seeker', 'Rogue', 'Mystic', 'Survivor', 'Neutral'],
+    orientationSystemName: '5 Investigator Classes (+ Neutral)',
+    usesMetrons: true,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Hard-nonisometronic Investigator deckbuilding rules (primary class + secondary/trait/level allowances).',
-    isometronicRule: 'Unparticularized Resources.',
-    ambimetronicRule: 'None.',
-    notes: 'Investigator identity determines permitted Classes.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard Investigator class + secondary/level/trait deckbuilding restrictions.',
+    particularitiesSummary: 'Guardian, Seeker, Rogue, Mystic, Survivor, Neutral. Unparticularized Resource tokens.',
+    orientations: [
+      { name: 'Guardian', code: 'GUA', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Tutoring', 'EG_Metron_Acceleration']) },
+      { name: 'Seeker', code: 'SEE', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Stat_Modification'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Vitality_Protection']) },
+      { name: 'Rogue', code: 'ROG', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Tempo_Displacement', 'EG_Stat_Modification'], ['EG_Direct_Damage', 'EG_Tutoring']) },
+      { name: 'Mystic', code: 'MYS', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Vitality_Protection'], ['EG_Draw_Selection', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Stat_Modification']) },
+      { name: 'Survivor', code: 'SUR', sig: buildMorphSig(['EG_Recursion', 'EG_Tempo_Displacement', 'EG_Stat_Modification'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Tax_Restriction', 'EG_Vitality_Protection']) }
+    ]
   },
   LOTR: {
     gameId: 'LOTR',
-    title: 'Lord of the Rings LCG',
-    orientations: ['Leadership', 'Tactics', 'Spirit', 'Lore', 'Neutral', 'Baggins', 'Fellowship'],
+    orientationSystemName: '4 Spheres (+ Neutral)',
+    usesMetrons: true,
     particularizesMetrons: true,
-    hasNonisometronicInclusion: false,
-    hasIsometronicPayment: true,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Open inclusion across Spheres.',
-    isometronicRule: 'Isometronic Hero-Sphere gating: in-game resource payment requires a Hero matching the card\'s Sphere.',
-    ambimetronicRule: 'None.',
-    notes: 'Heroes act as particularized permanent non-Terrain metron-producers.'
+    hypermetronicMode: 'hero_sphere',
+    nativeTaxSummary: 'Particularized by Hero Sphere: in-game payment requires a matching Hero unless smoothed.',
+    particularitiesSummary: 'Leadership, Tactics, Spirit, Lore (+ Neutral).',
+    orientations: [
+      { name: 'Leadership', code: 'LEAD', sig: buildMorphSig(['EG_Metron_Acceleration', 'EG_Recursion', 'EG_Stat_Modification'], ['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Vitality_Protection']) },
+      { name: 'Tactics', code: 'TAC', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Tutoring', 'EG_Tax_Restriction', 'EG_Stat_Modification'], ['EG_NonCombatant_Removal', 'EG_Tempo_Displacement', 'EG_Vitality_Protection']) },
+      { name: 'Spirit', code: 'SPI', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction']) },
+      { name: 'Lore', code: 'LOR', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_Negation_Control', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Stat_Modification']) }
+    ]
   },
   MC: {
     gameId: 'MC',
-    title: 'Marvel Champions LCG',
-    orientations: ['Aggression', 'Justice', 'Leadership', 'Protection', 'Basic'],
+    orientationSystemName: '4 Aspects (+ Basic / Hero)',
+    usesMetrons: true,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Hard-nonisometronic Hero Identity + 1 Aspect Archive restriction.',
-    isometronicRule: 'Unparticularized card-discard resource metrons (Physical, Mental, Energy, Wild icons).',
-    ambimetronicRule: 'None.',
-    notes: 'Hero signature cards are locked to their Hero.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard Hero Identity + 1 Aspect deckbuilding restriction; unparticularized card-discard resources.',
+    particularitiesSummary: 'Aggression, Justice, Leadership, Protection (+ Basic).',
+    orientations: [
+      { name: 'Aggression', code: 'AGG', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Stat_Modification'], ['EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Recursion', 'EG_Tempo_Displacement']) },
+      { name: 'Justice', code: 'JUS', sig: buildMorphSig(['EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Stat_Modification'], ['EG_Combatant_Removal', 'EG_Negation_Control', 'EG_Metron_Acceleration', 'EG_Recursion']) },
+      { name: 'Leadership', code: 'LEA', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Stat_Modification'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Tax_Restriction', 'EG_Vitality_Protection']) },
+      { name: 'Protection', code: 'PRO', sig: buildMorphSig(['EG_Negation_Control', 'EG_Tempo_Displacement', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Hand_Archive_Disruption']) }
+    ]
   },
   CONQUEST: {
     gameId: 'CONQUEST',
-    title: 'Warhammer 40,000: Conquest',
-    orientations: ['Space Marines', 'Astra Militarum', 'Orks', 'Chaos', 'Dark Eldar', 'Eldar', 'Tau', 'Tyranids', 'Necrons', 'Neutral'],
+    orientationSystemName: '7 Factions (Allied Wheel)',
+    usesMetrons: true,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Hard-nonisometronic Warlord Faction + Allied Wheel adjacency restriction (Tyranids/Necrons cannot ally).',
-    isometronicRule: 'Unparticularized Resources.',
-    ambimetronicRule: 'None.',
-    notes: 'Warlords live natively in the Cornerboard.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard Warlord Faction + Allied Wheel wheel-adjacency restriction.',
+    particularitiesSummary: 'Space Marines, Astra Militarum, Orks, Chaos, Dark Eldar, Eldar, Tau (+ Tyranids/Necrons).',
+    orientations: [
+      { name: 'Space Marines', code: 'SM', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Tutoring', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Recursion', 'EG_Tax_Restriction']) },
+      { name: 'Astra Militarum', code: 'AM', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Combatant_Removal', 'EG_Tutoring', 'EG_Vitality_Protection']) },
+      { name: 'Orks', code: 'ORK', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Stat_Modification', 'EG_Token_Generation'], []) },
+      { name: 'Chaos', code: 'CHA', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Token_Generation'], ['EG_Metron_Acceleration', 'EG_Stat_Modification']) },
+      { name: 'Dark Eldar', code: 'DE', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Negation_Control', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction'], ['EG_Draw_Selection', 'EG_Token_Generation']) },
+      { name: 'Eldar', code: 'ELD', sig: buildMorphSig(['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Tempo_Displacement', 'EG_Tax_Restriction'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Tutoring', 'EG_Hand_Archive_Disruption', 'EG_Stat_Modification', 'EG_Vitality_Protection']) },
+      { name: 'Tau', code: 'TAU', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Tutoring', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Tempo_Displacement']) }
+    ]
   },
   WARPFORGE: {
     gameId: 'WARPFORGE',
-    title: 'Warhammer 40,000: Warpforge',
-    orientations: ['Ultramarines', 'Goff Orks', 'Black Legion', 'Saim-Hann Eldar', 'Hive Fleet Leviathan', 'Sautekh Dynasty', 'T\'au Empire', 'Adepta Sororitas', 'Astra Militarum', 'Genestealer Cults'],
+    orientationSystemName: 'Warlord Factions',
+    usesMetrons: true,
     particularizesMetrons: false,
-    hasNonisometronicInclusion: true,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false,
-    nonisometronicRule: 'Hard-nonisometronic Warlord Faction lock.',
-    isometronicRule: 'Unparticularized Energy metrons.',
-    ambimetronicRule: 'None.',
-    notes: 'Warlords live natively in the Cornerboard.'
+    hypermetronicMode: 'hard',
+    nativeTaxSummary: 'Hard Warlord Faction lock; unparticularized Energy metrons.',
+    particularitiesSummary: 'Ultramarines, Goff Orks, Black Legion, Saim-Hann Eldar, Hive Fleet Leviathan, Sautekh Dynasty, T\'au Empire, Adepta Sororitas, Astra Militarum, Genestealer Cults.',
+    orientations: [
+      { name: 'Ultramarines', code: 'UM', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Tutoring', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection']) },
+      { name: 'Goff Orks', code: 'ORK', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Tempo_Displacement']) },
+      { name: 'Black Legion', code: 'BL', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Recursion', 'EG_Hand_Archive_Disruption'], ['EG_Stat_Modification']) },
+      { name: 'Saim-Hann Eldar', code: 'ELD', sig: buildMorphSig(['EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tempo_Displacement'], ['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Hand_Archive_Disruption']) },
+      { name: 'Hive Fleet Leviathan', code: 'TYR', sig: buildMorphSig(['EG_Metron_Acceleration', 'EG_Recursion', 'EG_Stat_Modification', 'EG_Token_Generation'], ['EG_Combatant_Removal']) },
+      { name: 'Sautekh Dynasty', code: 'NEC', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Vitality_Protection'], ['EG_NonCombatant_Removal', 'EG_Draw_Selection', 'EG_Token_Generation']) },
+      { name: 'T\'au Empire', code: 'TAU', sig: buildMorphSig(['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Token_Generation'], ['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Metron_Acceleration', 'EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection']) },
+      { name: 'Adepta Sororitas', code: 'AS', sig: buildMorphSig(['EG_Tax_Restriction', 'EG_Stat_Modification', 'EG_Vitality_Protection'], ['EG_Recursion']) },
+      { name: 'Astra Militarum', code: 'AM', sig: buildMorphSig(['EG_Metron_Acceleration', 'EG_Token_Generation'], ['EG_Tutoring']) },
+      { name: 'Genestealer Cults', code: 'GSC', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption'], []) }
+    ]
   }
 };
 
-function createDefaultOrientationMetronSettings() {
-  return {
-    encapsulations: {},
-    crossTypeTransferenceRules: [],
-    games: JSON.parse(JSON.stringify(GAME_ORIENTATION_PARTICULARITIES))
-  };
-}
-
-function getEffectiveOrientationMetronSettings() {
-  const defaults = createDefaultOrientationMetronSettings();
-  const custom = state.orientationMetronSettings;
-  if (!custom || typeof custom !== 'object' || Array.isArray(custom)) return defaults;
-  return {
-    encapsulations: custom.encapsulations && typeof custom.encapsulations === 'object' ? custom.encapsulations : defaults.encapsulations,
-    crossTypeTransferenceRules: Array.isArray(custom.crossTypeTransferenceRules) ? custom.crossTypeTransferenceRules : defaults.crossTypeTransferenceRules,
-    games: {
-      ...defaults.games,
-      ...(custom.games && typeof custom.games === 'object' ? custom.games : {})
-    }
-  };
-}
-
-function makeOrientationToken(gameId, orientationName) {
-  return `${String(gameId || 'CUSTOM').toUpperCase()}::${String(orientationName || '').trim()}`;
-}
-
-function parseOrientationToken(token) {
-  const raw = String(token || '');
-  const sep = raw.indexOf('::');
-  if (sep < 0) return { gameId: 'CUSTOM', name: raw, token: raw };
-  return {
-    gameId: raw.slice(0, sep),
-    name: raw.slice(sep + 2),
-    token: raw
-  };
-}
-
-function getAllSupportedOrientations() {
-  const settings = getEffectiveOrientationMetronSettings();
+function getAllCanonicalOrientations() {
   const list = [];
-  Object.entries(settings.games).forEach(([gameId, spec]) => {
-    (spec.orientations || []).forEach(name => {
+  Object.values(SUPPORTED_GAME_ORIENTATION_SPECS).forEach(spec => {
+    spec.orientations.forEach(ori => {
       list.push({
-        token: makeOrientationToken(gameId, name),
-        gameId,
-        gameTitle: spec.title || gameId,
-        name
+        key: `${spec.gameId}::${ori.name}`,
+        gameId: spec.gameId,
+        name: ori.name,
+        code: ori.code,
+        sig: ori.sig,
+        particularizesMetrons: spec.particularizesMetrons,
+        usesMetrons: spec.usesMetrons,
+        hypermetronicMode: spec.hypermetronicMode
       });
     });
   });
   return list;
 }
 
-function inferCardOrientationsForGame(card) {
-  const gameId = String(card?.sourceGame || 'CUSTOM').toUpperCase();
-  const spec = getEffectiveOrientationMetronSettings().games[gameId];
-  if (!spec || !Array.isArray(spec.orientations)) return [];
-  const haystack = `${card.colorText || ''} ${card.typeLine || ''} ${card.faction || ''} ${card.army || ''} ${card.statsText || ''}`.toLowerCase();
+const CANONICAL_ORIENTATION_BY_KEY = new Map(
+  getAllCanonicalOrientations().map(item => [item.key, item])
+);
+
+function buildDefaultOrientationMetronSettings() {
+  const games = {};
+  Object.values(SUPPORTED_GAME_ORIENTATION_SPECS).forEach(spec => {
+    games[spec.gameId] = {
+      particularizesMetrons: spec.particularizesMetrons,
+      usesMetrons: spec.usesMetrons,
+      hypermetronicMode: spec.hypermetronicMode,
+      nativeTaxSummary: spec.nativeTaxSummary,
+      orientations: spec.orientations.map(o => o.name)
+    };
+  });
+  return {
+    version: 1,
+    ouroborosEnforcesHypermetronicLocks: false,
+    allowCrossGameEncapsulation: true,
+    games
+  };
+}
+
+// Effect-Gestalts (immutable theoretical bundles) vs In-Game Effects (mutable/separable in play)
+function createEffectGestalt(card, explicitGestalts = null) {
+  const rules = String(card?.rulesText || '');
+  const inferred = Array.isArray(explicitGestalts) && explicitGestalts.length > 0
+    ? explicitGestalts
+    : rules.split(/[.\n;]+/).map(s => s.trim()).filter(Boolean);
+  return Object.freeze({
+    cardId: card?.id || '',
+    sourceGame: card?.sourceGame || 'CUSTOM',
+    gestalts: Object.freeze([...inferred]),
+    immutable: true
+  });
+}
+
+function deriveInGameEffects(effectGestalt, runtimeMutations = {}) {
+  const baseEffects = Array.isArray(effectGestalt?.gestalts) ? [...effectGestalt.gestalts] : [];
+  const added = Array.isArray(runtimeMutations.addedEffects) ? runtimeMutations.addedEffects : [];
+  const removed = new Set(Array.isArray(runtimeMutations.removedEffects) ? runtimeMutations.removedEffects : []);
+  return {
+    cardId: effectGestalt?.cardId || '',
+    effects: [...baseEffects.filter(e => !removed.has(e)), ...added],
+    mutable: true
+  };
+}
+
+// Arbitrary k-orientation union: \bigcup_{i=1}^{k} O_{X_i}
+function computeUnionMorphology(orientationKeys = []) {
+  const rank = { O: 0, D: 1, N: 2 };
+  const unionSig = {};
+  EFFECT_GESTALT_AXES.forEach(axis => { unionSig[axis] = 'O'; });
+
+  const resolved = normalizeOrientationSelectionList(orientationKeys)
+    .map(key => CANONICAL_ORIENTATION_BY_KEY.get(key))
+    .filter(Boolean);
+
+  resolved.forEach(ori => {
+    EFFECT_GESTALT_AXES.forEach(axis => {
+      const val = ori.sig?.[axis] || 'O';
+      if (rank[val] > rank[unionSig[axis]]) unionSig[axis] = val;
+    });
+  });
+
+  return {
+    keys: resolved.map(r => r.key),
+    orientations: resolved,
+    sig: unionSig
+  };
+}
+
+// Asymmetric encapsulation (O_A <=_morph o_1):
+// Covering union encapsulates target if for every axis where target is N -> union is N,
+// and where target is D -> union is N or D.
+function encapsulatesMorphology(coveringSig, targetSig) {
+  if (!coveringSig || !targetSig) return false;
+  for (const axis of EFFECT_GESTALT_AXES) {
+    const t = targetSig[axis] || 'O';
+    const c = coveringSig[axis] || 'O';
+    if (t === 'N' && c !== 'N') return false;
+    if (t === 'D' && c === 'O') return false;
+  }
+  return true;
+}
+
+function compareOrientationSets(unionKeys, targetKey) {
+  const union = computeUnionMorphology(unionKeys);
+  const target = CANONICAL_ORIENTATION_BY_KEY.get(targetKey);
+  if (!target || union.orientations.length === 0) return 'incomparable';
+
+  const unionCoversTarget = encapsulatesMorphology(union.sig, target.sig);
+  const targetCoversUnion = encapsulatesMorphology(target.sig, union.sig);
+
+  if (unionCoversTarget && targetCoversUnion) return 'selfsameset';
+  if (unionCoversTarget) return 'superset';
+  if (targetCoversUnion) return 'subset';
+  return 'incomparable';
+}
+
+function evaluateOrientationUnionAccessibility(selectedKeys = []) {
+  const union = computeUnionMorphology(selectedKeys);
+  const all = getAllCanonicalOrientations();
+  const accessible = [];
+  const subsetOfTarget = [];
+  const incomparable = [];
+
+  all.forEach(target => {
+    const relation = compareOrientationSets(union.keys, target.key);
+    const entry = { ...target, relation };
+    if (relation === 'selfsameset' || relation === 'superset') accessible.push(entry);
+    else if (relation === 'subset') subsetOfTarget.push(entry);
+    else incomparable.push(entry);
+  });
+
+  return {
+    union,
+    accessible,
+    subsetOfTarget,
+    incomparable
+  };
+}
+
+function resolveCardOrientationKeys(card) {
+  if (!card) return [];
+  const game = String(card.sourceGame || 'CUSTOM').toUpperCase();
+  const spec = SUPPORTED_GAME_ORIENTATION_SPECS[game];
+  if (!spec) return [];
+  const hay = `${card.colorText || ''} ${card.typeLine || ''} ${card.faction || ''} ${card.army || ''}`.toLowerCase();
   const matched = [];
   spec.orientations.forEach(ori => {
-    const lowerOri = ori.toLowerCase();
-    if (lowerOri === 'neutral' || lowerOri === 'generic' || lowerOri === 'basic' || lowerOri === 'colorless') return;
-    if (haystack.includes(lowerOri)) matched.push(makeOrientationToken(gameId, ori));
+    const lowerName = ori.name.toLowerCase();
+    if (hay.includes(lowerName)) {
+      matched.push(`${game}::${ori.name}`);
+    }
   });
-  if (gameId === 'MTG') {
-    const costMatch = String(card.statsText || '').match(/\{([WUBRGC])\}/g) || [];
-    const symMap = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' };
-    costMatch.forEach(sym => {
-      const code = sym.replace(/[{}]/g, '');
-      if (symMap[code]) matched.push(makeOrientationToken('MTG', symMap[code]));
-    });
-  }
   return Array.from(new Set(matched));
 }
 
-function classifyMetronProducer(card) {
-  const rules = String(card?.rulesText || '').toLowerCase();
-  const typeLine = String(card?.typeLine || '').toLowerCase();
-  const category = String(card?.category || '');
-  const gameId = String(card?.sourceGame || 'CUSTOM').toUpperCase();
+function extractCardMetametronicProfile(card) {
+  if (!card) {
+    return {
+      isometronic: [],
+      nonisometronic: [],
+      ambimetronic: [],
+      costedAbilityOrientations: [],
+      isMetronProducer: false,
+      producerKind: 'none',
+      producibleOrientations: []
+    };
+  }
+  const game = String(card.sourceGame || 'CUSTOM').toUpperCase();
+  const spec = SUPPORTED_GAME_ORIENTATION_SPECS[game];
+  const cardOrientations = resolveCardOrientationKeys(card);
+  const rules = String(card.rulesText || '');
+  const lowerRules = rules.toLowerCase();
+  const lowerType = String(card.typeLine || '').toLowerCase();
 
-  const isTerrain = category === 'Land / Location' ||
-    /\b(land|basic|planet|location)\b/i.test(typeLine) ||
-    (gameId === 'SWU' && /\bbase\b/i.test(typeLine));
+  const isometronic = [];
+  const nonisometronic = [];
+  const ambimetronic = [];
 
-  const producesManaOrResource =
-    isTerrain ||
-    /\badd\s+(\{[wubrgc0-9]+\}|one mana|mana|energy|resource|credit|coin)/i.test(rules) ||
-    /\bgain\s+\d+\s+(mana|crystal|resource|credit|coin)/i.test(rules) ||
-    /\b(treasure|lotus|ritual|mana crystal|inkwell|provide.*energy)\b/i.test(`${card?.name || ''} ${rules}`) ||
-    (gameId === 'FAB' && /\b(red|yellow|blue)\b/i.test(card?.colorText || '')) ||
-    (gameId === 'LOTR' && /\bhero\b/i.test(typeLine));
-
-  if (!producesManaOrResource) {
-    return { isProducer: false, kind: null, producedOrientations: [] };
+  if (game === 'MTG') {
+    const manaText = String(card.statsText || '').split('·') || '';
+    const pipMap = { W: 'MTG::White', U: 'MTG::Blue', B: 'MTG::Black', R: 'MTG::Red', G: 'MTG::Green', C: 'MTG::Colorless' };
+    Object.entries(pipMap).forEach(([sym, key]) => {
+      if (manaText.includes(`{${sym}}`)) isometronic.push(key);
+    });
+    const abilityPips = [];
+    Object.entries(pipMap).forEach(([sym, key]) => {
+      if (rules.includes(`{${sym}}`)) abilityPips.push(key);
+    });
+    cardOrientations.forEach(key => {
+      if (!isometronic.includes(key)) nonisometronic.push(key);
+    });
+    abilityPips.forEach(key => {
+      if (!nonisometronic.includes(key) && !isometronic.includes(key)) nonisometronic.push(key);
+    });
+  } else if (game === 'SWU') {
+    cardOrientations.forEach(key => ambimetronic.push(key));
+  } else if (game === 'PKM' || game === 'LOTR') {
+    cardOrientations.forEach(key => isometronic.push(key));
+  } else if (game === 'FAB') {
+    cardOrientations.forEach(key => nonisometronic.push(key));
+    if (/\\(red\\)|\\(yellow\\)|\\(blue\\)/i.test(card.name || '')) {
+      isometronic.push(...cardOrientations);
+    }
+  } else if (spec) {
+    if (spec.hypermetronicMode !== 'open') {
+      nonisometronic.push(...cardOrientations);
+    }
   }
 
-  let kind = 'permanentNonTerrain';
-  if (isTerrain) {
-    kind = 'terrain';
-  } else if (
-    category === 'Spell / Action' ||
-    category === 'Reaction / Trap' ||
-    /\b(instant|sorcery|event|stratagem|spell|until end of turn|sacrifice.*add|treasure)\b/i.test(`${typeLine} ${rules}`) ||
-    gameId === 'FAB'
-  ) {
-    kind = 'temporary';
-  }
-
-  let producedOrientations = inferCardOrientationsForGame(card);
-  if (producedOrientations.length === 0 && /\bany color\b|\bany type\b|\bany aspect\b/i.test(rules)) {
-    producedOrientations = ['ANY_ORIENTATION'];
-  }
-  return { isProducer: true, kind, producedOrientations };
-}
-
-function extractCardAccessibilityRequirements(card) {
-  const gameId = String(card?.sourceGame || 'CUSTOM').toUpperCase();
-  const settings = getEffectiveOrientationMetronSettings();
-  const spec = settings.games[gameId] || {
-    particularizesMetrons: false,
-    hasNonisometronicInclusion: false,
-    hasIsometronicPayment: false,
-    hasAmbimetronicTaxes: false
-  };
-  const orientations = inferCardOrientationsForGame(card);
-  const explicitNoniso = Array.isArray(card?.nonisometronicRequirements) ? card.nonisometronicRequirements : null;
-  const explicitIso = Array.isArray(card?.isometronicRequirements) ? card.isometronicRequirements : null;
-  const explicitAmbi = Array.isArray(card?.ambimetronicRequirements) ? card.ambimetronicRequirements : null;
-
-  const nonisometronic = explicitNoniso || (spec.hasNonisometronicInclusion ? orientations : []);
-  const isometronic = explicitIso || (spec.hasIsometronicPayment ? orientations : []);
-  const ambimetronic = explicitAmbi || (spec.hasAmbimetronicTaxes ? orientations : []);
-  const producer = classifyMetronProducer(card);
-
-  return {
-    gameId,
-    nonisometronic,
-    isometronic,
-    ambimetronic,
-    hasCostedAbility: Boolean(
-      isometronic.length > 0 ||
-      ambimetronic.length > 0 ||
-      /\{[WUBRGC]\}\s*:|pay\s+\d+|cost/i.test(String(card?.rulesText || ''))
-    ),
-    metronProducer: producer,
-    allowsCrossTypeTransference: /\b(spend|use|count).*(isometronic|nonisometronic|as though)\b/i.test(String(card?.rulesText || ''))
-  };
-}
-
-function orientationSatisfiesRequirement(selectedTokens, reqToken, settings) {
-  if (selectedTokens.includes(reqToken)) return true;
-  const enc = settings.encapsulations || {};
-  return selectedTokens.some(sel => Array.isArray(enc[sel]) && enc[sel].includes(reqToken));
-}
-
-function evaluateCardInclusionAndPlayability(card, selection = { primary: [], secondary: [] }, settings = getEffectiveOrientationMetronSettings()) {
-  const reqs = extractCardAccessibilityRequirements(card);
-  const selectedAll = Array.from(new Set([...(selection.primary || []), ...(selection.secondary || [])]));
-
-  // Inclusion (Nonisometronic): Archive must meet all nonisometronic requirements
-  const missingNonisometronic = reqs.nonisometronic.filter(req => !orientationSatisfiesRequirement(selectedAll, req, settings));
-  const archiveIncludable = missingNonisometronic.length === 0;
-
-  // Ambimetronic (e.g. SWU Aspects): +2 metron tax per unmet requirement
-  const unmetAmbimetronic = reqs.ambimetronic.filter(req => !orientationSatisfiesRequirement(selectedAll, req, settings));
-  const ambimetronicSurcharge = reqs.gameId === 'SWU' ? unmetAmbimetronic.length * 2 : unmetAmbimetronic.length;
-
-  // Playability / Cost Payment (Both Nonisometronic and Isometronic must be met independently unless explicit transference)
-  const missingIsometronic = reqs.isometronic.filter(req => !orientationSatisfiesRequirement(selectedAll, req, settings));
-  const currentlyPlayable = archiveIncludable && missingIsometronic.length === 0;
-
-  return {
-    ...reqs,
-    archiveIncludable,
-    currentlyPlayable,
-    missingNonisometronic,
-    missingIsometronic,
-    unmetAmbimetronic,
-    ambimetronicSurcharge
-  };
-}
-
-function evaluateDeckOrientationsAndMetrons(deck, scope = 'archive', overrideSelection = null) {
-  const settings = getEffectiveOrientationMetronSettings();
-  const primary = normalizeOrientationTokenList(overrideSelection?.primary ?? deck?.primaryOrientations);
-  const secondary = normalizeOrientationTokenList(overrideSelection?.secondary ?? deck?.secondaryOrientations)
-    .filter(tok => !primary.includes(tok));
-  const selectedAll = Array.from(new Set([...primary, ...secondary]));
-
-  const allDeckCards = deck?.cards || [];
-  const scopeCards = scope === 'archive'
-    ? allDeckCards.filter(card => ARCHIVE_ZONE_IDS.has(getCardZone(card)))
-    : allDeckCards.filter(card => getCardZone(card) === scope);
-
-  const mainboardCards = allDeckCards.filter(card => getCardZone(card) === 'main');
-
-  // Readout 1: Unselected orientations with costed abilities in the evaluated scope
-  const unselectedCostedSet = new Set();
-  // Readout 2 & 3: Selected isometronic & ambimetronic requirements available/met
-  const selectedIsoStatus = {};
-  const selectedAmbiStatus = {};
-  selectedAll.forEach(tok => {
-    selectedIsoStatus[tok] = { requiredCount: 0, satisfiedCount: 0 };
-    selectedAmbiStatus[tok] = { requiredCount: 0, metCount: 0 };
-  });
-
-  const nonIncludableCards = [];
-  const unplayableCards = [];
-
-  scopeCards.forEach(card => {
-    const qty = Math.max(1, Math.ceil(Number(card.quantity) || 1));
-    const evalRes = evaluateCardInclusionAndPlayability(card, { primary, secondary }, settings);
-    if (!evalRes.archiveIncludable) nonIncludableCards.push({ card, missing: evalRes.missingNonisometronic });
-    if (!evalRes.currentlyPlayable) unplayableCards.push({ card, missingIso: evalRes.missingIsometronic, missingNoniso: evalRes.missingNonisometronic });
-
-    const allCardOris = Array.from(new Set([...evalRes.isometronic, ...evalRes.ambimetronic]));
-    if (evalRes.hasCostedAbility) {
-      allCardOris.forEach(tok => {
-        if (!orientationSatisfiesRequirement(selectedAll, tok, settings)) {
-          unselectedCostedSet.add(tok);
+  // Costed abilities in rules text (e.g., "{W}:", "{B}:")
+  const costedAbilityOrientations = [];
+  if (game === 'MTG') {
+    const costLines = rules.split('\n').filter(line => line.includes(':'));
+    const pipMap = { W: 'MTG::White', U: 'MTG::Blue', B: 'MTG::Black', R: 'MTG::Red', G: 'MTG::Green', C: 'MTG::Colorless' };
+    costLines.forEach(line => {
+      const costSide = line.split(':') || '';
+      Object.entries(pipMap).forEach(([sym, key]) => {
+        if (costSide.includes(`{${sym}}`) && !costedAbilityOrientations.includes(key)) {
+          costedAbilityOrientations.push(key);
         }
       });
+    });
+  }
+
+  // Metron Producer classification for Mainboard metrics #4–#7
+  const isTerrain = lowerType.includes('land') || lowerType.includes('location') || lowerType.includes('base') || lowerType.includes('resource') || lowerType.includes('terrain');
+  const isTemporary = !isTerrain && (
+    lowerType.includes('instant') ||
+    lowerType.includes('sorcery') ||
+    lowerType.includes('event') ||
+    lowerType.includes('action') ||
+    /sacrifice\s+[^.:]*:\s*add\b|treasure|ritual/i.test(rules)
+  );
+  const producesMetrons = isTerrain ||
+    /\badd\s+\{[wubrgc]\}|\badd\s+one\s+mana\b|\badd\s+\d*\s*mana\b|\bgain\s+\d*\s*resource|\bcreate\s+[^.]*treasure|\bgenerate\s+\d*\s*(energy|resource|coin)/i.test(lowerRules);
+
+  let producerKind = 'none';
+  if (producesMetrons) {
+    if (isTerrain) producerKind = 'terrain';
+    else if (isTemporary) producerKind = 'temporary';
+    else producerKind = 'permanent_non_terrain';
+  }
+
+  const producibleOrientations = [];
+  if (producesMetrons) {
+    if (/mana of any color|any type|any aspect/i.test(lowerRules)) {
+      SUPPORTED_GAME_ORIENTATION_SPECS.MTG.orientations.forEach(o => producibleOrientations.push(`MTG::${o.name}`));
+    } else {
+      cardOrientations.forEach(key => producibleOrientations.push(key));
+      if (game === 'MTG') {
+        if (/plains/i.test(lowerType) || /\{W\}/.test(rules)) producibleOrientations.push('MTG::White');
+        if (/island/i.test(lowerType) || /\{U\}/.test(rules)) producibleOrientations.push('MTG::Blue');
+        if (/swamp/i.test(lowerType) || /\{B\}/.test(rules)) producibleOrientations.push('MTG::Black');
+        if (/mountain/i.test(lowerType) || /\{R\}/.test(rules)) producibleOrientations.push('MTG::Red');
+        if (/forest/i.test(lowerType) || /\{G\}/.test(rules)) producibleOrientations.push('MTG::Green');
+      }
     }
-
-    evalRes.isometronic.forEach(req => {
-      if (selectedIsoStatus[req]) {
-        selectedIsoStatus[req].requiredCount += qty;
-        if (orientationSatisfiesRequirement(selectedAll, req, settings)) selectedIsoStatus[req].satisfiedCount += qty;
-      }
-    });
-    evalRes.ambimetronic.forEach(req => {
-      if (selectedAmbiStatus[req]) {
-        selectedAmbiStatus[req].requiredCount += qty;
-        if (orientationSatisfiesRequirement(selectedAll, req, settings)) selectedAmbiStatus[req].metCount += qty;
-      }
-    });
-  });
-
-  // Readouts 4, 5, 6, 7: Proportions of Mainboard metron-producers
-  let totalProducers = 0;
-  let terrainProducers = 0;
-  let temporaryProducers = 0;
-  let permNonTerrainProducers = 0;
-
-  const initPropMap = () => Object.fromEntries(selectedAll.map(tok => [tok, 0]));
-  const allMatches = initPropMap();
-  const terrainMatches = initPropMap();
-  const tempMatches = initPropMap();
-  const permNonTerrainMatches = initPropMap();
-
-  mainboardCards.forEach(card => {
-    const qty = Math.max(1, Math.ceil(Number(card.quantity) || 1));
-    const reqs = extractCardAccessibilityRequirements(card);
-    if (!reqs.metronProducer.isProducer) return;
-
-    const kind = reqs.metronProducer.kind;
-    totalProducers += qty;
-    if (kind === 'terrain') terrainProducers += qty;
-    else if (kind === 'temporary') temporaryProducers += qty;
-    else if (kind === 'permanentNonTerrain') permNonTerrainProducers += qty;
-
-    const produced = reqs.metronProducer.producedOrientations;
-    const isAny = produced.includes('ANY_ORIENTATION');
-
-    selectedAll.forEach(selTok => {
-      const canProduce = isAny || produced.some(p => orientationSatisfiesRequirement([p], selTok, settings));
-      if (!canProduce) return;
-      allMatches[selTok] += qty;
-      if (kind === 'terrain') terrainMatches[selTok] += qty;
-      else if (kind === 'temporary') tempMatches[selTok] += qty;
-      else if (kind === 'permanentNonTerrain') permNonTerrainMatches[selTok] += qty;
-    });
-  });
-
-  const formatProportion = (num, den) => den > 0
-    ? { count: num, total: den, ratio: Number((num / den).toFixed(3)), percent: Math.round((num / den) * 100) }
-    : { count: 0, total: 0, ratio: 0, percent: 0 };
+  }
 
   return {
-    scope,
+    isometronic: Array.from(new Set(isometronic)),
+    nonisometronic: Array.from(new Set(nonisometronic)),
+    ambimetronic: Array.from(new Set(ambimetronic)),
+    costedAbilityOrientations: Array.from(new Set(costedAbilityOrientations)),
+    isMetronProducer: producesMetrons,
+    producerKind,
+    producibleOrientations: Array.from(new Set(producibleOrientations))
+  };
+}
+
+function getDeckSelectedOrientations(deck) {
+  const primary = normalizeOrientationSelectionList(deck?.primaryOrientations);
+  const secondary = normalizeOrientationSelectionList(deck?.secondaryOrientations)
+    .filter(k => !primary.includes(k));
+  return {
     primary,
     secondary,
-    selectedAll,
-    nonIncludableCards,
-    unplayableCards,
-    readout1_unselectedCosted: Array.from(unselectedCostedSet),
-    readout2_selectedIsometronic: selectedIsoStatus,
-    readout3_selectedAmbimetronic: selectedAmbiStatus,
-    readout4_allProducers: Object.fromEntries(selectedAll.map(t => [t, formatProportion(allMatches[t], totalProducers)])),
-    readout5_terrainProducers: Object.fromEntries(selectedAll.map(t => [t, formatProportion(terrainMatches[t], terrainProducers)])),
-    readout6_temporaryProducers: Object.fromEntries(selectedAll.map(t => [t, formatProportion(tempMatches[t], temporaryProducers)])),
-    readout7_permNonTerrainProducers: Object.fromEntries(selectedAll.map(t => [t, formatProportion(permNonTerrainMatches[t], permNonTerrainProducers)])),
-    totals: {
-      totalProducers,
-      terrainProducers,
-      temporaryProducers,
-      permNonTerrainProducers
+    all: [...primary, ...secondary]
+  };
+}
+
+// Decoupled Archive inclusion vs. dynamic card playability
+function canIncludeInArchive(card, deck, format = getActiveFormat()) {
+  const enforcesIdentityLock = Boolean(
+    format?.enforceHypermetronicIdentityLock ||
+    (format?.id === 'ouroboros' && state.orientationMetronSettings?.ouroborosEnforcesHypermetronicLocks)
+  );
+  if (!enforcesIdentityLock) {
+    return { allowed: true, reasons: [] };
+  }
+  const { all: selectedKeys } = getDeckSelectedOrientations(deck);
+  if (selectedKeys.length === 0) return { allowed: true, reasons: [] };
+
+  const profile = extractCardMetametronicProfile(card);
+  const access = evaluateOrientationUnionAccessibility(selectedKeys);
+  const accessibleSet = new Set(access.accessible.map(o => o.key));
+  const reasons = [];
+
+  profile.nonisometronic.forEach(reqKey => {
+    if (!accessibleSet.has(reqKey)) {
+      reasons.push(`Hypermetronic permission missing for ${reqKey}.`);
     }
+  });
+  return { allowed: reasons.length === 0, reasons };
+}
+
+function canPlayCardAtTime(card, activeContext = {}) {
+  const availableOrientations = normalizeOrientationSelectionList(activeContext.availableOrientations || []);
+  const hypermetronicPermissions = normalizeOrientationSelectionList(
+    activeContext.hypermetronicPermissions || availableOrientations
+  );
+  const hasUnparticularizedMetronSource = Boolean(activeContext.hasUnparticularizedMetronSource);
+  const allowTransference = Boolean(activeContext.allowIsometronicNonisometronicTransference);
+  const availableMetrons = Number(activeContext.availableMetrons ?? 0);
+
+  const isoAccess = evaluateOrientationUnionAccessibility(availableOrientations);
+  const hyperAccess = evaluateOrientationUnionAccessibility(hypermetronicPermissions);
+  const isoAccessibleSet = new Set(isoAccess.accessible.map(o => o.key));
+  const hyperAccessibleSet = new Set(hyperAccess.accessible.map(o => o.key));
+
+  const profile = extractCardMetametronicProfile(card);
+  const reasons = [];
+
+  // Axiomatic non-transference: nonisometronic checked against hypermetronic permissions
+  // unless an explicit card effect permits transference.
+  const nonIsoPool = allowTransference
+    ? new Set([...hyperAccessibleSet, ...isoAccessibleSet])
+    : hyperAccessibleSet;
+  profile.nonisometronic.forEach(reqKey => {
+    if (!nonIsoPool.has(reqKey)) {
+      reasons.push(`Missing nonisometronic permission: ${reqKey}`);
+    }
+  });
+
+  // Particularized vs. unparticularized metron payment check:
+  // Unparticularized sources (e.g., SWU resource) can pay particularized costs when
+  // the deck's hypermetronic permissions encapsulate the required orientation.
+  profile.isometronic.forEach(reqKey => {
+    const paidByParticularized = isoAccessibleSet.has(reqKey);
+    const paidByUnparticularized = hasUnparticularizedMetronSource && hyperAccessibleSet.has(reqKey);
+    const paidByTransference = allowTransference && hyperAccessibleSet.has(reqKey);
+    if (!paidByParticularized && !paidByUnparticularized && !paidByTransference) {
+      reasons.push(`Missing isometronic metron coverage: ${reqKey}`);
+    }
+  });
+
+  // Ambimetronic native surcharge (e.g., SWU +2 per unpermitted Aspect)
+  let tax = 0;
+  if (card?.sourceGame === 'SWU') {
+    const unpermittedAspects = profile.ambimetronic.filter(reqKey => !hyperAccessibleSet.has(reqKey));
+    tax = unpermittedAspects.length * 2;
+  }
+
+  const totalCost = Math.max(0, Number(card?.numericCost || 0)) + tax;
+  if (availableMetrons < totalCost) {
+    reasons.push(`Insufficient metrons: need ${totalCost} (base ${card?.numericCost || 0}${tax > 0 ? ` + ${tax} tax` : ''}), have ${availableMetrons}.`);
+  }
+
+  return {
+    playable: reasons.length === 0,
+    totalMetronCost: totalCost,
+    nativeTax: tax,
+    reasons
   };
 }
 
@@ -1050,11 +1246,8 @@ const state = {
   lastCloudSyncError: null,
   cloudRecovery: { uid: null, backupAvailable: false, backupDownloaded: false },
   isApplyingCloudSnapshot: false,
-  sharedViewData: null, // populated when ?uid=...&deck=... is opened
+  sharedViewData: null,
   activePage: 'home',
-  activeInfoTab: 'formats',
-  orientationAuditScope: 'archive',
-  testerSelection: { primary: [], secondary: [], gameFilter: 'ALL', scope: 'archive' },
   sidebarMode: 'search',
   selectedSearchGames: new Set(ALL_SUPPORTED_GAMES.map(g => g.id)),
   searchResults: [],
@@ -1063,7 +1256,8 @@ const state = {
   customCardPool: [],
   customCardVersions: {},
   preferredVersions: {},
-  orientationMetronSettings: {},
+  orientationMetronSettings: buildDefaultOrientationMetronSettings(),
+  orientationTesterSelected: [],
   recordPointConfig: createDefaultRecordPointConfig(),
   theme: readThemePreference(),
   deckVaultFanOrder: {},
@@ -1262,7 +1456,6 @@ async function pushCurrentStateToFirestore(allowUnready = false) {
 
   try {
     const userRef = doc(db, 'users', user.uid);
-    // Keep only the original and selected printing when a card has many versions.
     const compactDecks = JSON.parse(JSON.stringify(state.decks)).map(deck => ({
       ...deck,
       cards: (deck.cards || []).map(c => {
@@ -1406,7 +1599,7 @@ function applyCloudPayloadToState(data) {
       state.decks = data.decks.length > 0 ? data.decks.map(normalizeDeck) : buildInitialDeckslots();
       state.activeDeckId = data.activeDeckId && state.decks.some(d => d.id === data.activeDeckId)
         ? data.activeDeckId
-        : state.decks.id;
+        : state.decks?.id;
     }
     if (Array.isArray(data.deckFolders)) {
       state.deckFolders = normalizeDeckFolders(data.deckFolders);
@@ -1414,7 +1607,7 @@ function applyCloudPayloadToState(data) {
     state.decks = state.decks.map(deck => normalizeDeckFolderMemberships(deck, state.deckFolders));
     if (Array.isArray(data.formats) && data.formats.length > 0) {
       state.formats = data.formats.map(normalizeFormat);
-      state.activeFormatId = data.activeFormatId && data.formats.some(f => f.id === data.activeFormatId)
+      state.activeFormatId = data.activeFormatId && state.formats.some(f => f.id === data.activeFormatId)
         ? data.activeFormatId
         : 'ouroboros';
       state.selectedFormatEditorId = state.activeFormatId;
@@ -1431,7 +1624,7 @@ function applyCloudPayloadToState(data) {
     if (data.preferredVersions && typeof data.preferredVersions === 'object') {
       state.preferredVersions = data.preferredVersions;
     }
-    if (data.orientationMetronSettings && typeof data.orientationMetronSettings === 'object' && !Array.isArray(data.orientationMetronSettings)) {
+    if (data.orientationMetronSettings && typeof data.orientationMetronSettings === 'object' && !Array.isArray(data.orientationMetronSettings) && Object.keys(data.orientationMetronSettings).length > 0) {
       state.orientationMetronSettings = data.orientationMetronSettings;
     }
     if (data.recordPointConfig && typeof data.recordPointConfig === 'object' && !Array.isArray(data.recordPointConfig)) {
@@ -1509,7 +1702,7 @@ async function loadSharedFormatSettings(user) {
       }
     }
     const sharedSettings = sharedData.orientationMetronSettings;
-    if (sharedSettings && typeof sharedSettings === 'object' && !Array.isArray(sharedSettings)) {
+    if (sharedSettings && typeof sharedSettings === 'object' && !Array.isArray(sharedSettings) && Object.keys(sharedSettings).length > 0) {
       state.orientationMetronSettings = sharedSettings;
       saveLocalCacheOnly();
       syncAllViews();
@@ -1622,6 +1815,8 @@ async function publishActiveDeckToCloud() {
     deckName: deck.name,
     formatSnapshot: JSON.parse(JSON.stringify(activeFmt)),
     cards: JSON.parse(JSON.stringify(deck.cards)),
+    primaryOrientations: deck.primaryOrientations || [],
+    secondaryOrientations: deck.secondaryOrientations || [],
     updatedAt: serverTimestamp()
   });
 
@@ -1660,7 +1855,9 @@ async function checkAndLoadSharedDeckFromUrl() {
       ownerName: data.ownerName || 'Eclectica Builder',
       deckName: data.deckName || 'Shared Deck',
       formatSnapshot: data.formatSnapshot || getActiveFormat(),
-      cards: Array.isArray(data.cards) ? data.cards : []
+      cards: Array.isArray(data.cards) ? data.cards : [],
+      primaryOrientations: Array.isArray(data.primaryOrientations) ? data.primaryOrientations : [],
+      secondaryOrientations: Array.isArray(data.secondaryOrientations) ? data.secondaryOrientations : []
     };
 
     document.getElementById('sharedDeckBanner').classList.remove('hidden');
@@ -1678,40 +1875,115 @@ async function checkAndLoadSharedDeckFromUrl() {
   }
 }
 
-// =========================================================================
 Object.assign(window, {
-  initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword,
-  createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail,
-  GoogleAuthProvider, signInWithPopup, signOut, getFirestore, doc, getDoc,
-  setDoc, deleteDoc, deleteField, serverTimestamp, firebaseConfig, firebaseApp,
-  auth, db, googleProvider, STORAGE_DECKS_KEY, CLOUD_STATE_ENCODING,
-  OUROBOROS_MANUAL_POINT_SCALE_VERSION, STORAGE_FORMATS_KEY,
-  STORAGE_ORIENTATION_METRON_KEY, STORAGE_RECORD_POINT_CONFIG_KEY,
-  STORAGE_THEME_KEY, STORAGE_CUSTOM_CARDS_KEY, STORAGE_CUSTOM_CARD_VERSIONS_KEY,
-  STORAGE_PREFERRED_VERSIONS_KEY, STORAGE_BOOKMARKS_KEY, IDB_NAME, IDB_STORE,
-  readUtf8ResponseText, readUtf8ResponseJson, ADMIN_EMAILS, DECK_ZONES,
-  ARCHIVE_ZONE_IDS, DEFAULT_GAME_RECORD_VALUES, createDefaultRecordPointConfig,
-  normalizeRecordPointConfig, migrateOuroborosManualPointValues,
-  readThemePreference, resolveCardRecordValue, resolveCardPointsValue,
-  isAdministrator, publishSharedFormat, publishOrientationMetronSettings,
-  publishRecordPointConfig, getCardZone, getDeckZoneCards, normalizeDeck,
-  normalizeDeckFolder, normalizeDeckFolders, normalizeDeckFolderMemberships,
-  getFeaturedCardKey, getDeckFeatureCard, getDeckSampleFeatureCards,
-  removeDeckFeatureCard, toggleDeckExemplarFeature, toggleDeckSampleFeature,
-  openCardCacheDb, idbGetDataset, idbSetDataset, copyTextSafely,
-  getGameLogoUrl, ALL_SUPPORTED_GAMES, SUPPORTED_GAME_COUNT, HOME_FAN_CARD_COUNT,
-  GAME_ORIENTATION_PARTICULARITIES, createDefaultOrientationMetronSettings,
-  getEffectiveOrientationMetronSettings, makeOrientationToken, parseOrientationToken,
-  getAllSupportedOrientations, inferCardOrientationsForGame,
-  classifyMetronProducer, extractCardAccessibilityRequirements,
-  orientationSatisfiesRequirement, evaluateCardInclusionAndPlayability,
-  evaluateDeckOrientationsAndMetrons, TO_BE_SUPPORTED_SUBCATEGORIES,
-  PROPER_GAMEBREAKERS, state, setCloudSyncIndicator,
-  setCloudRecoveryControlsVisible, applyTheme, encodeCloudState, decodeCloudState,
-  pushCurrentStateToFirestore, downloadCloudProfileBackup,
-  restoreLocalStateToCloud, scheduleCloudSync, applyCloudPayloadToState,
-  formatCloudNetworkError, getDocWithRetry, loadSharedFormatSettings,
-  handleUserSignedIn, handleUserSignedOut, buildShareUrl,
-  publishActiveDeckToCloud, unpublishActiveDeckFromCloud,
+  initializeApp,
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  deleteField,
+  serverTimestamp,
+  firebaseConfig,
+  firebaseApp,
+  auth,
+  db,
+  googleProvider,
+  STORAGE_DECKS_KEY,
+  CLOUD_STATE_ENCODING,
+  OUROBOROS_MANUAL_POINT_SCALE_VERSION,
+  STORAGE_FORMATS_KEY,
+  STORAGE_ORIENTATION_METRON_KEY,
+  STORAGE_RECORD_POINT_CONFIG_KEY,
+  STORAGE_THEME_KEY,
+  STORAGE_CUSTOM_CARDS_KEY,
+  STORAGE_CUSTOM_CARD_VERSIONS_KEY,
+  STORAGE_PREFERRED_VERSIONS_KEY,
+  STORAGE_BOOKMARKS_KEY,
+  IDB_NAME,
+  IDB_STORE,
+  readUtf8ResponseText,
+  readUtf8ResponseJson,
+  ADMIN_EMAILS,
+  DECK_ZONES,
+  ARCHIVE_ZONE_IDS,
+  DEFAULT_GAME_RECORD_VALUES,
+  createDefaultRecordPointConfig,
+  normalizeRecordPointConfig,
+  migrateOuroborosManualPointValues,
+  readThemePreference,
+  resolveCardRecordValue,
+  resolveCardPointsValue,
+  isAdministrator,
+  publishSharedFormat,
+  publishOrientationMetronSettings,
+  publishRecordPointConfig,
+  getCardZone,
+  getDeckZoneCards,
+  normalizeOrientationSelectionList,
+  normalizeDeck,
+  normalizeDeckFolder,
+  normalizeDeckFolders,
+  normalizeDeckFolderMemberships,
+  getFeaturedCardKey,
+  getDeckFeatureCard,
+  getDeckSampleFeatureCards,
+  removeDeckFeatureCard,
+  toggleDeckExemplarFeature,
+  toggleDeckSampleFeature,
+  openCardCacheDb,
+  idbGetDataset,
+  idbSetDataset,
+  copyTextSafely,
+  getGameLogoUrl,
+  ALL_SUPPORTED_GAMES,
+  SUPPORTED_GAME_COUNT,
+  HOME_FAN_CARD_COUNT,
+  EFFECT_GESTALT_AXES,
+  SUPPORTED_GAME_ORIENTATION_SPECS,
+  getAllCanonicalOrientations,
+  CANONICAL_ORIENTATION_BY_KEY,
+  buildDefaultOrientationMetronSettings,
+  createEffectGestalt,
+  deriveInGameEffects,
+  computeUnionMorphology,
+  encapsulatesMorphology,
+  compareOrientationSets,
+  evaluateOrientationUnionAccessibility,
+  resolveCardOrientationKeys,
+  extractCardMetametronicProfile,
+  getDeckSelectedOrientations,
+  canIncludeInArchive,
+  canPlayCardAtTime,
+  TO_BE_SUPPORTED_SUBCATEGORIES,
+  PROPER_GAMEBREAKERS,
+  state,
+  setCloudSyncIndicator,
+  setCloudRecoveryControlsVisible,
+  applyTheme,
+  encodeCloudState,
+  decodeCloudState,
+  pushCurrentStateToFirestore,
+  downloadCloudProfileBackup,
+  restoreLocalStateToCloud,
+  scheduleCloudSync,
+  applyCloudPayloadToState,
+  formatCloudNetworkError,
+  getDocWithRetry,
+  loadSharedFormatSettings,
+  handleUserSignedIn,
+  handleUserSignedOut,
+  buildShareUrl,
+  publishActiveDeckToCloud,
+  unpublishActiveDeckFromCloud,
   checkAndLoadSharedDeckFromUrl
 });
