@@ -1,11 +1,13 @@
 'use strict';
-// 8. PURE GRAPHICAL VECTOR LOGOS FOR HOMEPAGE PERIMETER
+
+// =========================================================================
+// 8. PURE GRAPHICAL VECTOR LOGOS FOR HOMEPAGE PERIMETER & INFORMATION PAGE
 // =========================================================================
 function buildVectorGameLogoSvg(game, idx) {
   const uid = `logo_${game.tag}_${idx}`;
   const c1 = game.c1 || '#fde047';
   const c2 = game.c2 || '#0f1933';
-  const monogram = escapeXml(game.tag.replace(/[^A-Z0-9]/g, '').slice(0, 3));
+  const monogram = escapeXml(String(game.tag || 'ECG').replace(/[^A-Z0-9]/g, '').slice(0, 3));
 
   const iconPaths = {
     ankh: `<circle cx="36" cy="20" r="7" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M36 27v19M25 33h22" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`,
@@ -70,21 +72,228 @@ function renderHomepagePerimeterLogos() {
     </button>
   `;
 
-  document.getElementById('homeLogosTop').innerHTML = topSlice.map((g, i) => buildLogoTile(g, i)).join('');
-  document.getElementById('homeLogosBottom').innerHTML = bottomSlice.map((g, i) => buildLogoTile(g, i + 100)).join('');
-  document.getElementById('homeLogosLeft').innerHTML = leftSlice.map((g, i) => buildLogoTile(g, i + 200)).join('');
-  document.getElementById('homeLogosRight').innerHTML = rightSlice.map((g, i) => buildLogoTile(g, i + 300)).join('');
+  const topEl = document.getElementById('homeLogosTop');
+  const bottomEl = document.getElementById('homeLogosBottom');
+  const leftEl = document.getElementById('homeLogosLeft');
+  const rightEl = document.getElementById('homeLogosRight');
+  if (topEl) topEl.innerHTML = topSlice.map((g, i) => buildLogoTile(g, i)).join('');
+  if (bottomEl) bottomEl.innerHTML = bottomSlice.map((g, i) => buildLogoTile(g, i + 100)).join('');
+  if (leftEl) leftEl.innerHTML = leftSlice.map((g, i) => buildLogoTile(g, i + 200)).join('');
+  if (rightEl) rightEl.innerHTML = rightSlice.map((g, i) => buildLogoTile(g, i + 300)).join('');
 
   document.querySelectorAll('[data-logo-game-name]').forEach(btn => {
     btn.addEventListener('click', () => {
       const name = btn.dataset.logoGameName;
-      switchTopPage('info');
-      if (typeof switchInfoSubtab === 'function') switchInfoSubtab('roadmap');
+      if (typeof switchTopPage === 'function') switchTopPage('information');
+      if (typeof switchInformationSection === 'function') switchInformationSection('toBeSupported');
       const filterInput = document.getElementById('roadmapFilterInput');
       if (filterInput) filterInput.value = name;
-      renderRoadmapPage(name);
+      if (typeof renderRoadmapPage === 'function') renderRoadmapPage(name);
     });
   });
+}
+
+// =========================================================================
+// INFORMATION PAGE: ORIENTATION PARTICULARITIES & TESTER-OBSERVER
+// =========================================================================
+function switchInformationSection(sectionId = 'all') {
+  const sections = {
+    formats: document.getElementById('infoFormatsSection'),
+    orientations: document.getElementById('infoOrientationsParticularitiesSection'),
+    tester: document.getElementById('infoOrientationTesterSection'),
+    toBeSupported: document.getElementById('infoToBeSupportedSection')
+  };
+  const showAll = !sectionId || sectionId === 'all';
+  Object.entries(sections).forEach(([key, el]) => {
+    if (!el) return;
+    el.classList.toggle('hidden', !showAll && key !== sectionId);
+  });
+  document.querySelectorAll('[data-info-tab]').forEach(btn => {
+    const active = btn.dataset.infoTab === sectionId;
+    btn.className = active
+      ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow cursor-pointer'
+      : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 cursor-pointer';
+  });
+  if (!showAll && sections[sectionId]) {
+    sections[sectionId].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function renderSupportedGameOrientationParticularities() {
+  const container = document.getElementById('supportedGameOrientationsList');
+  if (!container) return;
+
+  const gameRules = typeof GAME_ORIENTATION_PARTICULARITIES !== 'undefined' ? GAME_ORIENTATION_PARTICULARITIES : {};
+  const catalog = typeof ORIENTATION_CATALOG !== 'undefined' ? ORIENTATION_CATALOG : [];
+
+  container.innerHTML = ALL_SUPPORTED_GAMES.filter(g => g.id !== 'CUSTOM').map(game => {
+    const rules = gameRules[game.id] || {};
+    const gameOrientations = catalog.filter(o => o.gameId === game.id);
+    const isoLabel = rules.particularizesMetrons ? 'Particularized Metrons' : 'Unparticularized / Non-Metron';
+    const hyperLabel = rules.hypermetronicallyRestricted ? 'Hypermetronically Restricted' : 'Open Inclusion (unless format locks)';
+    const ambiLabel = rules.ambimetronicTaxPerUnpermitted
+      ? `Ambimetronic (+${rules.ambimetronicTaxPerUnpermitted} Metrons per unpermitted)`
+      : 'No Ambimetronic Tax';
+
+    return `
+      <div class="bg-abyss-950 border border-abyss-700 rounded-xl p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-abyss-800 pb-2">
+          <div class="flex items-center gap-2">
+            ${renderGameBadge(game.id, 'px-2 py-0.5 rounded text-[10px] font-mono font-extrabold')}
+            <span class="font-display text-sm font-bold text-starlight-50">${escapeXml(game.fullName)}</span>
+          </div>
+          <div class="flex flex-wrap gap-1 text-[10px] font-mono">
+            <span class="px-2 py-0.5 rounded border ${rules.particularizesMetrons ? 'bg-sky-950/60 border-sky-500/40 text-sky-200' : 'bg-slate-900 border-slate-700 text-slate-300'}">${escapeXml(isoLabel)}</span>
+            <span class="px-2 py-0.5 rounded border ${rules.hypermetronicallyRestricted ? 'bg-purple-950/60 border-purple-500/40 text-purple-200' : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'}">${escapeXml(hyperLabel)}</span>
+            ${rules.ambimetronicTaxPerUnpermitted ? `<span class="px-2 py-0.5 rounded border bg-amber-950/60 border-amber-500/40 text-amber-200">${escapeXml(ambiLabel)}</span>` : ''}
+          </div>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed">${escapeXml(rules.notes || 'Standard microcosmic-to-macrocosmic orientation mapping.')}</p>
+        <div class="flex flex-wrap gap-1.5">
+          ${gameOrientations.length > 0
+            ? gameOrientations.map(o => `
+                <span class="px-2 py-0.5 rounded bg-abyss-900 border border-abyss-700 text-[10px] font-mono text-starlight-100" title="Morphology: N=[${(o.morph?.normalized || []).join(', ')}] D=[${(o.morph?.deviational || []).join(', ')}] O=[${(o.morph?.orthogonal || []).join(', ')}]">
+                  ${escapeXml(o.name)} <span class="text-slate-400">(${escapeXml(o.role || 'orientation')})</span>
+                </span>
+              `).join('')
+            : '<span class="text-[11px] text-slate-400 italic">No fixed microcosmic orientations registered.</span>'}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderOrientationCombinationTesterObserver() {
+  const pickerEl = document.getElementById('orientationTesterCheckboxes');
+  const resultsEl = document.getElementById('orientationTesterResults');
+  if (!pickerEl || !resultsEl) return;
+
+  const catalog = typeof ORIENTATION_CATALOG !== 'undefined' ? ORIENTATION_CATALOG : [];
+  if (!Array.isArray(state.orientationTesterSelectedKeys)) {
+    state.orientationTesterSelectedKeys = [];
+  }
+  const selectedSet = new Set(state.orientationTesterSelectedKeys);
+
+  const byGame = new Map();
+  catalog.forEach(entry => {
+    if (!byGame.has(entry.gameId)) byGame.set(entry.gameId, []);
+    byGame.get(entry.gameId).push(entry);
+  });
+
+  pickerEl.innerHTML = Array.from(byGame.entries()).map(([gameId, entries]) => `
+    <div class="bg-abyss-950 border border-abyss-700 rounded-xl p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        ${renderGameBadge(gameId, 'px-2 py-0.5 rounded text-[10px] font-mono font-extrabold')}
+        <span class="text-[10px] font-mono text-slate-400">${entries.length} orientations</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        ${entries.map(o => {
+          const checked = selectedSet.has(o.key);
+          return `
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-mono cursor-pointer transition ${
+              checked ? 'bg-starlight-300 text-abyss-950 border-starlight-300 font-bold' : 'bg-abyss-900 text-starlight-100 border-abyss-700 hover:border-abyss-500'
+            }">
+              <input type="checkbox" data-tester-ori-key="${escapeXml(o.key)}" ${checked ? 'checked' : ''} class="accent-starlight-300" />
+              <span>${escapeXml(o.name)}</span>
+            </label>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  pickerEl.querySelectorAll('[data-tester-ori-key]').forEach(input => {
+    input.addEventListener('change', () => {
+      const key = input.dataset.testerOriKey;
+      if (input.checked) {
+        if (!selectedSet.has(key)) state.orientationTesterSelectedKeys.push(key);
+      } else {
+        state.orientationTesterSelectedKeys = state.orientationTesterSelectedKeys.filter(k => k !== key);
+      }
+      renderOrientationCombinationTesterObserver();
+    });
+  });
+
+  const clearBtn = document.getElementById('orientationTesterClearBtn');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      state.orientationTesterSelectedKeys = [];
+      renderOrientationCombinationTesterObserver();
+    };
+  }
+
+  const selectedKeys = state.orientationTesterSelectedKeys;
+  if (selectedKeys.length === 0) {
+    resultsEl.innerHTML = `<div class="text-xs text-slate-400 italic p-3 bg-abyss-950 border border-abyss-800 rounded-xl">Select one or more orientations above (from any combination of games) to evaluate the $k$-orientation union $\\bigcup_{i=1}^k O_{X_i}$ in real time.</div>`;
+    return;
+  }
+
+  const evalRes = typeof evaluateOrientationUnionAccessibility === 'function'
+    ? evaluateOrientationUnionAccessibility(selectedKeys)
+    : { unionMorph: { normalized: [], deviational: [], orthogonal: [] }, accessible: [], relations: [] };
+
+  const relationBadge = rel => {
+    if (rel === 'selfsameset') return 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200';
+    if (rel === 'superset') return 'bg-sky-500/20 border-sky-400/50 text-sky-200';
+    if (rel === 'subset') return 'bg-amber-500/20 border-amber-400/50 text-amber-200';
+    return 'bg-slate-800 border-slate-700 text-slate-400';
+  };
+
+  const accessibleByGame = new Map();
+  (evalRes.accessible || []).forEach(item => {
+    if (!accessibleByGame.has(item.gameId)) accessibleByGame.set(item.gameId, []);
+    accessibleByGame.get(item.gameId).push(item);
+  });
+
+  resultsEl.innerHTML = `
+    <div class="bg-abyss-950 border border-starlight-300/40 rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-abyss-800 pb-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-starlight-300">Union Result (k = ${selectedKeys.length} selected)</span>
+        <span class="text-[11px] font-mono text-emerald-300">${(evalRes.accessible || []).length} / ${catalog.length} Orientations Accessible</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[10px] font-mono">
+        <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2">
+          <div class="text-sky-300 font-bold mb-1">Normalized Capacities</div>
+          <div class="text-slate-200">${escapeXml((evalRes.unionMorph?.normalized || []).join(', ') || 'None')}</div>
+        </div>
+        <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2">
+          <div class="text-purple-300 font-bold mb-1">Deviational Capacities</div>
+          <div class="text-slate-200">${escapeXml((evalRes.unionMorph?.deviational || []).join(', ') || 'None')}</div>
+        </div>
+        <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2">
+          <div class="text-amber-300 font-bold mb-1">Orthogonal Capacities</div>
+          <div class="text-slate-200">${escapeXml((evalRes.unionMorph?.orthogonal || []).join(', ') || 'None')}</div>
+        </div>
+      </div>
+      <div class="space-y-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Accessible Orientations &amp; Morphological Relations by Game</div>
+        ${Array.from(byGame.entries()).map(([gameId, entries]) => {
+          const accItems = accessibleByGame.get(gameId) || [];
+          return `
+            <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between">
+                ${renderGameBadge(gameId, 'px-2 py-0.5 rounded text-[10px] font-mono font-extrabold')}
+                <span class="text-[10px] font-mono text-slate-300">${accItems.length} / ${entries.length} accessible</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${entries.map(target => {
+                  const relObj = (evalRes.relations || []).find(r => r.key === target.key);
+                  const rel = relObj?.relation || 'incomparable';
+                  const isAcc = accItems.some(a => a.key === target.key);
+                  return `<span class="px-2 py-0.5 rounded border text-[10px] font-mono ${relationBadge(rel)}">${escapeXml(target.name)}: <strong>${escapeXml(rel)}</strong>${isAcc ? ' ✓' : ''}</span>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderInformationPage() {
+  renderSupportedGameOrientationParticularities();
+  renderOrientationCombinationTesterObserver();
 }
 
 // =========================================================================
@@ -250,7 +459,7 @@ function getScryfallLanguageConstraint(query) {
 function normalizeScryfallCard(raw) {
   let imageUrl = '';
   if (raw.image_uris?.normal) imageUrl = raw.image_uris.normal;
-  else if (raw.card_faces?.[0]?.image_uris?.normal) imageUrl = raw.card_faces[0].image_uris.normal;
+  else if (raw.card_faces?.?.image_uris?.normal) imageUrl = raw.card_faces.image_uris.normal;
   const faces = normalizeScryfallFaces(raw.card_faces);
 
   const oracleText = raw.oracle_text
@@ -269,9 +478,12 @@ function normalizeScryfallCard(raw) {
     id: `mtg_${raw.oracle_id || raw.id}`,
     sourceGame: 'MTG',
     oracleId: raw.oracle_id || '',
-    name: raw.name,
+    name: raw.name || 'Unnamed MTG Card',
     category: inferEclecticaCategory(raw.type_line),
     colorText: colorStr,
+    manaCost: raw.mana_cost || '',
+    colors: Array.isArray(raw.colors) ? [...raw.colors] : [],
+    colorIdentity: Array.isArray(raw.color_identity) ? [...raw.color_identity] : [],
     rarity: raw.rarity || 'common',
     numericCost: Math.max(0, Math.round(Number(raw.cmc) || 0)),
     atkNum: raw.power !== undefined && !isNaN(Number(raw.power)) ? Number(raw.power) : null,
@@ -290,7 +502,7 @@ function normalizeScryfallCard(raw) {
         setInfo: `${raw.set_name || 'MTG'} (${(raw.set || '').toUpperCase()})`,
         year: releaseYear,
         imageUrl,
-        artImageUrl: raw.image_uris?.art_crop || raw.card_faces?.[0]?.image_uris?.art_crop || '',
+        artImageUrl: raw.image_uris?.art_crop || raw.card_faces?.?.image_uris?.art_crop || '',
         frame: raw.frame || '',
         setCode: raw.set || '',
         language: raw.lang || 'en',
@@ -305,7 +517,7 @@ function normalizeScryfallCard(raw) {
 }
 
 async function ensureOriginalSearchPrinting(card) {
-  if (card.sourceGame !== 'MTG' || card._searchExcludesEnglish || card._searchOriginalResolved) return;
+  if (!card || card.sourceGame !== 'MTG' || card._searchExcludesEnglish || card._searchOriginalResolved) return;
   if (card._searchOriginalPromise) return card._searchOriginalPromise;
   const query = card.oracleId ? `oracleid:${card.oracleId}` : `!"${card.name}"`;
   const url = `https://api.scryfall.com/cards/search?order=released&dir=asc&unique=prints&q=${encodeURIComponent(query)}`;
@@ -315,7 +527,7 @@ async function ensureOriginalSearchPrinting(card) {
       const printings = Array.isArray(data.data) ? data.data : [];
       const original = selectDefaultScryfallPrinting(printings) || printings || null;
       if (!original) throw new Error('Scryfall returned no printing for this card.');
-      const imageUrl = original.image_uris?.normal || original.card_faces?.[0]?.image_uris?.normal || '';
+      const imageUrl = original.image_uris?.normal || original.card_faces?.?.image_uris?.normal || '';
       if (!imageUrl) throw new Error('The original printing has no displayable card image.');
       const year = original.released_at ? Number(original.released_at.slice(0, 4)) : 1993;
       card.versions = [{
@@ -324,7 +536,7 @@ async function ensureOriginalSearchPrinting(card) {
         setInfo: `${original.set_name || 'MTG'} (${(original.set || '').toUpperCase()} #${original.collector_number || ''})`,
         year,
         imageUrl,
-        artImageUrl: original.image_uris?.art_crop || original.card_faces?.[0]?.image_uris?.art_crop || '',
+        artImageUrl: original.image_uris?.art_crop || original.card_faces?.?.image_uris?.art_crop || '',
         frame: original.frame || '',
         setCode: original.set || '',
         language: original.lang || 'en',
@@ -347,7 +559,7 @@ async function ensureOriginalSearchPrinting(card) {
 }
 
 async function hydrateScryfallAllPrintings(card, onProgress) {
-  if (card._printsHydrated) return;
+  if (!card || card._printsHydrated) return;
   let nextUrl = card.printsSearchUri || `https://api.scryfall.com/cards/search?order=released&dir=asc&q=!"${encodeURIComponent(card.name)}"&unique=prints`;
   if (card._searchLanguageConstraint) {
     const searchUrl = new URL(nextUrl);
@@ -381,7 +593,7 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
 
     card.versions = allRawPrints.map((p, idx) => {
       const yr = p.released_at ? Number(p.released_at.slice(0, 4)) : 1993;
-      const img = p.image_uris?.normal || p.card_faces?.[0]?.image_uris?.normal || '';
+      const img = p.image_uris?.normal || p.card_faces?.?.image_uris?.normal || '';
       const faces = normalizeScryfallFaces(p.card_faces);
       const isDefault = p.id === defaultPrinting.id;
       const prefix = isDefault ? 'Default: ' : `#${idx + 1}: `;
@@ -391,7 +603,7 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
         setInfo: `${p.set_name} (${(p.set || '').toUpperCase()} #${p.collector_number}) · ${p.released_at || yr}`,
         year: yr,
         imageUrl: img,
-        artImageUrl: p.image_uris?.art_crop || p.card_faces?.[0]?.image_uris?.art_crop || '',
+        artImageUrl: p.image_uris?.art_crop || p.card_faces?.?.image_uris?.art_crop || '',
         frame: p.frame || '',
         setCode: p.set || '',
         language: p.lang || 'en',
@@ -447,7 +659,7 @@ function normalizeYugiohCard(raw) {
   const card = {
     id: `ygo_${raw.id}`,
     sourceGame: 'YGO',
-    name: raw.name,
+    name: raw.name || 'Unnamed Yu-Gi-Oh! Card',
     category: inferEclecticaCategory(raw.type),
     colorText: `${raw.attribute || ''} ${raw.type || ''}`.trim(),
     rarity: sets?.set_rarity || 'Common',
@@ -489,9 +701,10 @@ function normalizePokemonCard(raw) {
   const card = {
     id: `pkm_${raw.id || `${raw.set?.id || 'set'}_${raw.number || raw.name}`}`,
     sourceGame: 'PKM',
-    name: raw.name,
+    name: raw.name || 'Unnamed Pokémon Card',
     category: inferEclecticaCategory(raw.supertype),
     colorText: types || 'Colorless',
+    energyTypes: Array.isArray(raw.types) ? [...raw.types] : [],
     rarity: raw.rarity || 'Common',
     numericCost,
     atkNum: null,
@@ -526,7 +739,8 @@ const HS_SET_ORDER = {
 
 function normalizeHearthstoneGroup(rawList) {
   rawList.sort((a, b) => (HS_SET_ORDER[a.set] || 50) - (HS_SET_ORDER[b.set] || 50));
-  const primary = rawList;
+  const primary = rawList || {};
+  const name = primary.name || 'Unnamed Hearthstone Card';
   const statsParts = [`${primary.cost ?? 0} Mana`];
   if (primary.attack !== undefined && primary.health !== undefined) statsParts.push(`${primary.attack}/${primary.health}`);
   const cardClass = primary.cardClass ? primary.cardClass.charAt(0) + primary.cardClass.slice(1).toLowerCase() : 'Neutral';
@@ -540,11 +754,12 @@ function normalizeHearthstoneGroup(rawList) {
   }));
 
   const card = {
-    id: `hs_${primary.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+    id: `hs_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
     sourceGame: 'HS',
-    name: primary.name,
+    name,
     category: inferEclecticaCategory(primary.type),
     colorText: cardClass,
+    cardClass,
     rarity: (primary.rarity || 'COMMON').toLowerCase(),
     numericCost: Math.max(0, Number(primary.cost) || 0),
     atkNum: primary.attack !== undefined ? Number(primary.attack) : null,
@@ -588,7 +803,7 @@ function normalizeSwuVariant(raw) {
 }
 
 function normalizeSwuRawCard(raw) {
-  const name = raw.Subtitle ? `${raw.Name}, ${raw.Subtitle}` : (raw.Name || raw.name || 'SWU Card');
+  const name = raw.Subtitle ? `${raw.Name || 'SWU Card'}, ${raw.Subtitle}` : (raw.Name || raw.name || 'SWU Card');
   const setCode = (raw.Set || raw.set || 'SOR').toUpperCase();
   const num = String(raw.Number || raw.number || '001').padStart(3, '0');
   const swuVariant = normalizeSwuVariant(raw);
@@ -601,7 +816,10 @@ function normalizeSwuRawCard(raw) {
   const cost = Number(raw.Cost ?? raw.cost ?? 0);
   const pwr = raw.Power !== undefined ? Number(raw.Power) : null;
   const hp = raw.HP !== undefined ? Number(raw.HP) : null;
-  const aspects = Array.isArray(raw.Aspects) ? raw.Aspects.join(' ') : (raw.Aspects || '');
+  const aspectsList = Array.isArray(raw.Aspects)
+    ? raw.Aspects.map(a => String(a).trim()).filter(Boolean)
+    : (raw.Aspects ? String(raw.Aspects).split(/[\s,]+/).filter(Boolean) : []);
+  const aspects = aspectsList.join(' ');
   const traits = Array.isArray(raw.Traits) ? raw.Traits.join(' · ') : '';
   const rawType = raw.Type || 'Unit';
   const frontText = raw.FrontText || raw.frontText || '';
@@ -664,6 +882,7 @@ function normalizeSwuRawCard(raw) {
     name,
     category: inferEclecticaCategory(rawType),
     colorText: aspects || 'Neutral',
+    aspects: aspectsList,
     rarity: raw.Rarity || 'Common',
     numericCost: Math.max(0, cost),
     atkNum: pwr,
@@ -682,30 +901,31 @@ function normalizeSwuRawCard(raw) {
 }
 
 function normalizeBuiltInDatabaseEntry(gameId, entry) {
+  const name = entry?.name || 'Unnamed Card';
   const card = {
-    id: `${gameId.toLowerCase()}_${entry.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+    id: `${gameId.toLowerCase()}_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
     sourceGame: gameId,
-    name: entry.name,
-    category: inferEclecticaCategory(entry.type),
-    colorText: entry.color || 'Neutral',
-    rarity: entry.rarity || 'Rare',
-    numericCost: Math.max(0, Number(entry.cost) || 0),
-    atkNum: entry.atk !== undefined && entry.atk !== null ? Number(entry.atk) : null,
-    defNum: entry.hp !== undefined && entry.hp !== null ? Number(entry.hp) : null,
-    originalYear: entry.year || 2015,
+    name,
+    category: inferEclecticaCategory(entry?.type),
+    colorText: entry?.color || 'Neutral',
+    rarity: entry?.rarity || 'Rare',
+    numericCost: Math.max(0, Number(entry?.cost) || 0),
+    atkNum: entry?.atk !== undefined && entry?.atk !== null ? Number(entry.atk) : null,
+    defNum: entry?.hp !== undefined && entry?.hp !== null ? Number(entry.hp) : null,
+    originalYear: entry?.year || 2015,
     isDigitalOnly: getBadgeStyleForGame(gameId).isDigitalOnly,
     statsText: gameId === 'GWENT'
-      ? (entry.atk !== null && entry.atk !== undefined ? `Strength ${entry.atk}` : 'Special / Weather')
-      : `${entry.cost ?? 0} Cost${entry.atk !== null && entry.hp !== null ? ` · ${entry.atk}/${entry.hp}` : (entry.atk !== null ? ` · ATK ${entry.atk}` : '')}`,
-    typeLine: entry.type || `${gameId} Card`,
-    rulesText: entry.rules || '',
+      ? (entry?.atk !== null && entry?.atk !== undefined ? `Strength ${entry.atk}` : 'Special / Weather')
+      : `${entry?.cost ?? 0} Cost${entry?.atk !== null && entry?.hp !== null ? ` · ${entry.atk}/${entry.hp}` : (entry?.atk !== null ? ` · ATK ${entry.atk}` : '')}`,
+    typeLine: entry?.type || `${gameId} Card`,
+    rulesText: entry?.rules || '',
     selectedVersionIdx: 0,
     versions: [
       {
-        label: `1st: ${entry.set || 'Original Printing'} (${entry.year || 2015})`,
-        setInfo: entry.set || `${gameId} Original`,
-        year: entry.year || 2015,
-        imageUrl: entry.img || ''
+        label: `1st: ${entry?.set || 'Original Printing'} (${entry?.year || 2015})`,
+        setInfo: entry?.set || `${gameId} Original`,
+        year: entry?.year || 2015,
+        imageUrl: entry?.img || ''
       }
     ]
   };
@@ -715,7 +935,7 @@ function normalizeBuiltInDatabaseEntry(gameId, entry) {
 
 function normalizeLorcanaCard(raw) {
   const imageUrl = raw.image_uris?.digital?.normal || raw.image_uris?.digital?.large || raw.image_uris?.normal || '';
-  const name = raw.name + (raw.version ? ` — ${raw.version}` : '');
+  const name = (raw.name || 'Unnamed Lorcana Card') + (raw.version ? ` — ${raw.version}` : '');
   const cost = Number(raw.cost ?? 0);
   const str = raw.strength ?? null;
   const will = raw.willpower ?? null;
@@ -746,14 +966,15 @@ function normalizeLorcanaCard(raw) {
 
 function normalizeDigimonCard(raw) {
   const cardNum = raw.cardnumber || raw.id || '';
+  const name = raw.name || 'Unnamed Digimon Card';
   const imageUrl = raw.image_url || (cardNum ? `https://images.digimoncard.io/images/cards/${cardNum}.jpg` : '');
   const cost = Number(raw.play_cost ?? raw.level ?? 0);
   const dp = raw.dp !== undefined && raw.dp !== null ? Number(raw.dp) : null;
 
   const card = {
-    id: `dgm_${cardNum || raw.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+    id: `dgm_${cardNum || name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
     sourceGame: 'DGM',
-    name: raw.name,
+    name,
     category: inferEclecticaCategory(raw.type || 'Digimon'),
     colorText: raw.color || 'Neutral',
     rarity: raw.rarity || 'Common',
@@ -778,7 +999,7 @@ function normalizeNetrunnerCard(raw) {
   const card = {
     id: `anr_${code}`,
     sourceGame: 'ANR',
-    name: raw.title,
+    name: raw.title || 'Unnamed Netrunner Card',
     category: inferEclecticaCategory(raw.type_code),
     colorText: raw.faction_code || 'Neutral',
     rarity: 'Fixed',
@@ -803,7 +1024,7 @@ function normalizeArkhamCard(raw) {
   const card = {
     id: `ahc_${code}`,
     sourceGame: 'AHC',
-    name: raw.name,
+    name: raw.name || 'Unnamed Arkham Card',
     category: inferEclecticaCategory(raw.type_name),
     colorText: raw.faction_name || 'Neutral',
     rarity: 'Fixed',
@@ -828,7 +1049,7 @@ function normalizeLotrCard(raw) {
   const card = {
     id: `lotr_${code}`,
     sourceGame: 'LOTR',
-    name: raw.name,
+    name: raw.name || 'Unnamed LOTR Card',
     category: inferEclecticaCategory(raw.type_name),
     colorText: raw.sphere_name || 'Neutral',
     rarity: 'Fixed',
@@ -853,7 +1074,7 @@ function normalizeMarvelCard(raw) {
   const card = {
     id: `mc_${code}`,
     sourceGame: 'MC',
-    name: raw.name,
+    name: raw.name || 'Unnamed Marvel Card',
     category: inferEclecticaCategory(raw.type_name),
     colorText: raw.faction_name || 'Neutral',
     rarity: 'Fixed',
@@ -1066,7 +1287,7 @@ function normalizeWarpforgeCard(raw, index) {
   const sourceImageUrl = String(raw.image || '').trim();
   const faction = decodeWarpforgeText(raw.faction);
   const army = decodeWarpforgeText(raw.army);
-  const imageFileName = sourceImageUrl.split(/[/?#]/).pop();
+  const imageFileName = sourceImageUrl.split(/[/?#]/).pop() || '';
   const imageUrl = sourceImageUrl.startsWith('https://warpforge-deck.com/img/CardImages/') && faction && army && imageFileName
     ? `https://warpforge-deck.com/img/CardImages/${encodeURIComponent(faction)}/${encodeURIComponent(army.replace(/\s+/g, ''))}/${imageFileName}`
     : sourceImageUrl;
@@ -1220,10 +1441,13 @@ async function getCompleteWarpforgePool() {
   return cards;
 }
 
-// =========================================================================
 Object.assign(window, {
   buildVectorGameLogoSvg,
   renderHomepagePerimeterLogos,
+  switchInformationSection,
+  renderSupportedGameOrientationParticularities,
+  renderOrientationCombinationTesterObserver,
+  renderInformationPage,
   inferEclecticaCategory,
   SCRYFALL_REQUEST_INTERVAL_MS,
   SCRYFALL_RATE_LIMIT_COOLDOWN_MS,
@@ -1249,6 +1473,7 @@ Object.assign(window, {
   stripHtmlTags,
   HS_SET_ORDER,
   normalizeHearthstoneGroup,
+  normalizeSwuVariant,
   normalizeSwuRawCard,
   normalizeBuiltInDatabaseEntry,
   normalizeLorcanaCard,
