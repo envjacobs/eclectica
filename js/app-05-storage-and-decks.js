@@ -1,8 +1,18 @@
 'use strict';
+
+// =========================================================================
 // 13. STORAGE, FORMATS ("OUROBOROS" WITH GRANULAR POINTS SPECS), & DECKS
 // =========================================================================
 function buildInitialDeckslots() {
-  return [{ id: `ecg_slot_1_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name: 'ECG deck #1', isPublic: false, shareId: '', cards: [] }];
+  return [{
+    id: `ecg_slot_1_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: 'ECG deck #1',
+    isPublic: false,
+    shareId: '',
+    primaryOrientations: [],
+    secondaryOrientations: [],
+    cards: []
+  }];
 }
 
 function getUserDeckStorageKey(uid) {
@@ -165,6 +175,8 @@ function getActiveDeck() {
       id: state.sharedViewData.shareId,
       name: `${state.sharedViewData.deckName} (Read-Only Shared View)`,
       cards: state.sharedViewData.cards,
+      primaryOrientations: state.sharedViewData.primaryOrientations || [],
+      secondaryOrientations: state.sharedViewData.secondaryOrientations || [],
       isReadOnlyShared: true
     };
   }
@@ -293,14 +305,14 @@ function getOuroborosPointsProjections(deck, format) {
   return { hundredCardPoints, proportionalPoints };
 }
 
-function getCardFormatViolations(card, format) {
+function getCardFormatViolations(card, format, deck = getActiveDeck()) {
   const violations = [];
 
   if (format.hardMaxCopies > 0 && card.quantity > format.hardMaxCopies) {
     violations.push(`Copy Cap Breach: "${card.name}" has ${card.quantity} copies (max ${format.hardMaxCopies}).`);
   }
 
-  const lowerName = card.name.toLowerCase();
+  const lowerName = (card.name || '').toLowerCase();
   if ((format.manualBannedCards || []).some(entry => entry.id === card.id)) {
     violations.push(`Manual Banlist Breach: "${card.name}" is banned in ${format.name}.`);
   }
@@ -330,6 +342,13 @@ function getCardFormatViolations(card, format) {
   }
   if (format.firstPrintingsOnly && getPreferredVersionIdx(card) > 0) {
     violations.push(`First-Printing-Only Breach: "${card.name}" must use its 1st printed edition.`);
+  }
+
+  if (typeof canIncludeInArchive === 'function' && deck) {
+    const inc = canIncludeInArchive(card, deck, format);
+    if (inc && !inc.included && inc.reason) {
+      violations.push(`Archive Inclusion Breach: ${inc.reason}`);
+    }
   }
 
   return violations;
@@ -389,7 +408,7 @@ function evaluateDeckAgainstFormat(deck, format) {
     breakdown.push(`Cross-Universe Diversity Tax (${distinctGames.size} games > ${thresh}): +${tax} pts`);
   }
 
-  for (const card of formatCards) violations.push(...getCardFormatViolations(card, format));
+  for (const card of formatCards) violations.push(...getCardFormatViolations(card, format, deck));
 
   for (const card of archiveCards) {
     const pts = computeSingleCardEntryPoints(card, format, archiveCardCount);
@@ -411,6 +430,160 @@ function evaluateDeckAgainstFormat(deck, format) {
     breakdown,
     isLegal: violations.length === 0
   };
+}
+
+// =========================================================================
+// DECK ROLES (PRIMARY / SECONDARY) & 7 INDEPENDENT DECK-DETAIL METRICS
+// =========================================================================
+function setDeckOrientationRole(deck, orientationKey, role) {
+  if (!deck || deck.isReadOnlyShared || state.sharedViewData) return;
+  if (!Array.isArray(deck.primaryOrientations)) deck.primaryOrientations = [];
+  if (!Array.isArray(deck.secondaryOrientations)) deck.secondaryOrientations = [];
+
+  deck.primaryOrientations = deck.primaryOrientations.filter(k => k !== orientationKey);
+  deck.secondaryOrientations = deck.secondaryOrientations.filter(k => k !== orientationKey);
+
+  if (role === 'primary') {
+    deck.primaryOrientations.push(orientationKey);
+  } else if (role === 'secondary') {
+    deck.secondaryOrientations.push(orientationKey);
+  }
+
+  saveAllStateToStorage();
+  syncAllViews();
+}
+
+function renderDeckOrientationRolesAndMetrics(deck, format) {
+  const container = document.getElementById('deckOrientationMetricsPanel');
+  if (!container || !deck) return;
+  if (typeof computeDeckDetailMetrics !== 'function' || typeof ORIENTATION_CATALOG === 'undefined') {
+    container.innerHTML = '';
+    return;
+  }
+
+  const selected = getDeckSelectedOrientations(deck);
+  const metrics = computeDeckDetailMetrics(deck, format);
+  const isReadOnly = Boolean(deck.isReadOnlyShared || state.sharedViewData);
+
+  const fmtList = list => list && list.length > 0
+    ? list.map(k => `<span class="px-1.5 py-0.5 rounded bg-abyss-900 border border-abyss-700 font-mono text-[10px]">${escapeXml(formatOrientationShortLabel(k))}</span>`).join(' ')
+    : '<span class="text-slate-400 italic text-[10px]">None</span>';
+
+  const fmtProportions = (total, byOri) => {
+    const entries = Object.entries(byOri || {});
+    if (total === 0) return '<span class="text-slate-400 italic text-[10px]">0 matching producers in Mainboard</span>';
+    if (entries.length === 0) return `<span class="text-slate-300 font-mono text-[10px]">${total} producer(s), 0 selected orientations</span>`;
+    return entries.map(([key, item]) => {
+      const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+      return `<span class="px-1.5 py-0.5 rounded bg-abyss-900 border border-abyss-700 font-mono text-[10px]">${escapeXml(formatOrientationShortLabel(key))}: <strong>${item.count}/${total} (${pct}%)</strong></span>`;
+    }).join(' ');
+  };
+
+  container.innerHTML = `
+    <div class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-abyss-800 pb-2">
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-starlight-300">Deck Roles: Primary &amp; Secondary Orientations</h4>
+          <p class="text-[11px] text-slate-300">User-arbitrated across any game. Does not alter underlying metron/set rules.</p>
+        </div>
+        ${isReadOnly ? '' : `
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="deckRoleOriSelect" class="rounded-lg px-2 py-1 text-xs border border-abyss-600 max-w-[210px]">
+              ${ORIENTATION_CATALOG.map(o => `<option value="${escapeXml(o.key)}">${escapeXml(o.gameId)}: ${escapeXml(o.name)}</option>`).join('')}
+            </select>
+            <button id="deckRoleSetPrimaryBtn" type="button" class="px-2.5 py-1 rounded-lg bg-starlight-300 hover:bg-starlight-200 text-abyss-950 font-bold text-[11px] cursor-pointer">+ Primary</button>
+            <button id="deckRoleSetSecondaryBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-abyss-950 font-bold text-[11px] cursor-pointer">+ Secondary</button>
+          </div>
+        `}
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+        <div class="bg-abyss-900 border border-abyss-700 rounded-lg p-2">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-starlight-300 mb-1">Primary Orientations (${selected.primary.length})</div>
+          <div class="flex flex-wrap gap-1">
+            ${selected.primary.length > 0
+              ? selected.primary.map(k => `
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-starlight-300/15 border border-starlight-300/50 text-starlight-200 font-mono text-[10px]">
+                    ${escapeXml(formatOrientationShortLabel(k))}
+                    ${isReadOnly ? '' : `<button type="button" data-clear-ori-role="${escapeXml(k)}" class="hover:text-rose-300 cursor-pointer">×</button>`}
+                  </span>
+                `).join('')
+              : '<span class="text-slate-400 italic text-[10px]">None designated</span>'}
+          </div>
+        </div>
+        <div class="bg-abyss-900 border border-abyss-700 rounded-lg p-2">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-1">Secondary Orientations (${selected.secondary.length})</div>
+          <div class="flex flex-wrap gap-1">
+            ${selected.secondary.length > 0
+              ? selected.secondary.map(k => `
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/50 text-sky-200 font-mono text-[10px]">
+                    ${escapeXml(formatOrientationShortLabel(k))}
+                    ${isReadOnly ? '' : `<button type="button" data-clear-ori-role="${escapeXml(k)}" class="hover:text-rose-300 cursor-pointer">×</button>`}
+                  </span>
+                `).join('')
+              : '<span class="text-slate-400 italic text-[10px]">None designated</span>'}
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-abyss-800 pt-2">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-purple-300 mb-2">7 Independent Deck-Detail Metrics</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+          <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2 space-y-1">
+            <div class="font-semibold text-rose-200">1. Unselected Orientations w/ Costed Abilities (Archive)</div>
+            <div class="flex flex-wrap gap-1">${fmtList(metrics.unselectedWithCostedAbilities)}</div>
+          </div>
+          <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2 space-y-1">
+            <div class="font-semibold text-sky-200">2. Selected Isometronic Requirements Available (Archive)</div>
+            <div class="flex flex-wrap gap-1">${fmtList(metrics.selectedIsometronicAvailable)}</div>
+          </div>
+          <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2 space-y-1 md:col-span-2">
+            <div class="font-semibold text-amber-200">3. Selected Ambimetronic Requirements Met (Permitted vs +2 Tax)</div>
+            <div class="flex flex-wrap gap-1">
+              ${metrics.selectedAmbimetronicMet && metrics.selectedAmbimetronicMet.length > 0
+                ? metrics.selectedAmbimetronicMet.map(item => `
+                    <span class="px-1.5 py-0.5 rounded border font-mono text-[10px] ${item.met ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200' : 'bg-amber-950/60 border-amber-500/40 text-amber-200'}">
+                      ${escapeXml(formatOrientationShortLabel(item.key))}: ${item.met ? 'Met ✓' : `Unpermitted (+${item.surchargePerCard} Tax)`}
+                    </span>
+                  `).join('')
+                : '<span class="text-slate-400 italic text-[10px]">No selected ambimetronic orientations</span>'}
+            </div>
+          </div>
+          <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2 space-y-1">
+            <div class="font-semibold text-emerald-200">4. ALL Metron Producers in Mainboard (${metrics.allMetronProducers.total})</div>
+            <div class="flex flex-wrap gap-1">${fmtProportions(metrics.allMetronProducers.total, metrics.allMetronProducers.byOrientation)}</div>
+          </div>
+          <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2 space-y-1">
+            <div class="font-semibold text-emerald-200">5. Terrain Metron Producers in Mainboard (${metrics.terrainMetronProducers.total})</div>
+            <div class="flex flex-wrap gap-1">${fmtProportions(metrics.terrainMetronProducers.total, metrics.terrainMetronProducers.byOrientation)}</div>
+          </div>
+          <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2 space-y-1">
+            <div class="font-semibold text-emerald-200">6. Temporary Metron Producers in Mainboard (${metrics.temporaryMetronProducers.total})</div>
+            <div class="flex flex-wrap gap-1">${fmtProportions(metrics.temporaryMetronProducers.total, metrics.temporaryMetronProducers.byOrientation)}</div>
+          </div>
+          <div class="bg-abyss-900 border border-abyss-800 rounded-lg p-2 space-y-1">
+            <div class="font-semibold text-emerald-200">7. Permanent Non-Terrain Metron Producers in Mainboard (${metrics.permanentNonTerrainProducers.total})</div>
+            <div class="flex flex-wrap gap-1">${fmtProportions(metrics.permanentNonTerrainProducers.total, metrics.permanentNonTerrainProducers.byOrientation)}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (!isReadOnly) {
+    const oriSelect = document.getElementById('deckRoleOriSelect');
+    const primBtn = document.getElementById('deckRoleSetPrimaryBtn');
+    const secBtn = document.getElementById('deckRoleSetSecondaryBtn');
+    if (primBtn && oriSelect) {
+      primBtn.onclick = () => setDeckOrientationRole(deck, oriSelect.value, 'primary');
+    }
+    if (secBtn && oriSelect) {
+      secBtn.onclick = () => setDeckOrientationRole(deck, oriSelect.value, 'secondary');
+    }
+    container.querySelectorAll('[data-clear-ori-role]').forEach(btn => {
+      btn.addEventListener('click', () => setDeckOrientationRole(deck, btn.dataset.clearOriRole, 'none'));
+    });
+  }
 }
 
 function renderFormatPointsList(fmt) {
@@ -489,6 +662,7 @@ function renderFormatsStudio() {
   const detailView = document.getElementById('formatDetailView');
   const settingsContainer = document.getElementById('adminOrientationMetronSettings');
   const recordPointSettingsContainer = document.getElementById('adminRecordPointSettings');
+  if (!listContainer || !editorContainer || !directoryView || !detailView) return;
 
   listContainer.innerHTML = state.formats.map(fmt => {
     const isSelected = fmt.id === state.selectedFormatEditorId;
@@ -524,92 +698,106 @@ function renderFormatsStudio() {
   const detailOpen = state.formatPageOpen && state.formats.some(f => f.id === state.selectedFormatEditorId);
   directoryView.classList.toggle('hidden', detailOpen);
   detailView.classList.toggle('hidden', !detailOpen);
-  settingsContainer.classList.toggle('hidden', !isAdministrator());
-  recordPointSettingsContainer.classList.toggle('hidden', !isAdministrator());
+  if (settingsContainer) settingsContainer.classList.toggle('hidden', !isAdministrator());
+  if (recordPointSettingsContainer) recordPointSettingsContainer.classList.toggle('hidden', !isAdministrator());
   if (isAdministrator()) {
     state.recordPointConfig = normalizeRecordPointConfig(state.recordPointConfig);
-    document.getElementById('adminRecordPointGames').innerHTML = ALL_SUPPORTED_GAMES
-      .filter(game => game.id !== 'CUSTOM')
-      .map(game => {
-        const config = state.recordPointConfig;
-        const recordValue = Object.prototype.hasOwnProperty.call(config.gameRecordValues, game.id)
-          ? config.gameRecordValues[game.id]
-          : DEFAULT_GAME_RECORD_VALUES[game.id];
-        const pointValue = Object.prototype.hasOwnProperty.call(config.gamePointValues, game.id)
-          ? config.gamePointValues[game.id]
-          : 0;
-        return `<div class="grid grid-cols-[1fr_5.5rem_5.5rem] items-center gap-2 rounded-lg bg-abyss-950 border border-abyss-700 p-2">
-          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-starlight-100" title="${escapeXml(game.fullName)}">${renderGameLogo(game.id, 'h-4 w-4')}${escapeXml(game.label)}</span>
-          <label class="text-[9px] text-slate-400">Record
-            <input type="number" min="1" data-game-record-value="${game.id}" value="${recordValue ?? ''}" aria-label="${escapeXml(game.label)} Record value" class="mt-1 w-full bg-abyss-900 border border-abyss-600 rounded px-1.5 py-1 text-xs font-mono text-starlight-100" />
-          </label>
-          <label class="text-[9px] text-slate-400">Points
-            <input type="number" min="0" data-game-points-value="${game.id}" value="${pointValue}" aria-label="${escapeXml(game.label)} Points value" class="mt-1 w-full bg-abyss-900 border border-abyss-600 rounded px-1.5 py-1 text-xs font-mono text-starlight-100" />
-          </label>
-        </div>`;
-      }).join('');
-    document.getElementById('saveRecordPointSettingsBtn').onclick = async () => {
-      const nextConfig = normalizeRecordPointConfig(state.recordPointConfig);
-      const invalidGame = ALL_SUPPORTED_GAMES.filter(game => game.id !== 'CUSTOM').find(game => {
-        const recordInput = document.querySelector(`[data-game-record-value="${game.id}"]`);
-        const pointsInput = document.querySelector(`[data-game-points-value="${game.id}"]`);
-        const record = recordInput.value.trim();
-        const points = pointsInput.value.trim();
-        return (record && (!Number.isFinite(Number(record)) || Number(record) <= 0)) ||
-          (points && (!Number.isFinite(Number(points)) || Number(points) < 0));
-      });
-      if (invalidGame) {
-        showToast(`Enter a positive Record value and a non-negative Points value for ${invalidGame.label}.`, 'error');
-        return;
-      }
-      ALL_SUPPORTED_GAMES.filter(game => game.id !== 'CUSTOM').forEach(game => {
-        const recordInput = document.querySelector(`[data-game-record-value="${game.id}"]`);
-        const pointsInput = document.querySelector(`[data-game-points-value="${game.id}"]`);
-        const record = recordInput.value.trim();
-        if (record) nextConfig.gameRecordValues[game.id] = Math.ceil(Number(record));
-        else delete nextConfig.gameRecordValues[game.id];
-        const points = pointsInput.value.trim();
-        if (points) nextConfig.gamePointValues[game.id] = Math.ceil(Number(points));
-        else delete nextConfig.gamePointValues[game.id];
-      });
-      try {
-        await publishRecordPointConfig(nextConfig);
-        state.recordPointConfig = nextConfig;
-        saveAllStateToStorage();
-        syncAllViews();
-        showToast('Game Record and Points defaults saved.', 'success');
-      } catch (error) {
-        showToast(`Could not publish game Record and Points defaults: ${error.message}`, 'error');
-      }
-    };
-    const settingsJson = document.getElementById('adminOrientationMetronJson');
-    settingsJson.value = JSON.stringify(state.orientationMetronSettings || {}, null, 2);
-    document.getElementById('saveOrientationMetronBtn').onclick = async () => {
-      let parsed;
-      try {
-        parsed = JSON.parse(settingsJson.value);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error('The configuration root must be a JSON object.');
+    const adminGamesEl = document.getElementById('adminRecordPointGames');
+    if (adminGamesEl) {
+      adminGamesEl.innerHTML = ALL_SUPPORTED_GAMES
+        .filter(game => game.id !== 'CUSTOM')
+        .map(game => {
+          const config = state.recordPointConfig;
+          const recordValue = Object.prototype.hasOwnProperty.call(config.gameRecordValues, game.id)
+            ? config.gameRecordValues[game.id]
+            : DEFAULT_GAME_RECORD_VALUES[game.id];
+          const pointValue = Object.prototype.hasOwnProperty.call(config.gamePointValues, game.id)
+            ? config.gamePointValues[game.id]
+            : 0;
+          return `<div class="grid grid-cols-[1fr_5.5rem_5.5rem] items-center gap-2 rounded-lg bg-abyss-950 border border-abyss-700 p-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-starlight-100" title="${escapeXml(game.fullName)}">${renderGameLogo(game.id, 'h-4 w-4')}${escapeXml(game.label)}</span>
+            <label class="text-[9px] text-slate-400">Record
+              <input type="number" min="1" data-game-record-value="${game.id}" value="${recordValue ?? ''}" aria-label="${escapeXml(game.label)} Record value" class="mt-1 w-full bg-abyss-900 border border-abyss-600 rounded px-1.5 py-1 text-xs font-mono text-starlight-100" />
+            </label>
+            <label class="text-[9px] text-slate-400">Points
+              <input type="number" min="0" data-game-points-value="${game.id}" value="${pointValue}" aria-label="${escapeXml(game.label)} Points value" class="mt-1 w-full bg-abyss-900 border border-abyss-600 rounded px-1.5 py-1 text-xs font-mono text-starlight-100" />
+            </label>
+          </div>`;
+        }).join('');
+    }
+    const saveRpBtn = document.getElementById('saveRecordPointSettingsBtn');
+    if (saveRpBtn) {
+      saveRpBtn.onclick = async () => {
+        const nextConfig = normalizeRecordPointConfig(state.recordPointConfig);
+        const invalidGame = ALL_SUPPORTED_GAMES.filter(game => game.id !== 'CUSTOM').find(game => {
+          const recordInput = document.querySelector(`[data-game-record-value="${game.id}"]`);
+          const pointsInput = document.querySelector(`[data-game-points-value="${game.id}"]`);
+          const record = recordInput?.value.trim() || '';
+          const points = pointsInput?.value.trim() || '';
+          return (record && (!Number.isFinite(Number(record)) || Number(record) <= 0)) ||
+            (points && (!Number.isFinite(Number(points)) || Number(points) < 0));
+        });
+        if (invalidGame) {
+          showToast(`Enter a positive Record value and a non-negative Points value for ${invalidGame.label}.`, 'error');
+          return;
         }
-      } catch (error) {
-        showToast(`Invalid configuration JSON: ${error.message}`, 'error');
-        return;
-      }
-      try {
-        await publishOrientationMetronSettings(parsed);
-        state.orientationMetronSettings = parsed;
-        saveAllStateToStorage();
-        showToast('Orientation and metron configuration saved.', 'success');
-      } catch (error) {
-        showToast(`Could not publish orientation/metron configuration: ${error.message}`, 'error');
-      }
-    };
+        ALL_SUPPORTED_GAMES.filter(game => game.id !== 'CUSTOM').forEach(game => {
+          const recordInput = document.querySelector(`[data-game-record-value="${game.id}"]`);
+          const pointsInput = document.querySelector(`[data-game-points-value="${game.id}"]`);
+          const record = recordInput?.value.trim() || '';
+          if (record) nextConfig.gameRecordValues[game.id] = Math.ceil(Number(record));
+          else delete nextConfig.gameRecordValues[game.id];
+          const points = pointsInput?.value.trim() || '';
+          if (points) nextConfig.gamePointValues[game.id] = Math.ceil(Number(points));
+          else delete nextConfig.gamePointValues[game.id];
+        });
+        try {
+          await publishRecordPointConfig(nextConfig);
+          state.recordPointConfig = nextConfig;
+          saveAllStateToStorage();
+          syncAllViews();
+          showToast('Game Record and Points defaults saved.', 'success');
+        } catch (error) {
+          showToast(`Could not publish game Record and Points defaults: ${error.message}`, 'error');
+        }
+      };
+    }
+    const settingsJson = document.getElementById('adminOrientationMetronJson');
+    const saveOmBtn = document.getElementById('saveOrientationMetronBtn');
+    if (settingsJson) {
+      settingsJson.value = JSON.stringify(state.orientationMetronSettings || {}, null, 2);
+    }
+    if (saveOmBtn && settingsJson) {
+      saveOmBtn.onclick = async () => {
+        let parsed;
+        try {
+          parsed = JSON.parse(settingsJson.value);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('The configuration root must be a JSON object.');
+          }
+        } catch (error) {
+          showToast(`Invalid configuration JSON: ${error.message}`, 'error');
+          return;
+        }
+        try {
+          await publishOrientationMetronSettings(parsed);
+          state.orientationMetronSettings = parsed;
+          saveAllStateToStorage();
+          showToast('Orientation and metron configuration saved.', 'success');
+        } catch (error) {
+          showToast(`Could not publish orientation/metron configuration: ${error.message}`, 'error');
+        }
+      };
+    }
   }
 
-  document.getElementById('formatsBackBtn').onclick = () => {
-    state.formatPageOpen = false;
-    renderFormatsStudio();
-  };
+  const backBtn = document.getElementById('formatsBackBtn');
+  if (backBtn) {
+    backBtn.onclick = () => {
+      state.formatPageOpen = false;
+      renderFormatsStudio();
+    };
+  }
 
   const fmt = state.formats.find(f => f.id === state.selectedFormatEditorId) || state.formats;
   if (!fmt || !detailOpen) return;
@@ -1055,7 +1243,7 @@ function drawSampleOpeningHand(reset = true) {
     for (let i = 0; i < c.quantity; i++) flatPool.push(c);
   });
   const shuffled = shuffleArray(flatPool);
-  const targetSize = Math.min(shuffled.length, Math.max(1, Number(document.getElementById('sampleHandSizeInput').value) || 7));
+  const targetSize = Math.min(shuffled.length, Math.max(1, Number(document.getElementById('sampleHandSizeInput')?.value) || 7));
 
   if (reset || state.sampleHandCards.length === 0) {
     state.sampleHandCards = shuffled.slice(0, targetSize);
@@ -1064,10 +1252,12 @@ function drawSampleOpeningHand(reset = true) {
   }
 
   const drawer = document.getElementById('sampleHandDrawer');
-  drawer.classList.remove('hidden');
-  document.getElementById('sampleHandMetaLabel').textContent = `${state.sampleHandCards.length} of ${flatPool.length} cards drawn`;
+  if (drawer) drawer.classList.remove('hidden');
+  const metaLabel = document.getElementById('sampleHandMetaLabel');
+  if (metaLabel) metaLabel.textContent = `${state.sampleHandCards.length} of ${flatPool.length} cards drawn`;
 
   const grid = document.getElementById('sampleHandCardsGrid');
+  if (!grid) return;
   grid.innerHTML = state.sampleHandCards.map((c, idx) => {
     return `
       <div data-sample-hand-idx="${idx}" title="${escapeXml(c.name)} [${escapeXml(c.sourceGame)}]" class="relative tcg-aspect rounded-xl overflow-hidden bg-transparent border border-abyss-600 hover:border-sky-300 shadow-md cursor-pointer transition hover:scale-105">
@@ -1089,63 +1279,79 @@ function renderDeckSelector() {
   const selector = document.getElementById('deckSelector');
   if (!selector) return;
   selector.innerHTML = state.decks.map(deck => {
-    const count = deck.cards.reduce((sum, c) => sum + (Number(c.quantity) || 1), 0);
+    const count = (deck.cards || []).reduce((sum, c) => sum + (Number(c.quantity) || 1), 0);
     const selected = deck.id === state.activeDeckId ? 'selected' : '';
     return `<option value="${escapeXml(deck.id)}" ${selected}>${escapeXml(deck.name)} (${count})</option>`;
   }).join('');
 
-  document.getElementById('navDeckCountPill').textContent = String(state.decks.length);
-  document.getElementById('vaultCapacityBadge').textContent = `${state.decks.length} Deckslots`;
+  const navPill = document.getElementById('navDeckCountPill');
+  if (navPill) navPill.textContent = String(state.decks.length);
+  const vaultBadge = document.getElementById('vaultCapacityBadge');
+  if (vaultBadge) vaultBadge.textContent = `${state.decks.length} Deckslots`;
 }
 
 function renderFormatSelectorAndAudit() {
   const activeFmt = getActiveFormat();
   const selector = document.getElementById('activeFormatSelector');
-  if (!selector) return;
+  if (!selector || !activeFmt) return;
   selector.innerHTML = state.formats.map(f =>
     `<option value="${escapeXml(f.id)}" ${f.id === activeFmt.id ? 'selected' : ''}>${escapeXml(f.name)}</option>`
   ).join('');
 
-  document.getElementById('navActiveFormatBadge').textContent = activeFmt.name;
+  const navBadge = document.getElementById('navActiveFormatBadge');
+  if (navBadge) navBadge.textContent = activeFmt.name;
 
   const deck = getActiveDeck();
   const audit = evaluateDeckAgainstFormat(deck, activeFmt);
 
-  document.getElementById('formatPointsCaption').textContent = activeFmt.id === 'ouroboros' ? 'Current Archive:' : 'Points:';
+  const ptsCaption = document.getElementById('formatPointsCaption');
+  if (ptsCaption) ptsCaption.textContent = activeFmt.id === 'ouroboros' ? 'Current Archive:' : 'Points:';
   const ptsLabel = document.getElementById('formatPointsUsedLabel');
-  ptsLabel.textContent = audit.unlimitedPoints ? `${audit.totalPoints} / ∞` : `${audit.totalPoints} / ${audit.pointCap}`;
-  const overBudget = !audit.unlimitedPoints && audit.totalPoints > audit.pointCap;
-  ptsLabel.className = overBudget ? 'font-bold text-rose-400' : 'font-bold text-emerald-300';
+  if (ptsLabel) {
+    ptsLabel.textContent = audit.unlimitedPoints ? `${audit.totalPoints} / ∞` : `${audit.totalPoints} / ${audit.pointCap}`;
+    const overBudget = !audit.unlimitedPoints && audit.totalPoints > audit.pointCap;
+    ptsLabel.className = overBudget ? 'font-bold text-rose-400' : 'font-bold text-emerald-300';
+  }
 
   const projectionsContainer = document.getElementById('ouroborosPointsProjections');
-  projectionsContainer.classList.toggle('hidden', activeFmt.id !== 'ouroboros');
-  if (activeFmt.id === 'ouroboros') {
-    const projections = getOuroborosPointsProjections(deck, activeFmt);
-    document.getElementById('hundredCardPointsLabel').textContent = projections.hundredCardPoints;
-    document.getElementById('proportionalRecordsPointsLabel').textContent = projections.proportionalPoints;
+  if (projectionsContainer) {
+    projectionsContainer.classList.toggle('hidden', activeFmt.id !== 'ouroboros');
+    if (activeFmt.id === 'ouroboros') {
+      const projections = getOuroborosPointsProjections(deck, activeFmt);
+      const hEl = document.getElementById('hundredCardPointsLabel');
+      const pEl = document.getElementById('proportionalRecordsPointsLabel');
+      if (hEl) hEl.textContent = projections.hundredCardPoints;
+      if (pEl) pEl.textContent = projections.proportionalPoints;
+    }
   }
 
   const statusDot = document.getElementById('formatStatusDot');
   const statusText = document.getElementById('formatStatusSummaryText');
-  if (audit.isLegal) {
-    statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-    statusText.textContent = 'Legal';
-    statusText.className = 'text-emerald-300';
-  } else {
-    statusDot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-pulse';
-    statusText.textContent = `${audit.violations.length} Issue(s)`;
-    statusText.className = 'text-rose-300';
+  if (statusDot && statusText) {
+    if (audit.isLegal) {
+      statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      statusText.textContent = 'Legal';
+      statusText.className = 'text-emerald-300';
+    } else {
+      statusDot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-pulse';
+      statusText.textContent = `${audit.violations.length} Issue(s)`;
+      statusText.className = 'text-rose-300';
+    }
   }
 
   const auditList = document.getElementById('formatAuditList');
-  if (audit.isLegal && audit.breakdown.length === 0 && audit.warnings.length === 0) {
-    auditList.innerHTML = `<div class="text-emerald-300">✓ Deck passes all rules of <strong>${escapeXml(activeFmt.name)}</strong> (${escapeXml(activeFmt.startingLifeFormula || '')}).</div>`;
-  } else {
-    const vioHtml = audit.violations.map(v => `<div class="text-rose-300">⚠ ${escapeXml(v)}</div>`).join('');
-    const warningHtml = audit.warnings.map(w => `<div class="text-amber-300">ⓘ ${escapeXml(w)}</div>`).join('');
-    const ptsHtml = audit.breakdown.map(p => `<div class="text-starlight-200 font-mono text-[11px]">• ${escapeXml(p)}</div>`).join('');
-    auditList.innerHTML = vioHtml + warningHtml + ptsHtml;
+  if (auditList) {
+    if (audit.isLegal && audit.breakdown.length === 0 && audit.warnings.length === 0) {
+      auditList.innerHTML = `<div class="text-emerald-300">✓ Deck passes all rules of <strong>${escapeXml(activeFmt.name)}</strong> (${escapeXml(activeFmt.startingLifeFormula || '')}).</div>`;
+    } else {
+      const vioHtml = audit.violations.map(v => `<div class="text-rose-300">⚠ ${escapeXml(v)}</div>`).join('');
+      const warningHtml = audit.warnings.map(w => `<div class="text-amber-300">ⓘ ${escapeXml(w)}</div>`).join('');
+      const ptsHtml = audit.breakdown.map(p => `<div class="text-starlight-200 font-mono text-[11px]">• ${escapeXml(p)}</div>`).join('');
+      auditList.innerHTML = vioHtml + warningHtml + ptsHtml;
+    }
   }
+
+  renderDeckOrientationRolesAndMetrics(deck, activeFmt);
 }
 
 function getSortedDeckCards(cards) {
@@ -1179,15 +1385,18 @@ function getGridColumnsClass() {
 function buildSpoilerCardTile(card) {
   const badgeVisibility = state.showOverlayBadges ? '' : 'opacity-0 group-hover:opacity-100';
   const activeFmt = getActiveFormat();
+  const activeDeck = getActiveDeck();
   const cardPts = computeSingleCardEntryPoints(card, activeFmt);
   const tags = Array.isArray(card.tags) ? card.tags : [];
   const isReadOnly = Boolean(state.sharedViewData);
-  const activeDeck = getActiveDeck();
   const featureKey = getFeaturedCardKey(card);
   const isExemplarFeature = activeDeck?.exemplarFeatureId === featureKey;
   const isSampleFeature = (activeDeck?.sampleFeatureCardIds || []).includes(featureKey);
-  const cardFormatViolations = getCardZone(card) === 'main' ? getCardFormatViolations(card, activeFmt) : [];
+  const cardFormatViolations = getCardZone(card) === 'main' ? getCardFormatViolations(card, activeFmt, activeDeck) : [];
   const cardFormatViolationText = cardFormatViolations.join(' ');
+  const accessBadgeHtml = typeof buildCardAccessibilityBadgeHtml === 'function'
+    ? buildCardAccessibilityBadgeHtml(card)
+    : '';
 
   return `
     <div class="group relative rounded-2xl overflow-hidden bg-transparent border border-abyss-700 hover:border-starlight-300 card-foil-shadow select-none flex flex-col">
@@ -1198,6 +1407,7 @@ function buildSpoilerCardTile(card) {
           : ''}
 
         ${renderGameBadge(card.sourceGame, `absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold uppercase tracking-wider shadow-md transition-opacity ${badgeVisibility}`)}
+        ${accessBadgeHtml ? `<div class="absolute bottom-2 left-2 z-10 pointer-events-none transition-opacity ${badgeVisibility}">${accessBadgeHtml}</div>` : ''}
 
         <div class="absolute top-2 right-2 flex items-center gap-1 transition-opacity ${badgeVisibility}">
           ${cardPts > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-purple-950/95 border border-purple-400/60 text-purple-200 font-mono text-[10px] font-bold shadow">${cardPts}p</span>` : ''}
@@ -1237,61 +1447,70 @@ function renderDeckWorkspace() {
   const canvas = document.getElementById('deckCanvas');
   if (!deck || !canvas) return;
 
-  document.getElementById('activeDeckTitle').textContent = deck.name;
+  const titleEl = document.getElementById('activeDeckTitle');
+  if (titleEl) titleEl.textContent = deck.name;
   const folderMembership = document.getElementById('activeDeckFolderMembership');
-  folderMembership.classList.toggle('hidden', deck.isReadOnlyShared || state.deckFolders.length === 0);
-  folderMembership.innerHTML = deck.isReadOnlyShared || state.deckFolders.length === 0
-    ? ''
-    : `<span class="text-[10px] font-semibold uppercase tracking-wider text-starlight-200">Folders:</span>
-      ${state.deckFolders.map(folder => `<label class="flex items-center gap-1 text-[11px] text-starlight-100"><input type="checkbox" data-active-deck-folder-id="${escapeXml(folder.id)}" ${deck.folderIds.includes(folder.id) ? 'checked' : ''} class="accent-starlight-300"><span>${escapeXml(folder.name)}</span></label>`).join('')}`;
-  folderMembership.querySelectorAll('[data-active-deck-folder-id]').forEach(input => {
-    input.addEventListener('change', () => {
-      const folderId = input.dataset.activeDeckFolderId;
-      deck.folderIds = input.checked
-        ? Array.from(new Set([...deck.folderIds, folderId]))
-        : deck.folderIds.filter(id => id !== folderId);
-      saveAllStateToStorage();
-      syncAllViews();
+  if (folderMembership) {
+    folderMembership.classList.toggle('hidden', deck.isReadOnlyShared || state.deckFolders.length === 0);
+    folderMembership.innerHTML = deck.isReadOnlyShared || state.deckFolders.length === 0
+      ? ''
+      : `<span class="text-[10px] font-semibold uppercase tracking-wider text-starlight-200">Folders:</span>
+        ${state.deckFolders.map(folder => `<label class="flex items-center gap-1 text-[11px] text-starlight-100"><input type="checkbox" data-active-deck-folder-id="${escapeXml(folder.id)}" ${(deck.folderIds || []).includes(folder.id) ? 'checked' : ''} class="accent-starlight-300"><span>${escapeXml(folder.name)}</span></label>`).join('')}`;
+    folderMembership.querySelectorAll('[data-active-deck-folder-id]').forEach(input => {
+      input.addEventListener('change', () => {
+        const folderId = input.dataset.activeDeckFolderId;
+        deck.folderIds = input.checked
+          ? Array.from(new Set([...(deck.folderIds || []), folderId]))
+          : (deck.folderIds || []).filter(id => id !== folderId);
+        saveAllStateToStorage();
+        syncAllViews();
+      });
     });
-  });
+  }
   const activeZoneCards = getDeckZoneCards(deck);
   const activeZone = DECK_ZONES.find(zone => zone.id === state.activeDeckZone) || DECK_ZONES;
   const zoneSelector = document.getElementById('activeDeckZoneSelect');
   if (zoneSelector) zoneSelector.value = activeZone.id;
-  document.getElementById('totalCardCountBadge').textContent = `${activeZoneCards.reduce((sum, c) => sum + c.quantity, 0)} ${activeZone.label}`;
+  const totalCountBadge = document.getElementById('totalCardCountBadge');
+  if (totalCountBadge) totalCountBadge.textContent = `${activeZoneCards.reduce((sum, c) => sum + c.quantity, 0)} ${activeZone.label}`;
 
   const gameCounts = {};
   activeZoneCards.forEach(c => {
     const g = (c.sourceGame || 'CUSTOM').toUpperCase();
     gameCounts[g] = (gameCounts[g] || 0) + c.quantity;
   });
-  document.getElementById('gameBreakdownPills').innerHTML = Object.entries(gameCounts)
-    .sort((a, b) => b[4] - a[4])
-    .map(([game, count]) => {
-      const theme = getBadgeStyleForGame(game);
-      return `<span style="${theme.pillStyle}" class="px-2 py-0.5 rounded-md border font-mono text-[11px] font-semibold">${count} ${escapeXml(game)}</span>`;
-    }).join('');
+  const pillsEl = document.getElementById('gameBreakdownPills');
+  if (pillsEl) {
+    pillsEl.innerHTML = Object.entries(gameCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([game, count]) => {
+        const theme = getBadgeStyleForGame(game);
+        return `<span style="${theme.pillStyle}" class="px-2 py-0.5 rounded-md border font-mono text-[11px] font-semibold">${count} ${escapeXml(game)}</span>`;
+      }).join('');
+  }
 
   const allTagsSet = new Set();
   activeZoneCards.forEach(c => (c.tags || []).forEach(t => allTagsSet.add(t)));
   const tagStrip = document.getElementById('deckTagFilterStrip');
-  if (allTagsSet.size > 0) {
-    tagStrip.classList.remove('hidden');
-    tagStrip.innerHTML = `
-      <span class="text-sky-300 font-bold mr-1">Filter by Tag:</span>
-      <button type="button" data-filter-tag="" class="px-2 py-0.5 rounded-md font-mono cursor-pointer ${state.activeTagFilter === '' ? 'bg-sky-400 text-abyss-950 font-bold' : 'bg-abyss-950 text-slate-300 border border-abyss-700'}">All</button>
-      ${Array.from(allTagsSet).sort().map(t => `
-        <button type="button" data-filter-tag="${escapeXml(t)}" class="px-2 py-0.5 rounded-md font-mono cursor-pointer ${state.activeTagFilter === t ? 'bg-sky-400 text-abyss-950 font-bold' : 'bg-abyss-950 text-sky-200 border border-sky-500/40'}">#${escapeXml(t)}</button>
-      `).join('')}
-    `;
-    tagStrip.querySelectorAll('[data-filter-tag]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.activeTagFilter = btn.dataset.filterTag;
-        renderDeckWorkspace();
+  if (tagStrip) {
+    if (allTagsSet.size > 0) {
+      tagStrip.classList.remove('hidden');
+      tagStrip.innerHTML = `
+        <span class="text-sky-300 font-bold mr-1">Filter by Tag:</span>
+        <button type="button" data-filter-tag="" class="px-2 py-0.5 rounded-md font-mono cursor-pointer ${state.activeTagFilter === '' ? 'bg-sky-400 text-abyss-950 font-bold' : 'bg-abyss-950 text-slate-300 border border-abyss-700'}">All</button>
+        ${Array.from(allTagsSet).sort().map(t => `
+          <button type="button" data-filter-tag="${escapeXml(t)}" class="px-2 py-0.5 rounded-md font-mono cursor-pointer ${state.activeTagFilter === t ? 'bg-sky-400 text-abyss-950 font-bold' : 'bg-abyss-950 text-sky-200 border border-sky-500/40'}">#${escapeXml(t)}</button>
+        `).join('')}
+      `;
+      tagStrip.querySelectorAll('[data-filter-tag]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTagFilter = btn.dataset.filterTag;
+          renderDeckWorkspace();
+        });
       });
-    });
-  } else {
-    tagStrip.classList.add('hidden');
+    } else {
+      tagStrip.classList.add('hidden');
+    }
   }
 
   if (activeZoneCards.length === 0) {
@@ -1533,7 +1752,6 @@ function renderBookmarksView() {
   });
 }
 
-// =========================================================================
 Object.assign(window, {
   buildInitialDeckslots,
   getUserDeckStorageKey,
@@ -1550,6 +1768,8 @@ Object.assign(window, {
   computeSingleCardEntryPoints,
   getCardFormatViolations,
   evaluateDeckAgainstFormat,
+  setDeckOrientationRole,
+  renderDeckOrientationRolesAndMetrics,
   renderFormatPointsList,
   renderFormatsStudio,
   addCardToDeck,
