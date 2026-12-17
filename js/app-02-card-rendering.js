@@ -1,8 +1,11 @@
 'use strict';
+
+// =========================================================================
 // 7. UTILITIES, STICKY VERSION PREFERENCE, & SVG CARD FRAME RENDERER
 // =========================================================================
 function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');
+  if (!container) return;
   const toast = document.createElement('div');
   const colors = {
     info: 'bg-abyss-850 border-abyss-600 text-starlight-50',
@@ -58,32 +61,6 @@ function renderGameBadge(gameCode, classes = '') {
   return `<span title="${escapeXml(game.fullName)}" style="${game.badgeStyle}" class="${classes} inline-flex items-center gap-1 border">${logo}${escapeXml(gameCode)}</span>`;
 }
 
-function formatOrientationTokenLabel(token) {
-  const parsed = typeof parseOrientationToken === 'function'
-    ? parseOrientationToken(token)
-    : { gameId: 'CUSTOM', name: String(token || '') };
-  return parsed.gameId && parsed.gameId !== 'CUSTOM'
-    ? `${parsed.gameId}: ${parsed.name}`
-    : parsed.name;
-}
-
-function renderCardAccessibilitySummaryHtml(card) {
-  if (typeof extractCardAccessibilityRequirements !== 'function') {
-    return { nonisoText: 'None', isoText: 'None', ambiText: 'None' };
-  }
-  const reqs = extractCardAccessibilityRequirements(card);
-  const fmtList = list => (Array.isArray(list) && list.length > 0)
-    ? list.map(t => escapeXml(formatOrientationTokenLabel(t))).join(', ')
-    : 'None';
-  return {
-    nonisoText: fmtList(reqs.nonisometronic),
-    isoText: fmtList(reqs.isometronic),
-    ambiText: reqs.ambimetronic.length > 0
-      ? `${fmtList(reqs.ambimetronic)}${reqs.gameId === 'SWU' ? ' (+2/unmet)' : ''}`
-      : 'None'
-  };
-}
-
 function getStartingDeckFractionPercent(gameCode, cardCount = 1) {
   const startingDeckSize = Number(ALL_SUPPORTED_GAMES.find(game => game.id === gameCode)?.startingDeckSize);
   const count = Number(cardCount);
@@ -92,7 +69,82 @@ function getStartingDeckFractionPercent(gameCode, cardCount = 1) {
     : null;
 }
 
+function formatOrientationShortLabel(key) {
+  const str = String(key || '');
+  const sep = str.indexOf('::');
+  if (sep < 0) return str;
+  const gameId = str.slice(0, sep);
+  const name = str.slice(sep + 2);
+  return `${gameId}: ${name}`;
+}
+
+function buildCardMetametronicHudHtml(card, deck = null) {
+  if (!card || typeof extractCardMetametronicProfile !== 'function') return '';
+  const profile = extractCardMetametronicProfile(card);
+  const gestalt = typeof createEffectGestalt === 'function' ? createEffectGestalt(card) : null;
+  const activeDeck = deck || (typeof getActiveDeck === 'function' ? getActiveDeck() : null);
+  const selected = typeof getDeckSelectedOrientations === 'function' && activeDeck
+    ? getDeckSelectedOrientations(activeDeck)
+    : { primary: [], secondary: [], all: [] };
+  const access = typeof evaluateOrientationUnionAccessibility === 'function' && selected.all.length > 0
+    ? evaluateOrientationUnionAccessibility(selected.all)
+    : null;
+  const accessibleSet = new Set((access?.accessible || []).map(o => o.key));
+
+  const renderChipList = (keys, emptyText, toneClass) => {
+    if (!Array.isArray(keys) || keys.length === 0) {
+      return `<span class="text-[10px] text-slate-400 italic">${escapeXml(emptyText)}</span>`;
+    }
+    return keys.map(k => {
+      const covered = selected.all.length > 0 ? accessibleSet.has(k) : null;
+      const statusSuffix = covered === null ? '' : (covered ? ' ✓' : ' ✕');
+      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-mono ${toneClass}">${escapeXml(formatOrientationShortLabel(k))}${statusSuffix}</span>`;
+    }).join(' ');
+  };
+
+  let taxHtml = '';
+  if (card.sourceGame === 'SWU' && profile.ambimetronic.length > 0 && selected.all.length > 0) {
+    const unpermitted = profile.ambimetronic.filter(k => !accessibleSet.has(k));
+    if (unpermitted.length > 0) {
+      taxHtml = `<div class="text-[10px] font-mono text-amber-300 mt-1">Native Aspect Surcharge: +${unpermitted.length * 2} Metrons (${unpermitted.length} unpermitted)</div>`;
+    }
+  }
+
+  return `
+    <div class="space-y-1.5 text-xs">
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300 w-28 shrink-0">Isometronic:</span>
+        <div class="flex flex-wrap gap-1">${renderChipList(profile.isometronic, 'None (unparticularized or 0)', 'bg-sky-950/60 border-sky-500/40 text-sky-200')}</div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-purple-300 w-28 shrink-0">Nonisometronic:</span>
+        <div class="flex flex-wrap gap-1">${renderChipList(profile.nonisometronic, 'None (open permission)', 'bg-purple-950/60 border-purple-500/40 text-purple-200')}</div>
+      </div>
+      ${profile.ambimetronic.length > 0 ? `
+        <div class="flex flex-wrap items-center gap-1">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300 w-28 shrink-0">Ambimetronic:</span>
+          <div class="flex flex-wrap gap-1">${renderChipList(profile.ambimetronic, 'None', 'bg-amber-950/60 border-amber-500/40 text-amber-200')}</div>
+        </div>
+      ` : ''}
+      ${taxHtml}
+      ${gestalt ? `<div class="text-[10px] font-mono text-slate-400">Effect-Gestalt Bundle: ${gestalt.gestalts.length} immutable clause(s)</div>` : ''}
+    </div>
+  `;
+}
+
+function buildCardAccessibilityBadgeHtml(card) {
+  if (!card || typeof extractCardMetametronicProfile !== 'function') return '';
+  const profile = extractCardMetametronicProfile(card);
+  const parts = [];
+  if (profile.isometronic.length > 0) parts.push(`ISO:${profile.isometronic.length}`);
+  if (profile.nonisometronic.length > 0) parts.push(`NON:${profile.nonisometronic.length}`);
+  if (profile.ambimetronic.length > 0) parts.push(`AMB:${profile.ambimetronic.length}`);
+  if (parts.length === 0) return '';
+  return `<span class="px-1.5 py-0.5 rounded bg-abyss-950/90 border border-sky-400/50 text-sky-200 font-mono text-[9px] font-bold shadow" title="Metametronic Requirements (${parts.join(' · ')})">${escapeXml(parts.join('·'))}</span>`;
+}
+
 function getCardPreferenceKey(card) {
+  if (!card) return 'CUSTOM::unknown';
   if (card.sourceGame === 'PKM' && card.id) {
     return `PKM::${card.id}`;
   }
@@ -100,24 +152,24 @@ function getCardPreferenceKey(card) {
 }
 
 function getPreferredVersionIdx(card, deckOverride = null) {
-  const targetDeck = deckOverride || getActiveDeck();
+  if (!card) return 0;
+  const targetDeck = deckOverride || (typeof getActiveDeck === 'function' ? getActiveDeck() : null);
   const key = getCardPreferenceKey(card);
-  const maxIdx = Math.max(0, (card.versions?.length || 1) - 1);
+  const versions = Array.isArray(card.versions) ? card.versions : [];
+  const maxIdx = Math.max(0, versions.length - 1);
   const resolveIndex = stored => {
     if (typeof stored === 'string') {
-      const found = (card.versions || []).findIndex(version => getVersionPreferenceKey(version) === stored);
+      const found = versions.findIndex(version => getVersionPreferenceKey(version) === stored);
       return found >= 0 ? found : 0;
     }
     return Math.min(maxIdx, Math.max(0, Number(stored) || 0));
   };
 
-  // 1. Check deck-specific preferred version first
   if (targetDeck && targetDeck.deckPreferredVersions && targetDeck.deckPreferredVersions[key] !== undefined) {
     return resolveIndex(targetDeck.deckPreferredVersions[key]);
   }
 
-  // 2. Fallback to global preferred version
-  const saved = state.preferredVersions[key];
+  const saved = state.preferredVersions?.[key];
   if (saved !== undefined && saved !== null) {
     return resolveIndex(saved);
   }
@@ -125,6 +177,7 @@ function getPreferredVersionIdx(card, deckOverride = null) {
 }
 
 function getVersionPreferenceKey(version) {
+  if (!version) return '';
   const key = version.id || (version.setInfo || version.label
     ? `${version.setInfo || ''}::${version.label || ''}`
     : version.imageUrl);
@@ -133,7 +186,7 @@ function getVersionPreferenceKey(version) {
 
 function applyCustomVersionsToCard(card) {
   if (!card) return card;
-  const customVersions = state.customCardVersions[getCardPreferenceKey(card)];
+  const customVersions = state.customCardVersions?.[getCardPreferenceKey(card)];
   if (!Array.isArray(customVersions) || customVersions.length === 0) return card;
   if (!Array.isArray(card.versions) || card.versions.length === 0) {
     card.versions = [{
@@ -188,8 +241,8 @@ async function optimizeCustomVersionImage(file) {
 }
 
 function ensurePreferredVersionAvailable(targetCard, sourceCard, preferenceKey) {
-  const sourceVersion = (sourceCard.versions || []).find(version => getVersionPreferenceKey(version) === preferenceKey);
-  if (!sourceVersion) return;
+  const sourceVersion = (sourceCard?.versions || []).find(version => getVersionPreferenceKey(version) === preferenceKey);
+  if (!sourceVersion || !targetCard) return;
   if (!Array.isArray(targetCard.versions)) targetCard.versions = [];
   if (targetCard.versions.some(version => getVersionPreferenceKey(version) === preferenceKey)) return;
   const firstVersion = targetCard.versions || sourceCard.versions;
@@ -199,7 +252,7 @@ function ensurePreferredVersionAvailable(targetCard, sourceCard, preferenceKey) 
 }
 
 function setDeckSpecificPreferredVersion(card, versionIdx) {
-  if (state.sharedViewData) return;
+  if (state.sharedViewData || !card) return;
   const deck = getActiveDeck();
   if (!deck) return;
   const idx = Math.max(0, Number(versionIdx) || 0);
@@ -208,7 +261,7 @@ function setDeckSpecificPreferredVersion(card, versionIdx) {
   if (!deck.deckPreferredVersions) deck.deckPreferredVersions = {};
   deck.deckPreferredVersions[key] = preferenceKey;
 
-  deck.cards.forEach(dc => {
+  (deck.cards || []).forEach(dc => {
     if (getCardPreferenceKey(dc) === key) {
       ensurePreferredVersionAvailable(dc, card, preferenceKey);
       dc.selectedVersionIdx = getPreferredVersionIdx(dc, deck);
@@ -219,12 +272,12 @@ function setDeckSpecificPreferredVersion(card, versionIdx) {
 }
 
 function clearDeckSpecificPreferredVersion(card) {
-  if (state.sharedViewData) return;
+  if (state.sharedViewData || !card) return;
   const deck = getActiveDeck();
   if (!deck || !deck.deckPreferredVersions) return;
   const key = getCardPreferenceKey(card);
   delete deck.deckPreferredVersions[key];
-  deck.cards.forEach(dc => {
+  (deck.cards || []).forEach(dc => {
     if (getCardPreferenceKey(dc) === key) {
       dc.selectedVersionIdx = getPreferredVersionIdx(dc, { deckPreferredVersions: {} });
     }
@@ -233,6 +286,7 @@ function clearDeckSpecificPreferredVersion(card) {
 }
 
 function setPreferredVersionForCard(card, versionIdx) {
+  if (!card) return;
   const idx = Math.max(0, Number(versionIdx) || 0);
   card.selectedVersionIdx = idx;
   const key = getCardPreferenceKey(card);
@@ -241,7 +295,7 @@ function setPreferredVersionForCard(card, versionIdx) {
 
   state.decks.forEach(deck => {
     const hasDeckOverride = deck.deckPreferredVersions && deck.deckPreferredVersions[key] !== undefined;
-    deck.cards.forEach(dc => {
+    (deck.cards || []).forEach(dc => {
       if (getCardPreferenceKey(dc) === key) {
         ensurePreferredVersionAvailable(dc, card, preferenceKey);
         if (!hasDeckOverride) {
@@ -283,9 +337,14 @@ function toggleCardBookmark(card) {
 }
 
 function getActiveVersion(card, explicitVersionIdx = null) {
+  if (!card) {
+    return { label: '1st: Original Printing', setInfo: 'Original Printing', year: 2000, imageUrl: '' };
+  }
   if (Array.isArray(card.versions) && card.versions.length > 0) {
-    const idx = explicitVersionIdx === null ? getPreferredVersionIdx(card) : Math.min(card.versions.length - 1, Math.max(0, explicitVersionIdx));
-    return card.versions[idx];
+    const idx = explicitVersionIdx === null
+      ? getPreferredVersionIdx(card)
+      : Math.min(card.versions.length - 1, Math.max(0, explicitVersionIdx));
+    return card.versions[idx] || card.versions;
   }
   return {
     label: `1st: ${card.setInfo || 'Original Printing'}`,
@@ -296,25 +355,25 @@ function getActiveVersion(card, explicitVersionIdx = null) {
 }
 
 function buildGeneratedCardSvg(card, activeVer, includeCardArt = false) {
-  const game = (card.sourceGame || 'CUSTOM').toUpperCase();
+  const game = (card?.sourceGame || 'CUSTOM').toUpperCase();
   const accent = getBadgeStyleForGame(game).accentHex || '#fde047';
-  const name = escapeXml(card.name || 'Unnamed Card');
-  const typeLine = escapeXml(card.typeLine || card.category || 'Universal Card');
+  const name = escapeXml(card?.name || 'Unnamed Card');
+  const typeLine = escapeXml(card?.typeLine || card?.category || 'Universal Card');
   const rawStats = includeCardArt
-    ? card.typeCode === 'Stratagem'
+    ? card?.typeCode === 'Stratagem'
       ? [`E ${card.numericCost ?? 0}`, card.rarity].filter(Boolean).join(' · ')
       : [
-        `E ${card.numericCost ?? 0}`,
-        `M ${card.meleeAttack ?? card.atkNum ?? '-'}`,
-        `R ${card.rangedAttack ?? '-'}`,
-        `HP ${card.defNum ?? '-'}`,
-        `ARM ${card.armour ?? '-'}`
+        `E ${card?.numericCost ?? 0}`,
+        `M ${card?.meleeAttack ?? card?.atkNum ?? '-'}`,
+        `R ${card?.rangedAttack ?? '-'}`,
+        `HP ${card?.defNum ?? '-'}`,
+        `ARM ${card?.armour ?? '-'}`
       ].join(' · ')
-    : card.statsText || `Cost ${card.numericCost ?? 0}`;
+    : card?.statsText || `Cost ${card?.numericCost ?? 0}`;
   const stats = escapeXml(rawStats);
   const verText = escapeXml(activeVer?.setInfo || '1st Printing');
-  const artImageUrl = includeCardArt ? card.artImageUrl || activeVer?.artImageUrl || activeVer?.imageUrl || '' : '';
-  const rawRules = String(card.rulesText || 'No rules text.');
+  const artImageUrl = includeCardArt ? card?.artImageUrl || activeVer?.artImageUrl || activeVer?.imageUrl || '' : '';
+  const rawRules = String(card?.rulesText || 'No rules text.');
 
   const words = rawRules.split(/\s+/);
   const lines = [];
@@ -331,7 +390,7 @@ function buildGeneratedCardSvg(card, activeVer, includeCardArt = false) {
   if (cur.trim() && lines.length < 6) lines.push(cur.trim());
 
   const textSpans = lines.map((line, i) => `<tspan x="24" dy="${i === 0 ? 0 : 16}">${escapeXml(line)}</tspan>`).join('');
-  const uid = escapeXml(String(card.id || Math.random()).replace(/[^a-zA-Z0-9]/g, ''));
+  const uid = escapeXml(String(card?.id || Math.random()).replace(/[^a-zA-Z0-9]/g, ''));
 
   return `
     <svg viewBox="0 0 300 420" class="w-full h-full block select-none" xmlns="http://www.w3.org/2000/svg">
@@ -363,7 +422,7 @@ function buildGeneratedCardSvg(card, activeVer, includeCardArt = false) {
 
       <rect x="14" y="236" width="272" height="28" rx="7" fill="#0a1124" stroke="#243766"/>
       <text x="24" y="${includeCardArt ? 249 : 254}" fill="#fef9c3" font-family="Inter, sans-serif" font-size="${includeCardArt ? 9.5 : 11}" font-weight="600">${typeLine.slice(0, 35)}</text>
-      ${includeCardArt ? `<text x="24" y="261" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="8.5">${escapeXml([card.faction, card.army].filter(Boolean).join(' · ') || 'Neutral')}</text>` : ''}
+      ${includeCardArt ? `<text x="24" y="261" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="8.5">${escapeXml([card?.faction, card?.army].filter(Boolean).join(' · ') || 'Neutral')}</text>` : ''}
 
       <rect x="14" y="272" width="272" height="106" rx="8" fill="#060b19" stroke="#18264a"/>
       <text x="24" y="293" fill="#f8fafc" font-family="Inter, sans-serif" font-size="11.5">${textSpans}</text>
@@ -383,6 +442,7 @@ function reportAlphaFitFallback(src, error) {
   alphaFitFallbackLogged = true;
   console.warn('Card alpha-bound fitting is unavailable for this image; retaining contain sizing.', src, error || '');
 }
+
 const alphaFitResizeObserver = typeof ResizeObserver !== 'undefined'
   ? new ResizeObserver(entries => entries.forEach(entry => {
       const img = entry.target.querySelector('img[data-alpha-fit]');
@@ -391,7 +451,7 @@ const alphaFitResizeObserver = typeof ResizeObserver !== 'undefined'
   : null;
 
 function applyAlphaFitBounds(img) {
-  if (!img.naturalWidth || !img.naturalHeight) return;
+  if (!img?.naturalWidth || !img?.naturalHeight) return;
   const bounds = img._alphaFitBounds;
   const host = img.parentElement;
   if (!bounds || !host) return;
@@ -431,7 +491,16 @@ function applyAlphaFitBounds(img) {
 function fitCardImageToAlpha(img) {
   if (!img?.naturalWidth || !img.naturalHeight) return;
   const src = img.currentSrc || img.src;
-  if (new URL(src, window.location.href).hostname === 'art.hearthstonejson.com') {
+  if (!src || src.startsWith('data:image/svg+xml')) {
+    img.classList.add('object-contain');
+    return;
+  }
+  try {
+    if (new URL(src, window.location.href).hostname === 'art.hearthstonejson.com') {
+      img.classList.add('object-contain');
+      return;
+    }
+  } catch (e) {
     img.classList.add('object-contain');
     return;
   }
@@ -631,7 +700,7 @@ function buildWarpforgeCardHtml(card, activeVer) {
     ? `<div class="absolute z-20 flex items-center justify-center font-bold text-white" style="right:${layout.armour.right};bottom:${layout.armour.bottom};width:${layout.armour.width};aspect-ratio:1;text-align:center;font-size:clamp(7px, 2.8vw, 13px);text-shadow:1px 1px 2px #000"><img src="https://warpforge-deck.com/img/ui/pedestal_icon_armor.png" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="absolute inset-0 h-full w-full object-contain"><span class="relative z-10">${escapeXml(String(card.armour))}</span></div>`
     : '';
   const baseArtHtml = fallbackImageUrl && fallbackImageUrl !== artImageUrl
-    ? `<img src="${escapeXml(fallbackImageUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute inset-0 z-[1] h-full w-full object-cover"/>`
+    ? `<img src="${escapeXml(fallbackImageUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute inset-0 z-[6] h-full w-full object-cover"/>`
     : '';
   const costHtml = showCost
     ? `<div class="absolute right-0 top-[18%] z-20 flex aspect-square w-[19%] items-center justify-center font-bold text-white" style="font-size:clamp(10px, 5vw, 20px);line-height:1;text-shadow:1px 1px 2px #000"><img src="https://warpforge-deck.com/img/ui/mana_cost.png" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="absolute inset-0 h-full w-full object-contain"><span class="relative z-10">${escapeXml(String(cost))}</span></div>`
@@ -643,9 +712,9 @@ function buildWarpforgeCardHtml(card, activeVer) {
   return `
     <div class="relative w-full h-full overflow-hidden select-none bg-[#100c0c] text-white" aria-label="${name}">
       <div class="absolute inset-0 bg-gradient-to-br from-slate-800 via-[#171522] to-black"></div>
-      <div data-warpforge-art-fallback class="absolute inset-x-[12%] top-[35%] z-[1] hidden items-center justify-center text-center text-xs text-slate-300/80">Artwork unavailable<br>${escapeXml(card.army || card.faction || 'Warpforge')}</div>
+      <div data-warpforge-art-fallback class="absolute inset-x-[12%] top-[35%] z-[6] hidden items-center justify-center text-center text-xs text-slate-300/80">Artwork unavailable<br>${escapeXml(card.army || card.faction || 'Warpforge')}</div>
       ${baseArtHtml}
-      ${artImageUrl ? `<img src="${escapeXml(artImageUrl)}" ${fallbackAttr} alt="${name}" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="window.handleWarpforgeImageError(this)" class="absolute inset-0 z-[2] h-full w-full object-cover" style="${artMaskStyle}"/>` : ''}
+      ${artImageUrl ? `<img src="${escapeXml(artImageUrl)}" ${fallbackAttr} alt="${name}" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="window.handleWarpforgeImageError(this)" class="absolute inset-0 z-[7] h-full w-full object-cover" style="${artMaskStyle}"/>` : ''}
       ${frameUrl ? `<img src="${escapeXml(frameUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-fill z-10"/>` : ''}
       <div class="absolute inset-x-0 z-20 overflow-hidden text-center text-white" style="top:${textTop};max-height:${textMaxHeight}">
         <div style="padding-left:${layout.textLeft};padding-right:${layout.textRight};font-size:clamp(7px, 3.2vw, 14px);line-height:1.15;text-shadow:1px 1px 2px #000,-1px -1px 2px #000">
@@ -668,6 +737,7 @@ function buildWarpforgeCardHtml(card, activeVer) {
 }
 
 function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null, faceIdx = 0) {
+  if (!card) return `<div class="w-full h-full ${extraClasses}">${buildGeneratedCardSvg({ name: 'Unknown Card' }, {})}</div>`;
   const ver = getActiveVersion(card, explicitVersionIdx);
   const face = ver.faces?.[faceIdx] || card.faces?.[faceIdx];
   const imgUrl = ver.faces?.[faceIdx]?.imageUrl || face?.imageUrl || ver.imageUrl || card.imageUrl || '';
@@ -683,9 +753,7 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
   if (!imgUrl) {
     return `<div class="w-full h-full ${extraClasses}">${buildGeneratedCardSvg(faceCard, ver)}</div>`;
   }
-  // Escape single quotes (%27) so names like "Urza's Saga" never break the inline onerror string
   const fallbackSvgEncoded = encodeURIComponent(buildGeneratedCardSvg(faceCard, ver)).replace(/'/g, '%27');
-  const gwentOverlayHtml = '';
   return `
     <div class="relative w-full h-full overflow-hidden bg-transparent">
       <img
@@ -698,22 +766,43 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
         onerror="this.onerror=null; this.classList.remove('horizontal-card-rotated'); this.style.cssText=''; this._alphaFitBounds=null; this.dataset.alphaFit=''; this.dataset.alphaFitPending=''; this.src='data:image/svg+xml;charset=utf-8,${fallbackSvgEncoded}';"
         class="w-full h-full object-contain ${extraClasses}"
       />
-      ${gwentOverlayHtml}
     </div>
   `;
 }
 
-// =========================================================================
 Object.assign(window, {
-  showToast, escapeXml, getBadgeStyleForGame, renderGameLogo, renderGameBadge,
-  formatOrientationTokenLabel, renderCardAccessibilitySummaryHtml,
-  getStartingDeckFractionPercent, getCardPreferenceKey, getPreferredVersionIdx,
-  getVersionPreferenceKey, applyCustomVersionsToCard, optimizeCustomVersionImage,
-  ensurePreferredVersionAvailable, setDeckSpecificPreferredVersion,
-  clearDeckSpecificPreferredVersion, setPreferredVersionForCard, isCardBookmarked,
-  toggleCardBookmark, getActiveVersion, buildGeneratedCardSvg, alphaFitBoundsCache,
-  observedAlphaFitHosts, alphaFitFallbackLogged, reportAlphaFitFallback,
-  alphaFitResizeObserver, applyAlphaFitBounds, fitCardImageToAlpha,
-  handleWarpforgeImageError, WARPFORGE_CARD_LAYOUTS, renderWarpforgeInlineText,
-  buildWarpforgeCardHtml, renderCardVisualHtml
+  showToast,
+  escapeXml,
+  getBadgeStyleForGame,
+  renderGameLogo,
+  renderGameBadge,
+  getStartingDeckFractionPercent,
+  formatOrientationShortLabel,
+  buildCardMetametronicHudHtml,
+  buildCardAccessibilityBadgeHtml,
+  getCardPreferenceKey,
+  getPreferredVersionIdx,
+  getVersionPreferenceKey,
+  applyCustomVersionsToCard,
+  optimizeCustomVersionImage,
+  ensurePreferredVersionAvailable,
+  setDeckSpecificPreferredVersion,
+  clearDeckSpecificPreferredVersion,
+  setPreferredVersionForCard,
+  isCardBookmarked,
+  toggleCardBookmark,
+  getActiveVersion,
+  buildGeneratedCardSvg,
+  alphaFitBoundsCache,
+  observedAlphaFitHosts,
+  alphaFitFallbackLogged,
+  reportAlphaFitFallback,
+  alphaFitResizeObserver,
+  applyAlphaFitBounds,
+  fitCardImageToAlpha,
+  handleWarpforgeImageError,
+  WARPFORGE_CARD_LAYOUTS,
+  renderWarpforgeInlineText,
+  buildWarpforgeCardHtml,
+  renderCardVisualHtml
 });
