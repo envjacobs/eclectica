@@ -198,7 +198,7 @@ function parseBulkLineStrict(rawLine) {
   const trimmed = rawLine.trim();
   if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#')) return { skip: true };
 
-  const match = trimmed.match(/^(?:(\d+)\s*[xX]?\s+)?(?:\\[([A-Za-z0-9_-]+)\\]\s*)?(.+)$/);
+  const match = trimmed.match(/^(?:(\d+)\s*[xX]?\s+)?(?:\[([A-Za-z0-9_-]+)\]\s*)?(.+)$/);
   if (!match) {
     return {
       valid: false,
@@ -207,9 +207,9 @@ function parseBulkLineStrict(rawLine) {
     };
   }
 
-  const quantity = match[4] ? Math.max(1, parseInt(match[4], 10)) : 1;
-  const gameCode = match[5] ? match[5].toUpperCase() : '';
-  const cardName = match[6].trim();
+  const quantity = match[1] ? Math.max(1, parseInt(match[1], 10)) : 1;
+  const gameCode = match[2] ? match[2].toUpperCase() : '';
+  const cardName = match[3].trim();
 
   const validGameCodes = new Set(ALL_SUPPORTED_GAMES.map(g => g.id));
   if (!cardName || (gameCode && !validGameCodes.has(gameCode))) {

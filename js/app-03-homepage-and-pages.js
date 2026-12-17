@@ -250,7 +250,7 @@ function getScryfallLanguageConstraint(query) {
 function normalizeScryfallCard(raw) {
   let imageUrl = '';
   if (raw.image_uris?.normal) imageUrl = raw.image_uris.normal;
-  else if (raw.card_faces?.?.image_uris?.normal) imageUrl = raw.card_faces.image_uris.normal;
+  else if (raw.card_faces?.[0]?.image_uris?.normal) imageUrl = raw.card_faces[0].image_uris.normal;
   const faces = normalizeScryfallFaces(raw.card_faces);
 
   const oracleText = raw.oracle_text
@@ -290,7 +290,7 @@ function normalizeScryfallCard(raw) {
         setInfo: `${raw.set_name || 'MTG'} (${(raw.set || '').toUpperCase()})`,
         year: releaseYear,
         imageUrl,
-        artImageUrl: raw.image_uris?.art_crop || raw.card_faces?.?.image_uris?.art_crop || '',
+        artImageUrl: raw.image_uris?.art_crop || raw.card_faces?.[0]?.image_uris?.art_crop || '',
         frame: raw.frame || '',
         setCode: raw.set || '',
         language: raw.lang || 'en',
@@ -315,7 +315,7 @@ async function ensureOriginalSearchPrinting(card) {
       const printings = Array.isArray(data.data) ? data.data : [];
       const original = selectDefaultScryfallPrinting(printings) || printings || null;
       if (!original) throw new Error('Scryfall returned no printing for this card.');
-      const imageUrl = original.image_uris?.normal || original.card_faces?.?.image_uris?.normal || '';
+      const imageUrl = original.image_uris?.normal || original.card_faces?.[0]?.image_uris?.normal || '';
       if (!imageUrl) throw new Error('The original printing has no displayable card image.');
       const year = original.released_at ? Number(original.released_at.slice(0, 4)) : 1993;
       card.versions = [{
@@ -324,7 +324,7 @@ async function ensureOriginalSearchPrinting(card) {
         setInfo: `${original.set_name || 'MTG'} (${(original.set || '').toUpperCase()} #${original.collector_number || ''})`,
         year,
         imageUrl,
-        artImageUrl: original.image_uris?.art_crop || original.card_faces?.?.image_uris?.art_crop || '',
+        artImageUrl: original.image_uris?.art_crop || original.card_faces?.[0]?.image_uris?.art_crop || '',
         frame: original.frame || '',
         setCode: original.set || '',
         language: original.lang || 'en',
@@ -381,7 +381,7 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
 
     card.versions = allRawPrints.map((p, idx) => {
       const yr = p.released_at ? Number(p.released_at.slice(0, 4)) : 1993;
-      const img = p.image_uris?.normal || p.card_faces?.?.image_uris?.normal || '';
+      const img = p.image_uris?.normal || p.card_faces?.[0]?.image_uris?.normal || '';
       const faces = normalizeScryfallFaces(p.card_faces);
       const isDefault = p.id === defaultPrinting.id;
       const prefix = isDefault ? 'Default: ' : `#${idx + 1}: `;
@@ -391,7 +391,7 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
         setInfo: `${p.set_name} (${(p.set || '').toUpperCase()} #${p.collector_number}) · ${p.released_at || yr}`,
         year: yr,
         imageUrl: img,
-        artImageUrl: p.image_uris?.art_crop || p.card_faces?.?.image_uris?.art_crop || '',
+        artImageUrl: p.image_uris?.art_crop || p.card_faces?.[0]?.image_uris?.art_crop || '',
         frame: p.frame || '',
         setCode: p.set || '',
         language: p.lang || 'en',

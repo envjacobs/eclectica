@@ -127,7 +127,7 @@ async function openCardInspector(card) {
       event.preventDefault();
       const fileInput = document.getElementById('inspectorCustomVersionFile');
       const submitButton = customVersionForm.querySelector('button[type="submit"]');
-      const file = fileInput.files?.;
+      const file = fileInput.files?.[0];
       if (!file) {
         showToast('Choose an image for the custom version.', 'error');
         return;
@@ -1469,7 +1469,7 @@ function bindEvents() {
   });
 
   document.getElementById('uploadJsonInput').addEventListener('change', (e) => {
-    const file = e.target.files?.;
+    const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async (ev) => {
