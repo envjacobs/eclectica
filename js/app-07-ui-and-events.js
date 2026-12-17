@@ -202,7 +202,7 @@ async function openCardInspector(card) {
         event.preventDefault();
         const fileInput = document.getElementById('inspectorCustomVersionFile');
         const submitButton = customVersionForm.querySelector('button[type="submit"]');
-        const file = fileInput?.files?.;
+        const file = fileInput?.files?.[0];
         if (!file) {
           showToast('Choose an image for the custom version.', 'error');
           return;
@@ -639,7 +639,7 @@ function renderDeckVault() {
         return;
       }
       state.decks = state.decks.filter(d =&gt; d.id !== btn.dataset.delVaultDeck);
-      if (state.activeDeckId === btn.dataset.delVaultDeck) state.activeDeckId = state.decks.id;
+      if (state.activeDeckId === btn.dataset.delVaultDeck) state.activeDeckId = state.decks[0]?.id;
       saveAllStateToStorage();
       syncAllViews();
     });
@@ -1781,7 +1781,7 @@ function bindEvents() {
   });
 
   on('uploadJsonInput', 'change', (e) =&gt; {
-    const file = e.target.files?.;
+    const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async (ev) =&gt; {
@@ -1796,7 +1796,7 @@ function bindEvents() {
           state.deckVaultFolderFilter = 'all';
           state.activeDeckId = imported.activeDeckId &amp;&amp; state.decks.some(deck =&gt; deck.id === imported.activeDeckId)
             ? imported.activeDeckId
-            : state.decks?.id;
+            : state.decks[0]?.id;
           if (Array.isArray(imported.formats)) {
             if (isAdministrator()) {
               state.formats = imported.formats.map(normalizeFormat);
@@ -1807,7 +1807,7 @@ function bindEvents() {
             }
             state.activeFormatId = imported.activeFormatId &amp;&amp; state.formats.some(format =&gt; format.id === imported.activeFormatId)
               ? imported.activeFormatId
-              : state.formats?.id;
+              : state.formats[0]?.id;
           }
           if (Array.isArray(imported.customCardPool)) state.customCardPool = imported.customCardPool;
           if (Array.isArray(imported.bookmarkedCards)) state.bookmarkedCards = imported.bookmarkedCards;
