@@ -325,8 +325,8 @@ async function getCleanHearthstonePool() {
   const groupedByName = new Map();
   for (const c of rawAll) {
     if (!c || typeof c !== 'object' || !c.id || !c.name) continue;
-    // Strictly exclude Hero Skins, Playable Hero Portraits, & Hero Powers
-    if (c.type === 'HERO' || c.type === 'HERO_SKIN' || c.type === 'HERO_POWER' || c.type === 'ENCHANTMENT') continue;
+    // Collectible HERO cards with a mana cost are playable; portraits are not.
+    if ((c.type === 'HERO' && !Number.isFinite(c.cost)) || c.type === 'HERO_SKIN' || c.type === 'HERO_POWER' || c.type === 'ENCHANTMENT') continue;
     if (c.set === 'HERO_SKINS' || c.set === 'BATTLEGROUNDS' || c.set === 'MERCENARIES' || c.set === 'TAVERN_BRAWL') continue;
     if (c.collectible === false) continue;
     const normKey = c.name.trim().toLowerCase();

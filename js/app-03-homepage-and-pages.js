@@ -529,7 +529,8 @@ function normalizeHearthstoneGroup(rawList) {
   const primary = versionsSource[0];
   const statsParts = [`${primary.cost ?? 0} Mana`];
   if (primary.attack !== undefined && primary.health !== undefined) statsParts.push(`${primary.attack}/${primary.health}`);
-  const cardClass = primary.cardClass ? primary.cardClass.charAt(0) + primary.cardClass.slice(1).toLowerCase() : 'Neutral';
+  const classes = Array.isArray(primary.classes) && primary.classes.length ? primary.classes : [primary.cardClass || 'NEUTRAL'];
+  const cardClass = classes.map(value => value.charAt(0) + value.slice(1).toLowerCase()).join(' / ');
   const cardType = primary.type ? primary.type.charAt(0) + primary.type.slice(1).toLowerCase() : 'Card';
 
   const versions = versionsSource.map((item, idx) => ({

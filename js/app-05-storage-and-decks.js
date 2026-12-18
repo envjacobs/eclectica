@@ -180,7 +180,7 @@ function getActiveDeck() {
       isReadOnlyShared: true
     };
   }
-  return state.decks.find(d => d.id === state.activeDeckId) || state.decks;
+  return state.decks.find(d => d.id === state.activeDeckId) || state.decks[0] || null;
 }
 
 function getActiveFormat() {
@@ -1068,7 +1068,10 @@ function addCardToDeck(cardObj, qty = 1, deckZone = state.activeDeckZone) {
     return;
   }
   const deck = getActiveDeck();
-  if (!deck) return;
+  if (!deck) {
+    showToast('No active deck is selected.', 'error');
+    return;
+  }
 
   const quantity = Math.max(1, Math.ceil(Number(qty) || 1));
   const prefIdx = Number.isInteger(cardObj.searchVersionIdx)
@@ -1077,7 +1080,11 @@ function addCardToDeck(cardObj, qty = 1, deckZone = state.activeDeckZone) {
   const existing = deck.cards.find(c => c.id === cardObj.id && getCardZone(c) === deckZone);
   if (existing) {
     existing.quantity = Math.max(1, Number(existing.quantity) || 1) + quantity;
-    existing.selectedVersionIdx = prefIdx;
+    const preferenceKey = getVersionPreferenceKey(cardObj.versions?.[prefIdx]);
+    if (preferenceKey) {
+      ensurePreferredVersionAvailable(existing, cardObj, preferenceKey);
+      existing.selectedVersionIdx = existing.versions.findIndex(version => getVersionPreferenceKey(version) === preferenceKey);
+    }
   } else {
     deck.cards.push({
       ...JSON.parse(JSON.stringify(cardObj)),
