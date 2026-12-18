@@ -889,7 +889,7 @@ const CONQUEST_CARD_IMAGE_ALIASES = {
   heraldofthewaaagh: 'Herald_of_the_WAAGH!',
   biggaisbetta: 'Bigga_Is_Betta',
   kabalitestrikeforce: 'Kabalite_Strike_Force',
-  gorguldaslaya: 'Gorgul_Da_Slaya',
+  gorguldaslaya: 'Gorgul_da_Slaya',
   corruptedclawedfiend: 'Corrupted_Clawed_Fiend',
   repent: 'Repent!',
   hotshotlaspistol: 'Hot-Shot_Laspistol',
@@ -906,10 +906,11 @@ const CONQUEST_CARD_IMAGE_ALIASES = {
 };
 
 function getConquestCardImageUrl(name, type) {
-  if (!name || ['Planet', 'Dial', 'Skull', 'Initiative'].includes(type)) return '';
+  if (!name || ['Dial', 'Skull', 'Initiative'].includes(type)) return '';
   const imageKey = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const imageName = CONQUEST_CARD_IMAGE_ALIASES[imageKey] || name.replace(/\s+/g, '_');
-  return `https://raw.githubusercontent.com/C-C-Coalback/Conquest-LCG-Site/main/staticfiles/images/CardImages/${encodeURIComponent(imageName).replace(/'/g, '%27')}.jpg`;
+  const imageName = CONQUEST_CARD_IMAGE_ALIASES[imageKey] ||
+    name.trim().replace(/"/g, '').replace(/\s+/g, '_').replace(/:/g, '').replace(/^'idden_Base$/, 'idden_Base');
+  return `https://s3.us-east-1.amazonaws.com/images.conquestdb.com/CardImages/${encodeURIComponent(imageName).replace(/'/g, '%27')}.png`;
 }
 
 function normalizeConquestCard(raw, index) {

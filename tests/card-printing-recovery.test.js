@@ -55,7 +55,7 @@ test('adding a missing preferred printing keeps versions as card objects', () =>
   assert.equal(app.getActiveVersion(target, 1).imageUrl, versions[1].imageUrl);
 });
 
-test('failed Hearthstone renders try labeled alternative printings before a placeholder', () => {
+test('failed Hearthstone renders try labeled alternative printings before a placeholder', async () => {
   const app = loadApp();
   const url = id => `https://art.hearthstonejson.com/v1/render/latest/enUS/512x/${id}.png`;
   const card = {
@@ -67,6 +67,8 @@ test('failed Hearthstone renders try labeled alternative printings before a plac
   assert.match(html, /onerror="window\.handleCardImageError\(this\);"/);
   const customHtml = app.renderCardVisualHtml({ ...card, versions: [{ label: 'Custom', imageUrl: 'https://example.test/custom.png' }, ...card.versions] });
   assert.match(customHtml, /data-alternative-images="\[\]"/);
+  const malformedHtml = app.renderCardVisualHtml({ ...card, versions: [{ label: 'Invalid', imageUrl: url('%bad') }] });
+  assert.doesNotMatch(malformedHtml, /data-hearthstone-printings=/);
 
   let notice;
   const parent = {
@@ -77,17 +79,59 @@ test('failed Hearthstone renders try labeled alternative printings before a plac
   app.console = { warn: () => {} };
   const img = {
     src: url('EX1_001'), parentElement: parent,
-    dataset: { alternativeImages: JSON.stringify([{ url: url('CORE_EX1_001'), label: 'Core' }]), fallbackImage: 'data:image/svg+xml,test' },
+    dataset: { alternativeImages: JSON.stringify([{ url: url('CORE_EX1_001'), label: 'Core', alternate: true }]), fallbackImage: 'data:image/svg+xml,test' },
     classList: { remove: () => {} }, style: {}
   };
-  app.handleCardImageError(img);
+  await app.handleCardImageError(img);
   assert.equal(img.src, url('CORE_EX1_001'));
   assert.equal(notice.textContent, 'Alternative printing: Core');
   assert.match(img.title, /Selected image unavailable/);
-  app.handleCardImageError(img);
+  await app.handleCardImageError(img);
   assert.equal(img.src, 'data:image/svg+xml,test');
   assert.equal(notice, null);
   assert.equal(img.onerror, null);
+});
+
+test('failed saved Hearthstone images use the matching official printing first', async () => {
+  const app = loadApp();
+  const oldUrl = 'https://art.hearthstonejson.com/v1/render/latest/enUS/512x/CS2_029.png';
+  const officialUrl = `https://d15f34w2p8l1cc.cloudfront.net/hearthstone/${'a'.repeat(64)}.png`;
+  const parent = { querySelector: () => null, appendChild: () => assert.fail('Exact printing must not be labeled as an alternative') };
+  app.console = { warn: () => {} };
+  app.getHearthstoneOfficialImageCandidates = async printings => {
+    assert.equal(printings[0].id, 'CS2_029');
+    return [{ url: officialUrl, label: 'Original', alternate: false }];
+  };
+  const img = {
+    src: oldUrl, parentElement: parent,
+    dataset: {
+      hearthstonePrintings: JSON.stringify([{ id: 'CS2_029', label: 'Original', alternate: false }]),
+      alternativeImages: '[]', fallbackImage: 'data:image/svg+xml,test'
+    },
+    classList: { remove: () => {} }, style: {}
+  };
+  await app.handleCardImageError(img);
+  assert.equal(img.src, officialUrl);
+  assert.equal(img.title, undefined);
+  await app.handleCardImageError(img);
+  assert.equal(img.src, 'data:image/svg+xml,test');
+});
+
+test('an unavailable game image is visibly identified as a placeholder', async () => {
+  const app = loadApp();
+  let notice;
+  app.console = { warn: () => {} };
+  app.document = { createElement: () => ({ setAttribute: () => {} }) };
+  const img = {
+    src: 'https://example.test/missing.png',
+    parentElement: { querySelector: () => null, appendChild: element => { notice = element; } },
+    dataset: { imageGame: 'CONQUEST', fallbackImage: 'data:image/svg+xml,test' },
+    classList: { remove: () => {} }, style: {}
+  };
+  await app.handleCardImageError(img);
+  assert.equal(img.src, 'data:image/svg+xml,test');
+  assert.equal(notice.textContent, 'Image unavailable');
+  assert.match(img.title, /generated placeholder/);
 });
 
 test('cloud compaction stores the original and selected printing without nesting', async () => {

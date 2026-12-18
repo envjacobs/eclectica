@@ -11,7 +11,9 @@ When changing application modules, update the version query on the bootstrap scr
 
 The deckslot selector chooses the active deck, and the Board selector in the deckbuilder chooses where cards are displayed and added. Shared decks are read-only; exit the shared view or open a deckslot from the vault to return to your own decks.
 
-Hearthstone cards use HearthstoneJSON's rendered printing images. If a printing image fails to load, another available printing of the same card is shown with an alternative-printing label; if none loads, the generated card placeholder is displayed.
+Hearthstone cards use HearthstoneJSON's rendered printing images. When those images fail, the app looks up English Blizzard-hosted images using the card IDs from HearthstoneJSON and the public `WCIchigo/hsguru-data` image catalog. It tries the selected printing first, then labels any alternative printing; if no image loads, the generated card placeholder is displayed.
+
+Conquest images use ConquestDB's image host. Previously saved cards using its old GitHub image URLs are corrected when displayed; custom printing URLs are left unchanged.
 
 ## Orientations and metrons
 
