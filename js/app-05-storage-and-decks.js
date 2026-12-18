@@ -1285,6 +1285,8 @@ function drawSampleOpeningHand(reset = true) {
 function renderDeckSelector() {
   const selector = document.getElementById('deckSelector');
   if (!selector) return;
+  selector.disabled = Boolean(state.sharedViewData);
+  selector.title = state.sharedViewData ? 'Exit the shared deck view to select a deckslot.' : 'Select active deckslot';
   selector.innerHTML = state.decks.map(deck => {
     const count = (deck.cards || []).reduce((sum, c) => sum + (Number(c.quantity) || 1), 0);
     const selected = deck.id === state.activeDeckId ? 'selected' : '';
@@ -1368,8 +1370,8 @@ function getSortedDeckCards(cards) {
     if (state.deckSortBy === 'alpha_asc') return a.name.localeCompare(b.name);
     if (state.deckSortBy === 'alpha_desc') return b.name.localeCompare(a.name);
     if (state.deckSortBy === 'tag') {
-      const tagA = (a.tags && a.tags) ? a.tags.toLowerCase() : 'zzzz_untagged';
-      const tagB = (b.tags && b.tags) ? b.tags.toLowerCase() : 'zzzz_untagged';
+      const tagA = a.tags?.length ? a.tags[0].toLowerCase() : 'zzzz_untagged';
+      const tagB = b.tags?.length ? b.tags[0].toLowerCase() : 'zzzz_untagged';
       return tagA.localeCompare(tagB) || a.name.localeCompare(b.name);
     }
     if (state.deckSortBy === 'game') return a.sourceGame.localeCompare(b.sourceGame) || a.name.localeCompare(b.name);
@@ -1474,8 +1476,9 @@ function renderDeckWorkspace() {
       });
     });
   }
+  const activeZone = DECK_ZONES.find(zone => zone.id === state.activeDeckZone) || DECK_ZONES[0];
+  state.activeDeckZone = activeZone.id;
   const activeZoneCards = getDeckZoneCards(deck);
-  const activeZone = DECK_ZONES.find(zone => zone.id === state.activeDeckZone) || DECK_ZONES;
   const zoneSelector = document.getElementById('activeDeckZoneSelect');
   if (zoneSelector) zoneSelector.value = activeZone.id;
   const totalCountBadge = document.getElementById('totalCardCountBadge');
@@ -1559,7 +1562,7 @@ function renderDeckWorkspace() {
       });
     });
 
-    const sortedGroupEntries = Array.from(groups.entries()).sort((a, b) => a.localeCompare(b));
+    const sortedGroupEntries = Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
     canvas.innerHTML = `
       <div class="space-y-6">
         ${sortedGroupEntries.map(([title, gCards]) => `

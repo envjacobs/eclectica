@@ -573,6 +573,37 @@ function fitCardImageToAlpha(img) {
 }
 window.fitCardImageToAlpha = fitCardImageToAlpha;
 
+function handleCardImageError(img) {
+  const failedUrl = img.src;
+  const alternatives = JSON.parse(img.dataset.alternativeImages || '[]');
+  const next = alternatives.shift();
+  if (next) {
+    img.dataset.alternativeImages = JSON.stringify(alternatives);
+    let notice = img.parentElement.querySelector('[data-alternative-printing]');
+    if (!notice) {
+      notice = document.createElement('span');
+      notice.dataset.alternativePrinting = 'true';
+      notice.className = 'absolute bottom-0 inset-x-0 z-10 bg-abyss-950 text-amber-200 text-center text-[10px]';
+      img.parentElement.appendChild(notice);
+    }
+    notice.textContent = `Alternative printing: ${next.label}`;
+    img.title = `Selected image unavailable; showing ${next.label}`;
+    console.warn('Card image unavailable; trying an alternative printing:', failedUrl, next.url);
+    img.src = next.url;
+    return;
+  }
+  console.warn('Card image unavailable:', failedUrl);
+  img.onerror = null;
+  img.parentElement.querySelector('[data-alternative-printing]')?.remove();
+  img.classList.remove('horizontal-card-rotated');
+  img.style.cssText = '';
+  img._alphaFitBounds = null;
+  img.dataset.alphaFit = '';
+  img.dataset.alphaFitPending = '';
+  img.src = img.dataset.fallbackImage;
+}
+window.handleCardImageError = handleCardImageError;
+
 function handleWarpforgeImageError(img) {
   const fallbackUrl = img.dataset.fallbackSrc;
   if (fallbackUrl && img.getAttribute('src') !== fallbackUrl) {
@@ -754,6 +785,12 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
     return `<div class="w-full h-full ${extraClasses}">${buildGeneratedCardSvg(faceCard, ver)}</div>`;
   }
   const fallbackSvgEncoded = encodeURIComponent(buildGeneratedCardSvg(faceCard, ver)).replace(/'/g, '%27');
+  const hearthstoneRender = /^https:\/\/art\.hearthstonejson\.com\/v1\/render\/latest\/enUS\/512x\/[^/?#]+\.png$/i;
+  const alternativeImages = card.sourceGame === 'HS' && hearthstoneRender.test(imgUrl)
+    ? (Array.isArray(card.versions) ? card.versions : [])
+      .filter(version => version && version.imageUrl !== imgUrl && hearthstoneRender.test(version.imageUrl || ''))
+      .map(version => ({ url: version.imageUrl, label: version.label || version.setInfo || 'Hearthstone' }))
+    : [];
   return `
     <div class="relative w-full h-full overflow-hidden bg-transparent">
       <img
@@ -762,8 +799,10 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
         draggable="false"
         referrerpolicy="no-referrer"
         loading="lazy"
+        data-alternative-images="${escapeXml(JSON.stringify(alternativeImages))}"
+        data-fallback-image="data:image/svg+xml;charset=utf-8,${fallbackSvgEncoded}"
         onload="this.classList.toggle('horizontal-card-rotated', this.naturalWidth > this.naturalHeight); window.fitCardImageToAlpha(this);"
-        onerror="this.onerror=null; this.classList.remove('horizontal-card-rotated'); this.style.cssText=''; this._alphaFitBounds=null; this.dataset.alphaFit=''; this.dataset.alphaFitPending=''; this.src='data:image/svg+xml;charset=utf-8,${fallbackSvgEncoded}';"
+        onerror="window.handleCardImageError(this);"
         class="w-full h-full object-contain ${extraClasses}"
       />
     </div>

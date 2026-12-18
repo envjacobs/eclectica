@@ -7,6 +7,11 @@ https://envjacobs.github.io/eclectica/
 ## Project structure
 
 The site stays static and can be served directly by GitHub Pages. `index.html` contains the page markup, `styles.css` contains the application styles, and `js/bootstrap.js` loads the native JavaScript modules in `js/` in dependency order. The modules share the existing app state through the browser global scope, so load order is intentional.
+When changing application modules, update the version query on the bootstrap script in `index.html` so browsers request the matching module versions.
+
+The deckslot selector chooses the active deck, and the Board selector in the deckbuilder chooses where cards are displayed and added. Shared decks are read-only; exit the shared view or open a deckslot from the vault to return to your own decks.
+
+Hearthstone cards use HearthstoneJSON's rendered printing images. If a printing image fails to load, another available printing of the same card is shown with an alternative-printing label; if none loads, the generated card placeholder is displayed.
 
 ## Orientations and metrons
 

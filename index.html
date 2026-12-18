@@ -619,7 +619,7 @@
               <span class="text-[11px] text-starlight-200 font-semibold">Group:</span>
               <select id="groupBySelect" class="text-xs font-semibold rounded px-1.5 py-0.5 border border-abyss-700 cursor-pointer">
                 <option value="tag">Custom Deck Tag</option>
-                <option value="game">Source Game</option>
+                <option value="game" selected>Source Game</option>
                 <option value="alpha">Initial Letter (A–Z)</option>
                 <option value="category">Card Category</option>
                 <option value="cost">Numeric Cost</option>
@@ -627,13 +627,13 @@
             </div>
 
             <div class="flex items-center gap-1.5 bg-abyss-950 border border-emerald-500/40 rounded-xl px-2.5 py-1">
-              <span class="text-[11px] text-emerald-200 font-semibold">Slot:</span>
-              <select id="activeDeckZoneSelect" class="text-xs font-semibold rounded px-1.5 py-0.5 border border-abyss-700 cursor-pointer" aria-label="Select deck slot">
-                <option value="main">Main Deck</option>
+              <span class="text-[11px] text-emerald-200 font-semibold">Board:</span>
+              <select id="activeDeckZoneSelect" class="text-xs font-semibold rounded px-1.5 py-0.5 border border-abyss-700 cursor-pointer" aria-label="Select board">
+                <option value="main">Mainboard</option>
                 <option value="sideboard">Sideboard</option>
-                <option value="extraDeck">Extra Deck</option>
-                <option value="commandZone">Command Zone</option>
-                <option value="maybeboard">Maybeboard</option>
+                <option value="extraDeck">Extraboard</option>
+                <option value="commandZone">Cornerboard</option>
+                <option value="maybeboard">Maybeboard (outside Archive)</option>
               </select>
             </div>
 
@@ -1255,6 +1255,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <script type="module" src="./js/bootstrap.js"></script>
+  <script type="module" src="./js/bootstrap.js?v=20261218a"></script>
 </body>
 </html>

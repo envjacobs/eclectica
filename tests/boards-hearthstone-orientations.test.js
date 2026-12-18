@@ -73,6 +73,67 @@ test('board additions and removals are independent and preserve printing identit
   assert.equal(deck.cards[0].quantity, 1);
 });
 
+test('grouped boards and tag sorting render cards from the selected deck and board', () => {
+  const app = loadApp();
+  const canvas = { innerHTML: '', querySelectorAll: () => [] };
+  app.document = { getElementById: id => id === 'deckCanvas' ? canvas : null };
+  vm.runInContext("buildSpoilerCardTile = card => `<article>${card.name}</article>`;", app);
+  const card = (name, sourceGame, tags, deckZone) => ({ id: name, name, sourceGame, tags, deckZone, quantity: 1 });
+  app.state.decks = [
+    { id: 'one', cards: [card('Beta', 'YGO', ['z'], 'main'), card('Alpha', 'HS', ['a'], 'main'), card('Side', 'HS', [], 'sideboard')] },
+    { id: 'two', cards: [card('Other', 'HS', [], 'main')] }
+  ];
+  app.state.activeDeckId = 'one';
+  app.state.activeDeckZone = 'main';
+  app.state.viewMode = 'stacks';
+  app.state.groupBy = 'game';
+  app.state.deckSortBy = 'tag';
+  app.renderDeckWorkspace();
+  assert.ok(canvas.innerHTML.indexOf('HS</h3>') < canvas.innerHTML.indexOf('YGO</h3>'));
+  assert.match(canvas.innerHTML, /Alpha/);
+  assert.match(canvas.innerHTML, /Beta/);
+  assert.doesNotMatch(canvas.innerHTML, /Side|Other/);
+  app.state.activeDeckZone = 'sideboard';
+  app.renderDeckWorkspace();
+  assert.match(canvas.innerHTML, /Side/);
+  assert.doesNotMatch(canvas.innerHTML, /Alpha|Beta|Other/);
+  app.state.activeDeckId = 'two';
+  app.state.activeDeckZone = 'main';
+  app.renderDeckWorkspace();
+  assert.match(canvas.innerHTML, /Other/);
+  assert.doesNotMatch(canvas.innerHTML, /Alpha|Beta|Side/);
+});
+
+test('activating a deckslot exits shared view and clears deck-specific transient state', () => {
+  const app = loadApp();
+  const hidden = [];
+  app.document = {
+    title: 'Test',
+    getElementById: id => ['sharedDeckBanner', 'sampleHandDrawer'].includes(id)
+      ? { classList: { add: name => hidden.push(`${id}:${name}`) } }
+      : null
+  };
+  app.location = { pathname: '/eclectica/' };
+  let replacement;
+  app.history = { replaceState: (...args) => { replacement = args; } };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'app-07-ui-and-events.js'), 'utf8'), app);
+  app.state.decks = [{ id: 'one' }, { id: 'two' }];
+  app.state.activeDeckId = 'one';
+  app.state.sharedViewData = { deckName: 'Shared' };
+  app.state.activeTagFilter = 'old';
+  app.state.sampleHandCards = [{ name: 'Old' }];
+  assert.equal(vm.runInContext("activateDeckslot('two')", app), true);
+  assert.equal(app.state.activeDeckId, 'two');
+  assert.equal(app.state.sharedViewData, null);
+  assert.equal(app.state.activeTagFilter, '');
+  assert.equal(app.state.sampleHandCards.length, 0);
+  assert.ok(hidden.includes('sharedDeckBanner:hidden'));
+  assert.ok(hidden.includes('sampleHandDrawer:hidden'));
+  assert.equal(replacement[2], '/eclectica/');
+  assert.equal(vm.runInContext("activateDeckslot('missing')", app), false);
+  assert.equal(app.state.activeDeckId, 'two');
+});
+
 test('orientation palettes report exactly the signatures covered by their union', () => {
   const app = loadApp();
   const selected = ['MTG::White', 'MTG::Blue'];
