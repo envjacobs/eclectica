@@ -321,9 +321,10 @@ async function fetchCsvWithFallback(urls) {
 async function getCleanHearthstonePool() {
   if (state.apiCaches.hs_norm) return state.apiCaches.hs_norm;
   const rawAll = await fetchCachedJson('hs', 'https://api.hearthstonejson.com/v1/latest/enUS/cards.collectible.json');
+  if (!Array.isArray(rawAll)) throw new TypeError('Hearthstone cards response must be an array.');
   const groupedByName = new Map();
   for (const c of rawAll) {
-    if (!c.id || !c.name) continue;
+    if (!c || typeof c !== 'object' || !c.id || !c.name) continue;
     // Strictly exclude Hero Skins, Playable Hero Portraits, & Hero Powers
     if (c.type === 'HERO' || c.type === 'HERO_SKIN' || c.type === 'HERO_POWER' || c.type === 'ENCHANTMENT') continue;
     if (c.set === 'HERO_SKINS' || c.set === 'BATTLEGROUNDS' || c.set === 'MERCENARIES' || c.set === 'TAVERN_BRAWL') continue;

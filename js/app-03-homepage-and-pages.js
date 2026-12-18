@@ -224,7 +224,7 @@ function selectDefaultScryfallPrinting(printings) {
   if (ordered.length === 0) return null;
   const nonUniversesBeyond = ordered.filter(printing => !isUniversesBeyondScryfallPrinting(printing));
   const eligible = nonUniversesBeyond.length > 0 ? nonUniversesBeyond : ordered;
-  const first = eligible;
+  const first = eligible[0];
   if (first.frame !== '1993' && first.frame !== '1997') {
     const oldBorder = eligible.find(printing => printing.frame === '1993' || printing.frame === '1997');
     if (oldBorder) return oldBorder;
@@ -234,27 +234,20 @@ function selectDefaultScryfallPrinting(printings) {
 
 function searchQueryExcludesEnglish(query) {
   const languages = [...String(query || '').matchAll(/(-?)lang:([a-z0-9]+)/gi)];
-  const positiveLanguages = languages.filter(match => !match).map(match => match.toLowerCase());
+  const positiveLanguages = languages.filter(match => !match[1]).map(match => match[2].toLowerCase());
   if (positiveLanguages.length > 0) return !positiveLanguages.includes('en');
-  return languages.some(match => match && match.toLowerCase() === 'en');
+  return languages.some(match => match[1] === '-' && match[2].toLowerCase() === 'en');
 }
 
 function getScryfallLanguageConstraint(query) {
   const languages = [...String(query || '').matchAll(/(-?)lang:([a-z0-9]+)/gi)];
-  const positiveLanguages = languages.filter(match => !match);
-  if (positiveLanguages.length === 1 && positiveLanguages.toLowerCase() !== 'en') {
-    return `lang:${positiveLanguages.toLowerCase()}`;
-  }
-  if (positiveLanguages.length === 0 && languages.some(match => match && match.toLowerCase() === 'en')) {
-    return '-lang:en';
-  }
-  return '';
+  return languages.map(match => `${match[1]}lang:${match[2].toLowerCase()}`).join(' ');
 }
 
 function normalizeScryfallCard(raw) {
   let imageUrl = '';
   if (raw.image_uris?.normal) imageUrl = raw.image_uris.normal;
-  else if (raw.card_faces?.?.image_uris?.normal) imageUrl = raw.card_faces.image_uris.normal;
+  else if (raw.card_faces?.[0]?.image_uris?.normal) imageUrl = raw.card_faces[0].image_uris.normal;
   const faces = normalizeScryfallFaces(raw.card_faces);
 
   const oracleText = raw.oracle_text
@@ -294,7 +287,7 @@ function normalizeScryfallCard(raw) {
         setInfo: `${raw.set_name || 'MTG'} (${(raw.set || '').toUpperCase()})`,
         year: releaseYear,
         imageUrl,
-        artImageUrl: raw.image_uris?.art_crop || raw.card_faces?.?.image_uris?.art_crop || '',
+        artImageUrl: raw.image_uris?.art_crop || raw.card_faces?.[0]?.image_uris?.art_crop || '',
         frame: raw.frame || '',
         setCode: raw.set || '',
         language: raw.lang || 'en',
@@ -319,7 +312,7 @@ async function ensureOriginalSearchPrinting(card) {
       const printings = Array.isArray(data.data) ? data.data : [];
       const original = selectDefaultScryfallPrinting(printings) || printings || null;
       if (!original) throw new Error('Scryfall returned no printing for this card.');
-      const imageUrl = original.image_uris?.normal || original.card_faces?.?.image_uris?.normal || '';
+      const imageUrl = original.image_uris?.normal || original.card_faces?.[0]?.image_uris?.normal || '';
       if (!imageUrl) throw new Error('The original printing has no displayable card image.');
       const year = original.released_at ? Number(original.released_at.slice(0, 4)) : 1993;
       card.versions = [{
@@ -328,7 +321,7 @@ async function ensureOriginalSearchPrinting(card) {
         setInfo: `${original.set_name || 'MTG'} (${(original.set || '').toUpperCase()} #${original.collector_number || ''})`,
         year,
         imageUrl,
-        artImageUrl: original.image_uris?.art_crop || original.card_faces?.?.image_uris?.art_crop || '',
+        artImageUrl: original.image_uris?.art_crop || original.card_faces?.[0]?.image_uris?.art_crop || '',
         frame: original.frame || '',
         setCode: original.set || '',
         language: original.lang || 'en',
@@ -385,7 +378,7 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
 
     card.versions = allRawPrints.map((p, idx) => {
       const yr = p.released_at ? Number(p.released_at.slice(0, 4)) : 1993;
-      const img = p.image_uris?.normal || p.card_faces?.?.image_uris?.normal || '';
+      const img = p.image_uris?.normal || p.card_faces?.[0]?.image_uris?.normal || '';
       const faces = normalizeScryfallFaces(p.card_faces);
       const isDefault = p.id === defaultPrinting.id;
       const prefix = isDefault ? 'Default: ' : `#${idx + 1}: `;
@@ -395,7 +388,7 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
         setInfo: `${p.set_name} (${(p.set || '').toUpperCase()} #${p.collector_number}) · ${p.released_at || yr}`,
         year: yr,
         imageUrl: img,
-        artImageUrl: p.image_uris?.art_crop || p.card_faces?.?.image_uris?.art_crop || '',
+        artImageUrl: p.image_uris?.art_crop || p.card_faces?.[0]?.image_uris?.art_crop || '',
         frame: p.frame || '',
         setCode: p.set || '',
         language: p.lang || 'en',
@@ -529,14 +522,17 @@ const HS_SET_ORDER = {
 };
 
 function normalizeHearthstoneGroup(rawList) {
-  rawList.sort((a, b) => (HS_SET_ORDER[a.set] || 50) - (HS_SET_ORDER[b.set] || 50));
-  const primary = rawList;
+  if (!Array.isArray(rawList)) throw new TypeError('Hearthstone card versions must be provided as an array.');
+  const versionsSource = rawList.filter(item => item && item.id && item.name);
+  if (versionsSource.length === 0) throw new TypeError('Hearthstone card versions must contain a valid card.');
+  versionsSource.sort((a, b) => (HS_SET_ORDER[a.set] || 50) - (HS_SET_ORDER[b.set] || 50));
+  const primary = versionsSource[0];
   const statsParts = [`${primary.cost ?? 0} Mana`];
   if (primary.attack !== undefined && primary.health !== undefined) statsParts.push(`${primary.attack}/${primary.health}`);
   const cardClass = primary.cardClass ? primary.cardClass.charAt(0) + primary.cardClass.slice(1).toLowerCase() : 'Neutral';
   const cardType = primary.type ? primary.type.charAt(0) + primary.type.slice(1).toLowerCase() : 'Card';
 
-  const versions = rawList.map((item, idx) => ({
+  const versions = versionsSource.map((item, idx) => ({
     label: `${idx === 0 ? '1st: ' : `#${idx + 1}: `}${item.set || 'Collectible'} (${item.id})`,
     setInfo: `${item.set || 'Hearthstone'} (${item.id})`,
     year: 2014,
@@ -1075,7 +1071,7 @@ function normalizeWarpforgeCard(raw, index) {
     ? `https://warpforge-deck.com/img/CardImages/${encodeURIComponent(faction)}/${encodeURIComponent(army.replace(/\s+/g, ''))}/${imageFileName}`
     : sourceImageUrl;
   const imageFile = imageFileName.toLowerCase();
-  const imageType = imageFile.match(/_(warlord|war|strat|offensive|inf|veh|mon|monster|drone|battlesuit)_/)?. || '';
+  const imageType = imageFile.match(/_(warlord|war|strat|offensive|inf|veh|mon|monster|drone|battlesuit)_/)?.[1] || '';
   const type = imageType === 'war' || imageType === 'warlord'
     ? 'Warlord'
     : imageType === 'strat' || imageType === 'offensive'

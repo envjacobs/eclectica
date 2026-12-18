@@ -1540,7 +1540,7 @@ function renderDeckWorkspace() {
       if (state.groupBy === 'tag') {
         keys = (card.tags && card.tags.length > 0) ? card.tags : ['Untagged'];
       } else if (state.groupBy === 'alpha') {
-        keys = [(card.name?. || '#').toUpperCase()];
+        keys = [(card.name || '#').toUpperCase()];
       } else if (state.groupBy === 'category') {
         keys = [card.category || 'Other'];
       } else if (state.groupBy === 'cost') {
