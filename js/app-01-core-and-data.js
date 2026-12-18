@@ -871,6 +871,63 @@ const SUPPORTED_GAME_ORIENTATION_SPECS = {
   }
 };
 
+function getGameMetronicityDefaults(gameId) {
+  const game = String(gameId || 'CUSTOM').toUpperCase();
+  const spec = SUPPORTED_GAME_ORIENTATION_SPECS[game];
+  const usesMetrons = Boolean(spec?.usesMetrons);
+  const particularizedMetrons = Boolean(spec?.particularizesMetrons);
+  let regime = 'nonmetronic';
+  if (usesMetrons) {
+    regime = particularizedMetrons ? 'isometronic-particularized' : 'isometronic-unparticularized';
+  }
+  if (game === 'MTG') regime = 'isometronic-particularized-format-dependent-hypermetronic';
+  if (game === 'HS') regime = 'hypermetronic-hard-isometronic-unparticularized';
+  if (game === 'SWU') regime = 'ambimetronic-surcharge-isometronic-unparticularized';
+  if (game === 'RDI') regime = 'nonmetronic-hypermetronic-hard';
+  if (['YGO', 'GWENT'].includes(game)) regime = 'nonmetronic-open';
+  if (spec?.hypermetronicMode === 'hard') regime = usesMetrons
+    ? `hypermetronic-hard-${particularizedMetrons ? 'isometronic-particularized' : 'isometronic-unparticularized'}`
+    : 'nonmetronic-hypermetronic-hard';
+
+  return {
+    regime,
+    isometronic: [],
+    hypermetronic: [],
+    ambimetronic: [],
+    particularizedMetrons,
+    taxes: game === 'SWU' ? [{ requirement: 'aspect', surcharge: 2, unit: 'generic metrons' }] : [],
+    gateScope: spec?.hypermetronicMode === 'hard' ? 'both' : (game === 'RDI' ? 'archive_only' : 'play_only'),
+    aggregationMode: 'conjunctive',
+    effectOverrides: {},
+    usesMetrons
+  };
+}
+
+function normalizeCardMetronicity(card) {
+  if (!card) return getGameMetronicityDefaults('CUSTOM');
+  const defaults = getGameMetronicityDefaults(card.sourceGame);
+  const saved = card.metronicity && typeof card.metronicity === 'object' ? card.metronicity : {};
+  const list = key => Array.isArray(saved[key])
+    ? saved[key]
+    : (Array.isArray(card[key]) ? card[key] : defaults[key]);
+  return {
+    ...defaults,
+    ...saved,
+    isometronic: Array.from(new Set((list('isometronic') || []).filter(Boolean))),
+    hypermetronic: Array.from(new Set((list('hypermetronic') || []).filter(Boolean))),
+    ambimetronic: Array.from(new Set((list('ambimetronic') || []).filter(Boolean))),
+    particularizedMetrons: saved.particularizedMetrons === undefined
+      ? defaults.particularizedMetrons
+      : Boolean(saved.particularizedMetrons),
+    taxes: Array.isArray(saved.taxes) ? saved.taxes : defaults.taxes,
+    gateScope: saved.gateScope || defaults.gateScope,
+    aggregationMode: saved.aggregationMode || defaults.aggregationMode,
+    effectOverrides: saved.effectOverrides && typeof saved.effectOverrides === 'object'
+      ? saved.effectOverrides
+      : {}
+  };
+}
+
 function getAllCanonicalOrientations() {
   const list = [];
   Object.values(SUPPORTED_GAME_ORIENTATION_SPECS).forEach(spec => {
@@ -917,11 +974,20 @@ const GAME_ORIENTATION_PARTICULARITIES = Object.fromEntries(
 function buildDefaultOrientationMetronSettings() {
   const games = {};
   Object.values(SUPPORTED_GAME_ORIENTATION_SPECS).forEach(spec => {
+    const metronicity = getGameMetronicityDefaults(spec.gameId);
     games[spec.gameId] = {
       particularizesMetrons: spec.particularizesMetrons,
       usesMetrons: spec.usesMetrons,
       hypermetronicMode: spec.hypermetronicMode,
       nativeTaxSummary: spec.nativeTaxSummary,
+      regime: metronicity.regime,
+      isometronic: metronicity.isometronic,
+      hypermetronic: metronicity.hypermetronic,
+      ambimetronic: metronicity.ambimetronic,
+      taxes: metronicity.taxes,
+      gateScope: metronicity.gateScope,
+      aggregationMode: metronicity.aggregationMode,
+      effectOverrides: metronicity.effectOverrides,
       orientations: spec.orientations.map(o => o.name)
     };
   });
@@ -1058,7 +1124,9 @@ function extractCardMetametronicProfile(card) {
       costedAbilityOrientations: [],
       isMetronProducer: false,
       producerKind: 'none',
-      producibleOrientations: []
+      producibleOrientations: [],
+      metronicity: getGameMetronicityDefaults('CUSTOM'),
+      ambimetronicDetails: []
     };
   }
   const game = String(card.sourceGame || 'CUSTOM').toUpperCase();
@@ -1067,26 +1135,21 @@ function extractCardMetametronicProfile(card) {
   const rules = String(card.rulesText || '');
   const lowerRules = rules.toLowerCase();
   const lowerType = String(card.typeLine || '').toLowerCase();
+  const metronicity = normalizeCardMetronicity(card);
 
   const isometronic = [];
   const nonisometronic = [];
   const ambimetronic = [];
+
+  metronicity.isometronic.forEach(key => isometronic.push(key));
+  metronicity.hypermetronic.forEach(key => nonisometronic.push(key));
+  metronicity.ambimetronic.forEach(key => ambimetronic.push(key));
 
   if (game === 'MTG') {
     const manaText = String(card.statsText || '');
     const pipMap = { W: 'MTG::White', U: 'MTG::Blue', B: 'MTG::Black', R: 'MTG::Red', G: 'MTG::Green', C: 'MTG::Colorless' };
     Object.entries(pipMap).forEach(([sym, key]) => {
       if (manaText.includes(`{${sym}}`)) isometronic.push(key);
-    });
-    const abilityPips = [];
-    Object.entries(pipMap).forEach(([sym, key]) => {
-      if (rules.includes(`{${sym}}`)) abilityPips.push(key);
-    });
-    cardOrientations.forEach(key => {
-      if (!isometronic.includes(key)) nonisometronic.push(key);
-    });
-    abilityPips.forEach(key => {
-      if (!nonisometronic.includes(key) && !isometronic.includes(key)) nonisometronic.push(key);
     });
   } else if (game === 'SWU') {
     cardOrientations.forEach(key => ambimetronic.push(key));
@@ -1161,7 +1224,13 @@ function extractCardMetametronicProfile(card) {
     costedAbilityOrientations: Array.from(new Set(costedAbilityOrientations)),
     isMetronProducer: producesMetrons,
     producerKind,
-    producibleOrientations: Array.from(new Set(producibleOrientations))
+    producibleOrientations: Array.from(new Set(producibleOrientations)),
+    metronicity,
+    ambimetronicDetails: Array.from(new Set(ambimetronic)).map(key => ({
+      key,
+      surchargePerCard: 2,
+      met: false
+    }))
   };
 }
 
@@ -1269,22 +1338,45 @@ function computeDeckDetailMetrics(deck) {
 
 // Decoupled Archive inclusion vs. dynamic card playability
 function canIncludeInArchive(card, deck, format = getActiveFormat()) {
-  const enforcesIdentityLock = Boolean(
-    format?.enforceHypermetronicIdentityLock ||
-    (format?.id === 'ouroboros' && state.orientationMetronSettings?.ouroborosEnforcesHypermetronicLocks)
-  );
+  const game = String(card?.sourceGame || 'CUSTOM').toUpperCase();
+  const spec = SUPPORTED_GAME_ORIENTATION_SPECS[game];
+  const profile = extractCardMetametronicProfile(card);
+  const explicitEnable = format?.enforceHypermetronicIdentityLock === true ||
+    format?.enableHypermetronicInclusionLock === true ||
+    format?.hypermetronicInclusionLock === true;
+  const explicitDisable = format?.enforceHypermetronicIdentityLock === false ||
+    format?.enableHypermetronicInclusionLock === false ||
+    format?.hypermetronicInclusionLock === false ||
+    format?.disableHypermetronicInclusionLock === true;
+  const formatName = String(format?.id || format?.name || '').toLowerCase();
+  const nativeHardLock = spec?.hypermetronicMode === 'hard' || game === 'RDI';
+  const commanderMode = formatName.includes('commander') || formatName.includes('edh');
+  const ouroborosOrCanlander = formatName.includes('ouroboros') || formatName.includes('canlander') || formatName.includes('canadian');
+  const mtgCommanderLock = game === 'MTG' && (commanderMode || explicitEnable);
+  const enforcesIdentityLock = explicitDisable
+    ? false
+    : nativeHardLock || mtgCommanderLock || explicitEnable;
   if (!enforcesIdentityLock) {
     return { allowed: true, reasons: [] };
   }
   const { all: selectedKeys } = getDeckSelectedOrientations(deck);
-  if (selectedKeys.length === 0) return { allowed: true, reasons: [] };
+  const deckPermissions = [
+    ...selectedKeys,
+    ...(Array.isArray(deck?.hypermetronicPermissions) ? deck.hypermetronicPermissions : []),
+    ...(Array.isArray(deck?.imperatorOrientations) ? deck.imperatorOrientations : [])
+  ];
+  if (deckPermissions.length === 0) return { allowed: true, reasons: [] };
 
-  const profile = extractCardMetametronicProfile(card);
-  const access = evaluateOrientationUnionAccessibility(selectedKeys);
+  const access = evaluateOrientationUnionAccessibility(deckPermissions);
   const accessibleSet = new Set(access.accessible.map(o => o.key));
   const reasons = [];
 
-  profile.nonisometronic.forEach(reqKey => {
+  const inclusionRequirements = game === 'MTG'
+    ? (profile.metronicity?.hypermetronic || [])
+    : (profile.nonisometronic.length > 0
+      ? profile.nonisometronic
+      : (profile.metronicity?.hypermetronic || []));
+  inclusionRequirements.forEach(reqKey => {
     if (!accessibleSet.has(reqKey)) {
       reasons.push(`Hypermetronic permission missing for ${reqKey}.`);
     }
@@ -1294,10 +1386,20 @@ function canIncludeInArchive(card, deck, format = getActiveFormat()) {
 
 function canPlayCardAtTime(card, activeContext = {}) {
   const availableOrientations = normalizeOrientationSelectionList(activeContext.availableOrientations || []);
+  const deckPermissions = activeContext.deck
+    ? getDeckSelectedOrientations(activeContext.deck).all
+    : [];
   const hypermetronicPermissions = normalizeOrientationSelectionList(
-    activeContext.hypermetronicPermissions || availableOrientations
+    activeContext.hypermetronicPermissions ||
+    activeContext.hyperPermissions ||
+    (deckPermissions.length ? deckPermissions : availableOrientations)
   );
-  const hasUnparticularizedMetronSource = Boolean(activeContext.hasUnparticularizedMetronSource);
+  const hasUnparticularizedMetronSource = Boolean(
+    activeContext.hasUnparticularizedMetronSource ||
+    activeContext.unparticularizedMetronSource ||
+    activeContext.sourceGame === 'SWU' ||
+    activeContext.sourceGame === 'HS'
+  );
   const allowTransference = Boolean(activeContext.allowIsometronicNonisometronicTransference);
   const availableMetrons = Number(activeContext.availableMetrons ?? 0);
 
@@ -1323,18 +1425,31 @@ function canPlayCardAtTime(card, activeContext = {}) {
   // Particularized vs. unparticularized metron payment check:
   // Unparticularized sources (e.g., SWU resource) can pay particularized costs when
   // the deck's hypermetronic permissions encapsulate the required orientation.
-  profile.isometronic.forEach(reqKey => {
+  const isoRequirements = profile.isometronic;
+  const aggregationMode = profile.metronicity?.aggregationMode || 'conjunctive';
+  const evaluateIsoRequirement = reqKey => {
     const paidByParticularized = isoAccessibleSet.has(reqKey);
     const paidByUnparticularized = hasUnparticularizedMetronSource && hyperAccessibleSet.has(reqKey);
     const paidByTransference = allowTransference && hyperAccessibleSet.has(reqKey);
-    if (!paidByParticularized && !paidByUnparticularized && !paidByTransference) {
-      reasons.push(`Missing isometronic metron coverage: ${reqKey}`);
+    return paidByParticularized || paidByUnparticularized || paidByTransference;
+  };
+  if (aggregationMode === 'disjunctive') {
+    if (isoRequirements.length > 0 && !isoRequirements.some(evaluateIsoRequirement)) {
+      reasons.push(`Missing any isometronic metron coverage: ${isoRequirements.join(', ')}`);
     }
-  });
+  } else {
+    isoRequirements.forEach(reqKey => {
+      if (!evaluateIsoRequirement(reqKey)) {
+        reasons.push(`Missing isometronic metron coverage: ${reqKey}`);
+      }
+    });
+  }
 
   // Ambimetronic native surcharge (e.g., SWU +2 per unpermitted Aspect)
   let tax = 0;
-  if (card?.sourceGame === 'SWU') {
+  const ambiDisabled = activeContext.format?.disableAmbimetronicTaxes === true ||
+    activeContext.format?.ambimetronicTaxEnforcement === false;
+  if (card?.sourceGame === 'SWU' && !ambiDisabled) {
     const unpermittedAspects = profile.ambimetronic.filter(reqKey => !hyperAccessibleSet.has(reqKey));
     tax = unpermittedAspects.length * 2;
   }
@@ -1348,6 +1463,12 @@ function canPlayCardAtTime(card, activeContext = {}) {
     playable: reasons.length === 0,
     totalMetronCost: totalCost,
     nativeTax: tax,
+    ambimetronicTax: tax,
+    ambimetronicStatus: profile.ambimetronic.map(key => ({
+      key,
+      met: hyperAccessibleSet.has(key),
+      surcharge: hyperAccessibleSet.has(key) ? 0 : 2
+    })),
     reasons
   };
 }
@@ -2219,6 +2340,8 @@ Object.assign(window, {
   getAllCanonicalOrientations,
   CANONICAL_ORIENTATION_BY_KEY,
   buildDefaultOrientationMetronSettings,
+  getGameMetronicityDefaults,
+  normalizeCardMetronicity,
   createEffectGestalt,
   deriveInGameEffects,
   computeUnionMorphology,

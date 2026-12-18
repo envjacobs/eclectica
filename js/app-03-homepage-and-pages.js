@@ -297,6 +297,20 @@ function normalizeScryfallCard(raw) {
     ],
     faces
   };
+  const mtgPipMap = { W: 'MTG::White', U: 'MTG::Blue', B: 'MTG::Black', R: 'MTG::Red', G: 'MTG::Green', C: 'MTG::Colorless' };
+  const pipText = String(raw.mana_cost || '');
+  const isometronic = Object.entries(mtgPipMap)
+    .filter(([sym]) => pipText.includes(`{${sym}}`) || (sym === 'C' && /\{\d+\}/.test(pipText)))
+    .map(([, key]) => key);
+  const hypermetronic = (Array.isArray(raw.color_identity) ? raw.color_identity : [])
+    .map(sym => mtgPipMap[sym])
+    .filter(Boolean);
+  card.metronicity = {
+    ...getGameMetronicityDefaults('MTG'),
+    isometronic,
+    hypermetronic,
+    particularizedMetrons: true
+  };
   card.selectedVersionIdx = getPreferredVersionIdx(card);
   return card;
 }
@@ -459,6 +473,7 @@ function normalizeYugiohCard(raw) {
     selectedVersionIdx: 0,
     versions
   };
+  card.metronicity = getGameMetronicityDefaults('YGO');
   card.selectedVersionIdx = getPreferredVersionIdx(card);
   return card;
 }
@@ -508,6 +523,9 @@ function normalizePokemonCard(raw) {
       }
     ]
   };
+  const pkmMap = { Grass: 'PKM::Grass', Fire: 'PKM::Fire', Water: 'PKM::Water', Lightning: 'PKM::Lightning', Psychic: 'PKM::Psychic', Fighting: 'PKM::Fighting', Darkness: 'PKM::Darkness', Metal: 'PKM::Metal', Dragon: 'PKM::Dragon', Colorless: 'PKM::Colorless' };
+  const pkmTypes = Array.isArray(raw.types) ? raw.types.map(t => pkmMap[t]).filter(Boolean) : [];
+  card.metronicity = { ...getGameMetronicityDefaults('PKM'), isometronic: pkmTypes, particularizedMetrons: true };
   card.selectedVersionIdx = getPreferredVersionIdx(card);
   return card;
 }
@@ -558,6 +576,9 @@ function normalizeHearthstoneGroup(rawList) {
     selectedVersionIdx: 0,
     versions
   };
+  const hsNameMap = { DEATHKNIGHT: 'Death Knight', DEMONHUNTER: 'Demon Hunter', DRUID: 'Druid', HUNTER: 'Hunter', MAGE: 'Mage', PALADIN: 'Paladin', PRIEST: 'Priest', ROGUE: 'Rogue', SHAMAN: 'Shaman', WARLOCK: 'Warlock', WARRIOR: 'Warrior', NEUTRAL: 'Neutral' };
+  const hsPermissions = classes.map(value => `HS::${hsNameMap[String(value).toUpperCase()] || String(value).toLowerCase().replace(/(^| )(\w)/g, (_, s, c) => s + c.toUpper())}`).filter(key => key !== 'HS::');
+  card.metronicity = { ...getGameMetronicityDefaults('HS'), hypermetronic: hsPermissions, particularizedMetrons: false };
   card.selectedVersionIdx = getPreferredVersionIdx(card);
   return card;
 }
@@ -678,6 +699,11 @@ function normalizeSwuRawCard(raw) {
     selectedVersionIdx: 0,
     versions: [version]
   };
+  const swuMap = { Vigilance: 'SWU::Vigilance', Command: 'SWU::Command', Aggression: 'SWU::Aggression', Cunning: 'SWU::Cunning', Heroism: 'SWU::Heroism', Villainy: 'SWU::Villainy' };
+  const swuAspects = (Array.isArray(raw.Aspects) ? raw.Aspects : String(raw.Aspects || '').split(/[,/ ]+/))
+    .map(value => swuMap[String(value).trim()])
+    .filter(Boolean);
+  card.metronicity = { ...getGameMetronicityDefaults('SWU'), ambimetronic: swuAspects, particularizedMetrons: false };
   card.selectedVersionIdx = getPreferredVersionIdx(card);
   return card;
 }
@@ -710,6 +736,12 @@ function normalizeBuiltInDatabaseEntry(gameId, entry) {
       }
     ]
   };
+  card.metronicity = getGameMetronicityDefaults(gameId);
+  const permissions = resolveCardOrientationKeys(card);
+  const spec = SUPPORTED_GAME_ORIENTATION_SPECS[String(gameId).toUpperCase()];
+  if (spec?.hypermetronicMode === 'hard') card.metronicity.hypermetronic = permissions;
+  if (String(gameId).toUpperCase() === 'SWU') card.metronicity.ambimetronic = permissions;
+  if (String(gameId).toUpperCase() === 'MTG') card.metronicity.hypermetronic = permissions;
   card.selectedVersionIdx = getPreferredVersionIdx(card);
   return card;
 }

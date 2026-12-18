@@ -300,6 +300,23 @@
 
             <div class="grid grid-cols-2 gap-2">
               <div>
+                <label class="block text-[11px] font-medium text-starlight-200 mb-1">Metronicity Regime</label>
+                <select id="customMetronicityRegime" class="w-full rounded-lg px-2.5 py-2 text-xs border border-abyss-600">
+                  <option value="isometronic">Isometronic</option>
+                  <option value="hypermetronic">Hypermetronic</option>
+                  <option value="ambimetronic">Ambimetronic</option>
+                  <option value="nonmetronic">Nonmetronic</option>
+                  <option value="composite">Composite</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-starlight-200 mb-1">Requirement Orientations</label>
+                <input id="customMetronicityOrientations" type="text" placeholder="e.g. MTG::Red, SWU::Cunning" class="w-full bg-abyss-950 border border-abyss-600 rounded-lg px-2.5 py-2 text-xs text-starlight-50 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
                 <label class="block text-[10px] text-starlight-200 mb-0.5">Rules / Oracle Text (<code>o:</code>)</label>
                 <input id="advRulesText" type="text" placeholder="e.g. draw, damage, ambush" class="w-full bg-abyss-900 border border-abyss-600 rounded-lg px-2 py-1.5 text-xs text-starlight-50 focus:outline-none" />
               </div>

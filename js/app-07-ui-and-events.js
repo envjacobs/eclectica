@@ -1501,6 +1501,18 @@ function bindEvents() {
 
     const yearVal = Number(document.getElementById('customYear')?.value) || 2023;
     const costVal = Number(document.getElementById('customCost')?.value) || 0;
+    const customRegime = document.getElementById('customMetronicityRegime')?.value || 'composite';
+    const customOrientationKeys = String(document.getElementById('customMetronicityOrientations')?.value || '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean);
+    const customDefaults = typeof getGameMetronicityDefaults === 'function'
+      ? getGameMetronicityDefaults(gameTag)
+      : { particularizedMetrons: false, taxes: [], gateScope: 'both', aggregationMode: 'conjunctive', effectOverrides: {} };
+    customDefaults.regime = customRegime;
+    customDefaults.isometronic = customRegime === 'isometronic' || customRegime === 'composite' ? customOrientationKeys : [];
+    customDefaults.hypermetronic = customRegime === 'hypermetronic' || customRegime === 'composite' ? customOrientationKeys : [];
+    customDefaults.ambimetronic = customRegime === 'ambimetronic' || customRegime === 'composite' ? customOrientationKeys : [];
     const cardObj = {
       id: `custom_${gameTag.toLowerCase()}_${Date.now()}`,
       sourceGame: gameTag,
@@ -1514,6 +1526,7 @@ function bindEvents() {
       typeLine: document.getElementById('customTypeLine')?.value.trim() || `${gameTag} Card`,
       statsText: document.getElementById('customStats')?.value.trim() || `Cost ${costVal}`,
       rulesText: document.getElementById('customRules')?.value.trim() || 'Custom ECG card.',
+      metronicity: customDefaults,
       selectedVersionIdx: 0,
       versions: [{ label: `1st: Original Printing (${yearVal})`, setInfo: `${gameTag} Original`, year: yearVal, imageUrl: document.getElementById('customImageUrl')?.value.trim() || '' }]
     };
