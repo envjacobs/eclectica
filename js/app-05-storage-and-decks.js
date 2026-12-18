@@ -33,7 +33,7 @@ function loadDeckStateFromStorage(storageKey) {
           .map(deck => normalizeDeckFolderMemberships(deck, state.deckFolders));
         state.activeDeckId = parsed.activeDeckId && state.decks.some(deck => deck.id === parsed.activeDeckId)
           ? parsed.activeDeckId
-          : state.decks.id;
+          : state.decks[0].id;
         return;
       }
     }
@@ -42,7 +42,7 @@ function loadDeckStateFromStorage(storageKey) {
   }
 
   state.decks = buildInitialDeckslots();
-  state.activeDeckId = state.decks.id;
+  state.activeDeckId = state.decks[0].id;
 }
 
 function normalizeFormat(format) {
@@ -159,7 +159,7 @@ function loadAllStateFromStorage() {
 
   if (state.decks.length === 0) {
     state.decks = buildInitialDeckslots();
-    state.activeDeckId = state.decks.id;
+    state.activeDeckId = state.decks[0].id;
   }
   if (state.formats.length === 0 || !state.formats.some(f => f.id === 'ouroboros')) {
     state.formats = buildDefaultFormats();

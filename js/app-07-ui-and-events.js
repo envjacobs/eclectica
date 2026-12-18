@@ -537,57 +537,57 @@ function renderDeckVault() {
       if (!orderedSampleKeys.includes(key)) orderedSampleKeys.push(key);
     });
     const sampleFeatureCards = orderedSampleKeys.map(key => getDeckFeatureCard(deck, key)).filter(Boolean).slice(0, 16);
-    const gameSet = Array.from(new Set(deckCards.map(c => c.sourceGame)));
+    const gameSet = Array.from(new Set(deckCards.map(c => c.sourceGame).filter(Boolean)));
 
     return `
-      <div>
-        <div>
-          <div>
-            <div>
-              <span>SLOT #${idx + 1}</span>
-              
+      <div data-vault-deck-id="${escapeXml(deck.id)}" class="vault-deck-slot min-w-0 bg-abyss-900 border ${isCurrent ? 'border-starlight-300 ring-1 ring-starlight-300/40' : 'border-abyss-700 hover:border-abyss-600'} rounded-2xl p-4 flex flex-col gap-3 shadow-lg transition">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-[11px] text-slate-400">SLOT #${idx + 1}</span>
+              <button type="button" draggable="true" data-vault-drag-handle="${escapeXml(deck.id)}" title="Drag this handle to reorder decks" aria-label="Drag to reorder deckslots" class="px-2 py-0.5 rounded bg-abyss-800 hover:bg-abyss-700 text-slate-300 cursor-grab active:cursor-grabbing">&#8597;</button>
             </div>
-            <div>
-              ${deck.isPublic ? '<span>PUBLIC</span>' : ''}
-              ${isCurrent ? '<span>ACTIVE</span>' : ''}
+            <div class="flex items-center flex-wrap justify-end gap-1">
+              ${deck.isPublic ? '<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-mono text-[10px] font-bold">PUBLIC</span>' : ''}
+              ${isCurrent ? '<span class="px-2 py-0.5 rounded-full bg-starlight-300/20 text-starlight-300 font-mono text-[10px] font-bold">ACTIVE</span>' : ''}
             </div>
           </div>
-          <h3>${escapeXml(deck.name)}</h3>
-          <fieldset>
-            <legend>Folders</legend>
-            <div>
+          <h3 class="font-display text-sm font-bold text-starlight-50 break-words">${escapeXml(deck.name)}</h3>
+          <fieldset class="mt-3 min-w-0">
+            <legend class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Folders</legend>
+            <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 max-h-24 overflow-y-auto text-xs text-starlight-100">
               ${state.deckFolders.length
                 ? state.deckFolders.map(folder => `
-                    <label class="inline-flex items-center gap-1">
-                      <input type="checkbox" data-deck-folder-membership="${escapeXml(deck.id)}" data-folder-id="${escapeXml(folder.id)}" ${(deck.folderIds || []).includes(folder.id) ? 'checked' : ''} />
-                      <span>${escapeXml(folder.name)}</span>
+                    <label class="inline-flex min-w-0 items-center gap-1.5">
+                      <input type="checkbox" data-deck-folder-membership="${escapeXml(deck.id)}" data-folder-id="${escapeXml(folder.id)}" ${folderIds.includes(folder.id) ? 'checked' : ''} />
+                      <span class="break-all">${escapeXml(folder.name)}</span>
                     </label>
                   `).join('')
-                : '<span>No folders created</span>'}
+                : '<span class="text-slate-400">No folders created</span>'}
             </div>
           </fieldset>
-          <div>
-            <span>${totalCards} cards</span>
-            <span>${exemplarCard ? 'Exemplar set' : 'No exemplar'} · ${sampleFeatureCards.length}/16 samples</span>
-            ${gameSet.map(g => `<span>${escapeXml(g)}</span>`).join('')}
+          <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="text-xs font-mono font-semibold text-starlight-300">${totalCards} cards</span>
+            <span class="text-[10px] font-mono text-amber-200">${exemplarCard ? 'Exemplar set' : 'No exemplar'} · ${sampleFeatureCards.length}/16 samples</span>
+            ${gameSet.map(g => `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-abyss-800 text-starlight-100">${escapeXml(g)}</span>`).join('')}
           </div>
 
-          <div>
+          <div class="mt-3 h-28 relative rounded-xl border border-abyss-800 bg-abyss-950 overflow-hidden">
             ${renderDeckSlotFan(exemplarCard, sampleFeatureCards, deck)}
             ${!exemplarCard && sampleFeatureCards.length === 0
-              ? `<span>${deckCards.length > 0 ? 'Choose an exemplar and sample cards' : 'Empty Deckslot'}</span>`
+              ? `<span class="absolute inset-0 flex items-center justify-center px-2 text-center text-[11px] text-slate-300">${deckCards.length > 0 ? 'Choose an exemplar and sample cards' : 'Empty Deckslot'}</span>`
               : ''}
-            ${exemplarCard ? '<span>EXEMPLAR</span>' : ''}
+            ${exemplarCard ? '<span class="absolute bottom-1 left-1 z-30 rounded bg-amber-300/90 px-1.5 py-0.5 text-[8px] font-mono font-bold text-abyss-950">EXEMPLAR</span>' : ''}
           </div>
         </div>
 
-        <div>
-          
-          
+        <div class="flex items-center gap-2 pt-3 border-t border-abyss-800">
+          <button type="button" data-open-vault-deck="${escapeXml(deck.id)}" class="flex-1 py-2 px-2.5 rounded-lg bg-starlight-300 hover:bg-starlight-200 text-abyss-950 font-bold text-xs transition cursor-pointer">Open Slot</button>
+          <button type="button" data-del-vault-deck="${escapeXml(deck.id)}" class="py-2 px-2.5 rounded-lg bg-abyss-800 hover:bg-rose-600 text-starlight-100 hover:text-white text-xs transition cursor-pointer">Remove</button>
         </div>
       </div>
     `;
-  }).join('') : '<div>No deckslots in this folder yet.</div>';
+  }).join('') : '<div class="col-span-full rounded-xl border border-dashed border-abyss-700 p-8 text-center text-sm text-slate-400">No deckslots in this folder yet.</div>';
 
   grid.querySelectorAll('[data-vault-drag-handle]').forEach(handle => {
     handle.addEventListener('dragstart', (event) => {
