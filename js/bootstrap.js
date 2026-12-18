@@ -52,7 +52,9 @@ const scripts = [
 ];
 
 for (const source of scripts) {
-  await import(new URL(source, import.meta.url));
+  const moduleUrl = new URL(source, import.meta.url);
+  moduleUrl.search = new URL(import.meta.url).search;
+  await import(moduleUrl);
 }
 
 delete window.__ecgFirebaseImports;

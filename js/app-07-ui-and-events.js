@@ -641,7 +641,7 @@ function renderDeckVault() {
 
   grid.querySelectorAll('[data-open-vault-deck]').forEach(btn => {
     btn.addEventListener('click', () => {
-      state.activeDeckId = btn.dataset.openVaultDeck;
+      if (!activateDeckslot(btn.dataset.openVaultDeck)) return;
       saveAllStateToStorage();
       syncAllViews();
       switchTopPage('studio');
@@ -1034,6 +1034,23 @@ function formatFirebaseAuthError(err) {
     return 'This domain is not yet authorized in Firebase Authentication → Settings → Authorized domains.';
   }
   return err?.message || 'Authentication failed. Please try again.';
+}
+
+function activateDeckslot(deckId) {
+  if (!state.decks.some(deck => deck.id === deckId)) {
+    showToast('That deckslot no longer exists.', 'error');
+    return false;
+  }
+  if (state.sharedViewData) {
+    state.sharedViewData = null;
+    document.getElementById('sharedDeckBanner')?.classList.add('hidden');
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+  state.activeDeckId = deckId;
+  state.activeTagFilter = '';
+  state.sampleHandCards = [];
+  document.getElementById('sampleHandDrawer')?.classList.add('hidden');
+  return true;
 }
 
 function bindEvents() {
@@ -1599,7 +1616,10 @@ function bindEvents() {
   });
 
   on('deckSelector', 'change', (e) => {
-    state.activeDeckId = e.target.value;
+    if (!activateDeckslot(e.target.value)) {
+      renderDeckSelector();
+      return;
+    }
     saveAllStateToStorage();
     syncAllViews();
   });
@@ -1621,7 +1641,7 @@ function bindEvents() {
       cards: []
     };
     state.decks.push(newDeck);
-    state.activeDeckId = newDeck.id;
+    activateDeckslot(newDeck.id);
     saveAllStateToStorage();
     syncAllViews();
     showToast(`Added "${newDeck.name}"`, 'success');

@@ -55,6 +55,41 @@ test('adding a missing preferred printing keeps versions as card objects', () =>
   assert.equal(app.getActiveVersion(target, 1).imageUrl, versions[1].imageUrl);
 });
 
+test('failed Hearthstone renders try labeled alternative printings before a placeholder', () => {
+  const app = loadApp();
+  const url = id => `https://art.hearthstonejson.com/v1/render/latest/enUS/512x/${id}.png`;
+  const card = {
+    name: 'Test', sourceGame: 'HS',
+    versions: [{ label: 'Original', imageUrl: url('EX1_001') }, { label: 'Core', imageUrl: url('CORE_EX1_001') }]
+  };
+  const html = app.renderCardVisualHtml(card);
+  assert.match(html, /data-alternative-images=".*CORE_EX1_001\.png/);
+  assert.match(html, /onerror="window\.handleCardImageError\(this\);"/);
+  const customHtml = app.renderCardVisualHtml({ ...card, versions: [{ label: 'Custom', imageUrl: 'https://example.test/custom.png' }, ...card.versions] });
+  assert.match(customHtml, /data-alternative-images="\[\]"/);
+
+  let notice;
+  const parent = {
+    querySelector: () => notice || null,
+    appendChild: element => { notice = element; }
+  };
+  app.document = { createElement: () => ({ dataset: {}, remove: () => { notice = null; } }) };
+  app.console = { warn: () => {} };
+  const img = {
+    src: url('EX1_001'), parentElement: parent,
+    dataset: { alternativeImages: JSON.stringify([{ url: url('CORE_EX1_001'), label: 'Core' }]), fallbackImage: 'data:image/svg+xml,test' },
+    classList: { remove: () => {} }, style: {}
+  };
+  app.handleCardImageError(img);
+  assert.equal(img.src, url('CORE_EX1_001'));
+  assert.equal(notice.textContent, 'Alternative printing: Core');
+  assert.match(img.title, /Selected image unavailable/);
+  app.handleCardImageError(img);
+  assert.equal(img.src, 'data:image/svg+xml,test');
+  assert.equal(notice, null);
+  assert.equal(img.onerror, null);
+});
+
 test('cloud compaction stores the original and selected printing without nesting', async () => {
   const app = loadApp();
   let cloudState;
