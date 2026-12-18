@@ -164,6 +164,7 @@ async function openCardInspector(card) {
           versions.map((v, idx) =>
             `<option value="${idx}">This Deck Only: ${escapeXml(v.label)}</option>`
           ).join('');
+        deckVerSelect.value = String(deckOverrideIdx);
 
         deckVerSelect.onchange = (e) => {
           const chosen = Number(e.target.value);
@@ -189,6 +190,7 @@ async function openCardInspector(card) {
       verSelect.innerHTML = versions.map((v, idx) =>
         `<option value="${idx}">${escapeXml(v.label)}</option>`
       ).join('');
+      verSelect.value = String(globalIdx);
 
       verSelect.onchange = (e) => {
         setPreferredVersionForCard(card, Number(e.target.value));
@@ -262,7 +264,12 @@ async function openCardInspector(card) {
       galleryEl.innerHTML = versions.map((v, idx) => {
         const isSelected = idx === activeIdx;
         return `
-          
+          <button type="button" data-gallery-ver-idx="${idx}" title="${escapeXml(v.label)}" aria-label="${escapeXml(v.label)}" aria-pressed="${isSelected}" class="relative tcg-aspect rounded-lg overflow-hidden border-2 transition cursor-pointer ${
+            isSelected ? 'border-starlight-300 ring-2 ring-starlight-300/60 z-10' : 'border-abyss-700 hover:border-starlight-200 opacity-80 hover:opacity-100'
+          }">
+            ${renderCardVisualHtml(card, '', idx)}
+            <span class="absolute bottom-0 inset-x-0 bg-abyss-950/90 text-[8px] font-mono text-center text-starlight-100 truncate px-0.5">${escapeXml(v.year || '')}</span>
+          </button>
         `;
       }).join('');
 

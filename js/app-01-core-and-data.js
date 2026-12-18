@@ -219,11 +219,27 @@ function normalizeOrientationSelectionList(list) {
 
 function normalizeDeck(deck) {
   const { folderId: legacyFolderId, ...deckData } = deck;
-  const cards = (Array.isArray(deck.cards) ? deck.cards : []).map(card => ({
-    ...card,
-    quantity: Math.max(1, Math.ceil(Number(card.quantity) || 1)),
-    deckZone: getCardZone(card)
-  }));
+  const cards = (Array.isArray(deck.cards) ? deck.cards : []).map(card => {
+    const normalized = {
+      ...card,
+      quantity: Math.max(1, Math.ceil(Number(card.quantity) || 1)),
+      deckZone: getCardZone(card)
+    };
+    if (Array.isArray(card.versions) && card.versions.some(Array.isArray)) {
+      const selected = card.versions[Number(card.selectedVersionIdx) || 0];
+      const selectedVersion = Array.isArray(selected) ? selected.flat(Infinity)[0] : selected;
+      const seen = new Set();
+      normalized.versions = card.versions.flat(Infinity).filter(version => {
+        const key = JSON.stringify(version);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      const selectedKey = JSON.stringify(selectedVersion);
+      normalized.selectedVersionIdx = Math.max(0, normalized.versions.findIndex(version => JSON.stringify(version) === selectedKey));
+    }
+    return normalized;
+  });
   const validFeatureKeys = new Set(cards.map(getFeaturedCardKey));
   const exemplarFeatureId = validFeatureKeys.has(deck.exemplarFeatureId) ? deck.exemplarFeatureId : null;
   const savedSampleFeatureIds = Array.isArray(deck.sampleFeatureCardIds)
@@ -1708,7 +1724,7 @@ async function pushCurrentStateToFirestore(allowUnready = false) {
       cards: (deck.cards || []).map(c => {
         if (Array.isArray(c.versions) && c.versions.length > 3) {
           const activeIdx = getPreferredVersionIdx(c, deck);
-          const firstVer = c.versions;
+          const firstVer = c.versions[0];
           const chosenVer = c.versions[activeIdx] || firstVer;
           c.versions = activeIdx === 0 ? [firstVer] : [firstVer, chosenVer];
           c.selectedVersionIdx = activeIdx === 0 ? 0 : 1;
