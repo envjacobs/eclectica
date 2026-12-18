@@ -245,10 +245,10 @@ function ensurePreferredVersionAvailable(targetCard, sourceCard, preferenceKey) 
   if (!sourceVersion || !targetCard) return;
   if (!Array.isArray(targetCard.versions)) targetCard.versions = [];
   if (targetCard.versions.some(version => getVersionPreferenceKey(version) === preferenceKey)) return;
-  const firstVersion = targetCard.versions[0] || sourceCard.versions[0];
-  targetCard.versions = firstVersion && getVersionPreferenceKey(firstVersion) !== preferenceKey
-    ? [firstVersion, sourceVersion]
-    : [sourceVersion];
+  if (targetCard.versions.length === 0 && sourceCard.versions[0] !== sourceVersion) {
+    targetCard.versions.push(sourceCard.versions[0]);
+  }
+  targetCard.versions.push(sourceVersion);
 }
 
 function setDeckSpecificPreferredVersion(card, versionIdx) {

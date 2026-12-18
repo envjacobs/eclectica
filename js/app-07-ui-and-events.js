@@ -106,7 +106,7 @@ async function openCardInspector(card) {
     const imgContainer = document.getElementById('inspectorImageContainer');
     if (imgContainer) {
       imgContainer.innerHTML = `
-        <div>${renderCardVisualHtml(card, '', null, selectedFaceIdx)}</div>
+        <div class="tcg-aspect w-full">${renderCardVisualHtml(card, '', null, selectedFaceIdx)}</div>
       `;
     }
     const faceControls = document.getElementById('inspectorCardFaceControls');
@@ -293,11 +293,11 @@ async function openCardInspector(card) {
           const entry = getDeckZoneCards(activeDeckObj, zone.id).find(item => item.id === card.id);
           const quantity = Number(entry?.quantity) || 0;
           return `
-            <div>
-              <span>${escapeXml(zone.label)} <span>(${quantity})</span></span>
-              <div>
-                
-                
+            <div class="flex items-center justify-between gap-2 text-xs text-starlight-100">
+              <span>${escapeXml(zone.label)} <span class="text-slate-400">(${quantity})</span></span>
+              <div class="flex gap-1">
+                <button type="button" data-zone-remove="${escapeXml(zone.id)}" ${quantity === 0 ? 'disabled' : ''} aria-label="Remove one from ${escapeXml(zone.label)}" class="w-7 h-7 rounded bg-abyss-800 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed">−</button>
+                <button type="button" data-zone-add="${escapeXml(zone.id)}" aria-label="Add one to ${escapeXml(zone.label)}" class="w-7 h-7 rounded bg-abyss-800 hover:bg-emerald-600">+</button>
               </div>
             </div>
           `;
@@ -323,9 +323,9 @@ async function openCardInspector(card) {
           if (chipsEl) {
             chipsEl.innerHTML = tags.length > 0
               ? tags.map(t => `
-                  <span>
+                  <span class="inline-flex items-center gap-1 rounded bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-xs text-sky-200">
                     #${escapeXml(t)}
-                    
+                    <button type="button" data-insp-del-tag="${escapeXml(t)}" aria-label="Remove tag ${escapeXml(t)}" class="hover:text-rose-300">×</button>
                   </span>
                 `).join('')
               : '<span>No tags assigned to this card yet.</span>';
@@ -683,7 +683,7 @@ function renderRoadmapPage(filterText = '') {
   const query = String(filterText || '').trim().toLowerCase();
 
   pillsContainer.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub => `
-    <a href="#subcat_${escapeXml(sub.id)}">
+    <a href="#subcat_${escapeXml(sub.id)}" class="rounded-full border border-abyss-600 bg-abyss-800 px-3 py-1 text-xs text-starlight-100 hover:border-starlight-300">
       ${escapeXml(sub.title)} (${sub.games.length})
     </a>
   `).join('');
@@ -697,27 +697,27 @@ function renderRoadmapPage(filterText = '') {
     if (filteredGames.length === 0) return '';
 
     return `
-      <section>
-        <div>
-          <div>
-            <h3>${escapeXml(sub.title)}</h3>
-            <span>${filteredGames.length}</span>
+      <section id="subcat_${escapeXml(sub.id)}" class="space-y-3">
+        <div class="border-b border-abyss-700 pb-2">
+          <div class="flex items-center gap-2">
+            <h3 class="font-display font-bold text-starlight-100">${escapeXml(sub.title)}</h3>
+            <span class="rounded-full bg-abyss-800 px-2 text-xs text-starlight-200">${filteredGames.length}</span>
           </div>
-          <p>${escapeXml(sub.subtitle)}</p>
+          <p class="text-xs text-slate-300">${escapeXml(sub.subtitle)}</p>
         </div>
 
-        <div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           ${filteredGames.map((game, gIdx) => `
-            <div>
-              <div>
-                <div>
+            <div class="rounded-xl border border-abyss-700 bg-abyss-900 p-3 flex flex-col gap-2">
+              <div class="flex items-center gap-3">
+                <div class="shrink-0">
                   ${buildVectorGameLogoSvg(game, gIdx + 500)}
-                  <span>Pending Online DB</span>
                 </div>
-                <div>${escapeXml(game.name)}</div>
-                <div>${escapeXml(game.era)}</div>
+                <div><div class="font-semibold text-sm text-starlight-100">${escapeXml(game.name)}</div>
+                <div class="text-xs text-slate-400">${escapeXml(game.era)}</div>
+                <div class="text-[10px] text-slate-400">${escapeXml(game.reason)}</div></div>
               </div>
-              
+              <button type="button" data-create-for-game="${escapeXml(game.tag)}" class="mt-auto rounded-lg bg-abyss-800 px-3 py-1.5 text-xs text-starlight-100 hover:bg-abyss-700">Create custom card</button>
             </div>
           `).join('')}
         </div>
@@ -748,23 +748,23 @@ function renderSupportedGameOrientationsSection() {
 
   const games = ALL_SUPPORTED_GAMES.filter(g => g.id !== 'CUSTOM');
   container.innerHTML = `
-    <div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
       ${games.map(game => {
         const part = GAME_ORIENTATION_PARTICULARITIES[game.id] || {};
         const oris = ORIENTATION_CATALOG.filter(o => o.gameId === game.id);
         return `
-          <div>
-            <div>
-              <div>
+          <div class="rounded-xl border border-abyss-700 bg-abyss-950/60 p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 font-semibold text-sm text-starlight-100">
                 ${renderGameLogo(game.id, 'h-4 w-4')}
                 <span>${escapeXml(game.fullName)}</span>
               </div>
-              <span>${escapeXml(part.accessibilitySplit || 'Standard')}</span>
+              <span class="text-[10px] text-sky-300">${escapeXml(part.accessibilitySplit || 'Standard')}</span>
             </div>
-            <p>${escapeXml(part.notes || 'Standard orientation rules.')}</p>
-            <div>
+            <p class="text-xs text-slate-300">${escapeXml(part.notes || 'Standard orientation rules.')}</p>
+            <div class="flex flex-wrap gap-1">
               ${oris.map(o => `
-                <span title="${o.normalizedMatrix ? `Normalized 14-axis matrix: ${escapeXml(o.normalizedMatrix)}` : 'No normalized matrix row'}">
+                <span class="rounded border border-abyss-700 bg-abyss-800 px-1.5 py-1 text-[10px] text-starlight-100" title="${o.normalizedMatrix ? `Normalized 14-axis matrix: ${escapeXml(o.normalizedMatrix)}` : 'No normalized matrix row'}">
                   ${escapeXml(o.name)}
                   ${o.normalizedMatrix ? `<code class="ml-1 font-mono text-[9px] text-slate-400">${escapeXml(o.normalizedMatrix)}</code>` : ''}
                 </span>
@@ -792,53 +792,49 @@ function renderOrientationCombinationTester() {
   const selectedSet = new Set(state.orientationTesterSelected);
   const result = evaluateOrientationCombination(state.orientationTesterSelected);
   const accessible = Array.isArray(result?.accessibleOrientations) ? result.accessibleOrientations : [];
-  const relations = Array.isArray(result?.relations) ? result.relations : [];
+  const implied = accessible.filter(item => !selectedSet.has(item.key));
+  const listScroll = container.querySelector('[data-tester-list]')?.scrollTop || 0;
 
   container.innerHTML = `
-    <div>
-      <div>
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4>Select Any k-Orientation Combination (${selectedSet.size} selected)</h4>
-          <p>Check off orientations across any supported games to observe real-time accessibility and set relations.</p>
+          <h4 class="font-bold text-sm text-starlight-100">Choose a palette (${selectedSet.size} selected)</h4>
+          <p class="text-xs text-slate-300">Select orientations from any game. Results use the shared N/D/O morphology model, not format-specific legality.</p>
         </div>
         <button id="testerClearSelectionBtn" type="button" class="px-2.5 py-1 rounded-lg border border-abyss-600 text-xs text-slate-200 hover:bg-abyss-800">Clear selection</button>
       </div>
 
-      <div>
-        ${ORIENTATION_CATALOG.map(o => {
-          const checked = selectedSet.has(o.key);
-          return `
-            <label class="inline-flex items-start gap-2 rounded-lg border border-abyss-700 bg-abyss-900/70 p-2 text-xs cursor-pointer">
-              <input type="checkbox" data-tester-ori="${escapeXml(o.key)}" ${checked ? 'checked' : ''} class="mt-0.5 accent-sky-400" />
-              <span>
-                <span class="block font-medium">${escapeXml(o.gameId)}: ${escapeXml(o.name)}</span>
-                ${o.normalizedMatrix ? `<code class="block font-mono text-[9px] text-slate-400">${escapeXml(o.normalizedMatrix)}</code>` : ''}
-              </span>
-            </label>
-          `;
-        }).join('')}
+      <div data-tester-list class="max-h-80 overflow-y-auto rounded-xl border border-abyss-700 bg-abyss-950 p-3 space-y-3">
+        ${ALL_SUPPORTED_GAMES.filter(game => ORIENTATION_CATALOG.some(o => o.gameId === game.id)).map(game => `
+          <fieldset>
+            <legend class="mb-1 text-xs font-bold text-sky-300">${escapeXml(game.fullName)}</legend>
+            <div class="flex flex-wrap gap-1">
+              ${ORIENTATION_CATALOG.filter(o => o.gameId === game.id).map(o => `
+                <label class="inline-flex items-center gap-1.5 rounded-lg border border-abyss-700 bg-abyss-900 p-2 text-xs text-starlight-100 cursor-pointer">
+                  <input type="checkbox" data-tester-ori="${escapeXml(o.key)}" ${selectedSet.has(o.key) ? 'checked' : ''} class="accent-sky-400" />
+                  <span>${escapeXml(o.name)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </fieldset>
+        `).join('')}
       </div>
 
-      <div>
-        <div>
-          <div>Accessible Orientations (${accessible.length})</div>
-          <div>
-            ${accessible.length > 0
-              ? accessible.map(item => `<span>${escapeXml(item.gameId ? `${item.gameId}: ${item.name}` : String(item))}</span>`).join('')
-              : '<span>Select one or more orientations above.</span>'}
+      <div class="rounded-xl border border-sky-500/40 bg-abyss-950 p-3 space-y-2" aria-live="polite">
+        <h4 class="font-bold text-sm text-sky-300">Additionally enabled by this palette (${implied.length})</h4>
+        <p class="text-xs text-slate-300">An orientation is enabled when the selected union covers all of its normalized and deviational axes.</p>
+        <div class="flex flex-wrap gap-1">
+          ${implied.length
+            ? implied.map(item => `<span class="rounded border border-sky-500/40 bg-sky-950/50 px-2 py-1 text-xs text-sky-200">${escapeXml(`${item.gameId}: ${item.name}`)}</span>`).join('')
+            : `<span class="text-xs text-slate-400">${selectedSet.size ? 'No additional orientations are enabled.' : 'Select one or more orientations above.'}</span>`}
           </div>
-        </div>
-        <div>
-          <div>Morphological Relations (Subset / Superset / Selfsameset)</div>
-          <div>
-            ${relations.length > 0
-              ? relations.map(rel => `<div>${escapeXml(rel.label || `${rel.source} → ${rel.target}: ${rel.relation}`)}</div>`).join('')
-              : '<span>No morphological relations to display yet.</span>'}
-          </div>
-        </div>
+        <p class="text-xs text-slate-400">${selectedSet.size ? `${accessible.length} enabled in total, including the selected orientations.` : ''}</p>
       </div>
     </div>
   `;
+  const list = container.querySelector('[data-tester-list]');
+  if (list) list.scrollTop = listScroll;
 
   container.querySelectorAll('[data-tester-ori]').forEach(input => {
     input.addEventListener('change', () => {
@@ -849,6 +845,9 @@ function renderOrientationCombinationTester() {
         state.orientationTesterSelected = state.orientationTesterSelected.filter(k => k !== key);
       }
       renderOrientationCombinationTester();
+      const replacement = Array.from(container.querySelectorAll('[data-tester-ori]'))
+        .find(item => item.dataset.testerOri === key);
+      if (replacement) replacement.focus({ preventScroll: true });
     });
   });
 
@@ -857,6 +856,7 @@ function renderOrientationCombinationTester() {
     clearBtn.onclick = () => {
       state.orientationTesterSelected = [];
       renderOrientationCombinationTester();
+      document.getElementById('testerClearSelectionBtn')?.focus({ preventScroll: true });
     };
   }
 }
