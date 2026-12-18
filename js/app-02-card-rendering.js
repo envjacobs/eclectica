@@ -245,7 +245,7 @@ function ensurePreferredVersionAvailable(targetCard, sourceCard, preferenceKey) 
   if (!sourceVersion || !targetCard) return;
   if (!Array.isArray(targetCard.versions)) targetCard.versions = [];
   if (targetCard.versions.some(version => getVersionPreferenceKey(version) === preferenceKey)) return;
-  const firstVersion = targetCard.versions || sourceCard.versions;
+  const firstVersion = targetCard.versions[0] || sourceCard.versions[0];
   targetCard.versions = firstVersion && getVersionPreferenceKey(firstVersion) !== preferenceKey
     ? [firstVersion, sourceVersion]
     : [sourceVersion];
@@ -344,7 +344,7 @@ function getActiveVersion(card, explicitVersionIdx = null) {
     const idx = explicitVersionIdx === null
       ? getPreferredVersionIdx(card)
       : Math.min(card.versions.length - 1, Math.max(0, explicitVersionIdx));
-    return card.versions[idx] || card.versions;
+    return card.versions[idx] || card.versions[0];
   }
   return {
     label: `1st: ${card.setInfo || 'Original Printing'}`,
