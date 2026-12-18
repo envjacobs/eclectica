@@ -32,8 +32,12 @@ test('playable Hearthstone heroes and multiclass cards survive filtering', async
   app.testCards = [
     { id: 'hero', name: 'Playable Hero', type: 'HERO', set: 'ICECROWN', cost: 6, collectible: true, cardClass: 'HUNTER' },
     { id: 'portrait', name: 'Portrait', type: 'HERO', set: 'HERO_SKINS', collectible: true },
+    { id: 'zero', name: 'Zero Cost Hero', type: 'HERO', set: 'CORE', cost: 0, collectible: true },
+    { id: 'null', name: 'Null Cost Hero', type: 'HERO', set: 'CORE', cost: null, collectible: true },
+    { id: 'missing', name: 'Missing Cost Hero', type: 'HERO', set: 'CORE', collectible: true },
+    { id: 'negative', name: 'Negative Cost Hero', type: 'HERO', set: 'CORE', cost: -1, collectible: true },
     { id: 'power', name: 'Power', type: 'HERO_POWER', set: 'ICECROWN', collectible: true },
-    { id: 'multi', name: 'Multiclass', type: 'MINION', set: 'GANGS', collectible: true, cardClass: 'NEUTRAL', classes: ['HUNTER', 'PALADIN', 'WARRIOR'] }
+    { id: 'multi', name: 'Multiclass', type: 'MINION', set: 'GANGS', cost: 0, collectible: true, cardClass: 'NEUTRAL', classes: ['HUNTER', 'PALADIN', 'WARRIOR'] }
   ];
   vm.runInContext('fetchCachedJson = async () => testCards;', app);
   const cards = await app.getCleanHearthstonePool();
