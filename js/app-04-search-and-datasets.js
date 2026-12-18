@@ -1322,7 +1322,9 @@ async function drawLiveRandomCollage() {
     { source: 'LOTR', load: async () => pickRandomItems((await fetchCachedJson('lotr', 'https://ringsdb.com/api/public/cards/')).filter(c => c.imagesrc), 2).map(normalizeLotrCard) },
     { source: 'MC', load: async () => pickRandomItems((await fetchCachedJson('mc', 'https://marvelcdb.com/api/public/cards/')).filter(c => c.imagesrc), 2).map(normalizeMarvelCard) },
     { source: 'FAB', load: async () => pickRandomItems(await getCompleteFabPool(), 2) },
-    { source: 'GWENT', load: async () => pickRandomItems(await getCompleteGwentPool(), 2) }
+    { source: 'GWENT', load: async () => pickRandomItems(await getCompleteGwentPool(), 2) },
+    { source: 'CONQUEST', load: async () => pickRandomItems(await getCompleteConquestPool(), 2) },
+    { source: 'WARPFORGE', load: async () => pickRandomItems(await getCompleteWarpforgePool(), 2) }
   ];
 
   const pool = [];
@@ -1334,8 +1336,13 @@ async function drawLiveRandomCollage() {
       if (!cardsByGame.has(card.sourceGame)) cardsByGame.set(card.sourceGame, []);
       cardsByGame.get(card.sourceGame).push(card);
     });
-    const onePerGame = Array.from(cardsByGame.values(), gameCards => pickRandomItems(gameCards, 1));
-    const shuffled = shuffleArray(onePerGame).slice(0, HOME_FAN_CARD_COUNT);
+    const onePerGame = Array.from(cardsByGame.values(), gameCards => pickRandomItems(gameCards, 1)[0])
+      .filter(Boolean);
+    const selectedKeys = new Set(onePerGame.map(card => `${card.sourceGame}::${card.id}`));
+    const remainingCards = pool.filter(card => !selectedKeys.has(`${card.sourceGame}::${card.id}`));
+    const additionalCount = Math.max(0, HOME_FAN_CARD_COUNT - onePerGame.length);
+    const shuffled = shuffleArray([...onePerGame, ...pickRandomItems(remainingCards, additionalCount)])
+      .slice(0, HOME_FAN_CARD_COUNT);
     state.homeCollageCards = shuffled;
     grid.innerHTML = renderCyclicalCardFan(shuffled, 19);
 
