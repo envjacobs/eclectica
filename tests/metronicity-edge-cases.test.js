@@ -102,8 +102,25 @@ test('Commander blocks MtG color identity while Ouroboros does not', () => {
 
 test('Yu-Gi-Oh! cards have no metron or hypermetronic gates', () => {
   const app = loadApp();
-  const card = { id: 'ygo-card', sourceGame: 'YGO', name: 'Test', numericCost: 0, metronicity: app.getGameMetronicityDefaults('YGO') };
   const deck = { cards: [], primaryOrientations: [], secondaryOrientations: [] };
-  assert.equal(app.canIncludeInArchive(card, deck, { id: 'ouroboros' }).allowed, true);
-  assert.equal(app.canPlayCardAtTime(card, { deck, availableMetrons: 0 }).playable, true);
+  for (const attribute of ['LIGHT', 'WATER', 'DARK', 'FIRE', 'EARTH', 'WIND']) {
+    const card = app.normalizeYugiohCard({ id: 1, name: 'Test', type: 'Effect Monster', attribute, level: 8 });
+    assert.deepEqual(Array.from(app.resolveCardOrientationKeys(card)), [`YGO::${attribute}`]);
+    assert.equal(card.numericCost, 0);
+    assert.equal(app.canIncludeInArchive(card, deck, { id: 'ouroboros' }).allowed, true);
+    assert.equal(app.canPlayCardAtTime({ ...card, numericCost: 8 }, { deck, availableMetrons: 0 }).playable, true);
+    const profile = app.extractCardMetametronicProfile(card);
+    assert.equal(profile.isometronic.length + profile.nonisometronic.length + profile.ambimetronic.length, 0);
+  }
+  const spell = app.normalizeYugiohCard({ id: 2, name: 'Test', type: 'Spell Card', race: 'Dark' });
+  assert.deepEqual(Array.from(app.resolveCardOrientationKeys(spell)), []);
+});
+
+test('Yu-Gi-Oh! attributes do not provide particularized metrons', () => {
+  const app = loadApp();
+  const card = {
+    sourceGame: 'MTG', numericCost: 1,
+    metronicity: { ...app.getGameMetronicityDefaults('MTG'), isometronic: ['YGO::LIGHT'] }
+  };
+  assert.equal(app.canPlayCardAtTime(card, { availableOrientations: ['YGO::LIGHT'], availableMetrons: 1 }).playable, false);
 });

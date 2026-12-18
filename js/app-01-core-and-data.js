@@ -618,7 +618,7 @@ const SUPPORTED_GAME_ORIENTATION_SPECS = {
     particularizesMetrons: false,
     hypermetronicMode: 'open',
     nativeTaxSummary: 'Non-metron economy; open deckbuilding globally (archetype/summon locks exist only on card text).',
-    particularitiesSummary: 'Attributes: DARK, LIGHT, EARTH, WATER, FIRE, WIND, DIVINE. Uses Special Summon / Tribute economy instead of metrons.',
+    particularitiesSummary: 'Attributes (including DIVINE) are orientation identities, not metron accessibilities. Approximate MtG parallels: LIGHT / White, WATER / Blue, DARK / Black, FIRE / Red, EARTH / Green, WIND / Colorless (not generic). Uses Special Summon / Tribute economy instead of metrons.',
     orientations: [
       { name: 'DARK', code: 'DARK', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Draw_Selection', 'EG_Tutoring', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Token_Generation'], ['EG_Tempo_Displacement', 'EG_Stat_Modification', 'EG_Vitality_Protection']) },
       { name: 'LIGHT', code: 'LIGHT', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_NonCombatant_Removal', 'EG_Negation_Control', 'EG_Tutoring', 'EG_Recursion', 'EG_Tax_Restriction', 'EG_Vitality_Protection'], ['EG_Direct_Damage', 'EG_Draw_Selection', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption', 'EG_Stat_Modification', 'EG_Token_Generation']) },
@@ -1104,6 +1104,10 @@ function resolveCardOrientationKeys(card) {
   const game = String(card.sourceGame || 'CUSTOM').toUpperCase();
   const spec = SUPPORTED_GAME_ORIENTATION_SPECS[game];
   if (!spec) return [];
+  if (game === 'YGO') {
+    const attribute = String(card.colorText || '').trim().split(/\s+/)[0].toUpperCase();
+    return spec.orientations.some(ori => ori.name === attribute) ? [`YGO::${attribute}`] : [];
+  }
   const hay = `${card.colorText || ''} ${card.typeLine || ''} ${card.faction || ''} ${card.army || ''}`.toLowerCase();
   const matched = [];
   spec.orientations.forEach(ori => {
@@ -1295,6 +1299,7 @@ function computeDeckDetailMetrics(deck) {
   })).filter(item => item.profile.isMetronProducer);
 
   const canProduceFor = (producer, targetKey) => {
+    if (targetKey.startsWith('YGO::')) return false;
     if (!producer.gameSpec?.particularizesMetrons) return selectedAccessible.has(targetKey);
     return producer.profile.producibleOrientations.some(key =>
       evaluateOrientationUnionAccessibility([key]).accessible.some(item => item.key === targetKey)
@@ -1403,7 +1408,7 @@ function canPlayCardAtTime(card, activeContext = {}) {
   const allowTransference = Boolean(activeContext.allowIsometronicNonisometronicTransference);
   const availableMetrons = Number(activeContext.availableMetrons ?? 0);
 
-  const isoAccess = evaluateOrientationUnionAccessibility(availableOrientations);
+  const isoAccess = evaluateOrientationUnionAccessibility(availableOrientations.filter(key => !key.startsWith('YGO::')));
   const hyperAccess = evaluateOrientationUnionAccessibility(hypermetronicPermissions);
   const isoAccessibleSet = new Set(isoAccess.accessible.map(o => o.key));
   const hyperAccessibleSet = new Set(hyperAccess.accessible.map(o => o.key));
@@ -1454,9 +1459,10 @@ function canPlayCardAtTime(card, activeContext = {}) {
     tax = unpermittedAspects.length * 2;
   }
 
-  const totalCost = Math.max(0, Number(card?.numericCost || 0)) + tax;
+  const baseCost = card?.sourceGame === 'YGO' ? 0 : Math.max(0, Number(card?.numericCost || 0));
+  const totalCost = baseCost + tax;
   if (availableMetrons < totalCost) {
-    reasons.push(`Insufficient metrons: need ${totalCost} (base ${card?.numericCost || 0}${tax > 0 ? ` + ${tax} tax` : ''}), have ${availableMetrons}.`);
+    reasons.push(`Insufficient metrons: need ${totalCost} (base ${baseCost}${tax > 0 ? ` + ${tax} tax` : ''}), have ${availableMetrons}.`);
   }
 
   return {

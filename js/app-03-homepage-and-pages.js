@@ -424,7 +424,6 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
 }
 
 function normalizeYugiohCard(raw) {
-  const levelVal = raw.level ?? raw.rank ?? raw.linkval ?? 0;
   const statsParts = [];
   if (raw.attribute) statsParts.push(raw.attribute);
   if (raw.level !== undefined) statsParts.push(`Lv.${raw.level}`);
@@ -462,7 +461,7 @@ function normalizeYugiohCard(raw) {
     category: inferEclecticaCategory(raw.type),
     colorText: `${raw.attribute || ''} ${raw.type || ''}`.trim(),
     rarity: sets?.set_rarity || 'Common',
-    numericCost: Math.max(0, Number(levelVal) || 0),
+    numericCost: 0,
     atkNum: raw.atk !== undefined ? Number(raw.atk) : null,
     defNum: raw.def !== undefined && raw.def !== null ? Number(raw.def) : null,
     originalYear: 2002,

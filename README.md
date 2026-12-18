@@ -21,6 +21,10 @@ Conquest images use ConquestDB's image host. Previously saved cards using its ol
 
 The Information page's Orientation Palette Tester combines selected orientations and shows additional orientations whose N/D/O signatures are covered by that union. This is a morphology comparison, not a format-specific legality ruling.
 
+Yu-Gi-Oh! Attributes describe orientation identity, not metron access. Their approximate MtG parallels are LIGHT/White, WATER/Blue, DARK/Black, FIRE/Red, EARTH/Green, and WIND/Colorless (not generic). These parallels do not equate their morphology signatures.
+
+The Star Wars: Unlimited catalog uses the browser-accessible Unlimited Damage card feed, with SWU-DB as a fallback. The feed is maintained by its publisher and may lag behind the source.
+
 ## Firebase rules
 
 The app uses Firestore rules for account data, chunked cloud profiles, public decks, and administrator-only shared format changes. If a cloud profile cannot be decoded, the signed-in user can download the stored profile and its chunks before explicitly restoring data from this browser. Custom printing images are stored in Firebase Storage under the signed-in user's account. Deploy the updated Firestore rules (required for chunked profile reads/writes) and Storage rules with:

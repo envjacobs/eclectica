@@ -455,6 +455,48 @@ function extractSwuCards(payload) {
   return candidates.find(Array.isArray) || [];
 }
 
+function extractSwuFeed(payload) {
+  if (!Array.isArray(payload?.cards) || !Array.isArray(payload?.sets) || !Array.isArray(payload?.variants)) return null;
+  if (!payload.cards.length || payload.cards.some(card => !card.id || !card.set || card.n == null || !card.name)) return null;
+  const rarityNames = { C: 'Common', U: 'Uncommon', R: 'Rare', L: 'Legendary', S: 'Special' };
+  const artUrl = art => art ? `https://cdn.swu-db.com/images/cards/${art}` : '';
+  const cardsById = new Map(payload.cards.map(card => [card.id, card]));
+  if (payload.variants.some(variant =>
+    !cardsById.has(variant.base) || String(variant.id || '').lastIndexOf('-') < 1 || !variant.number
+  )) return null;
+  const convert = (card, set, number, variant, art, backArt) => ({
+    Set: set,
+    Number: String(number),
+    Name: card.name,
+    Subtitle: card.sub,
+    Type: card.type,
+    Aspects: card.aspects,
+    Traits: card.traits,
+    Cost: card.cost,
+    Power: card.power,
+    HP: card.hp,
+    FrontText: card.text,
+    BackText: card.backText,
+    DoubleSided: Boolean(card.backArt),
+    Rarity: rarityNames[card.rarity] || card.rarity,
+    VariantType: variant,
+    FrontArt: artUrl(art),
+    BackArt: artUrl(backArt)
+  });
+  const cards = payload.cards.map(card => convert(card, card.set, card.n, 'Normal', card.art, card.backArt));
+  payload.variants.forEach(variant => {
+    const base = cardsById.get(variant.base);
+    const separator = String(variant.id || '').lastIndexOf('-');
+    const set = variant.id.slice(0, separator);
+    const number = String(variant.number);
+    const artNumber = number.replace(/F$/i, '').padStart(3, '0');
+    cards.push(convert(base, set, number, variant.label, `${set}/${artNumber}.png`,
+      base.backArt ? `${set}/${artNumber}-b.png` : ''));
+  });
+  const dates = new Map(payload.sets.filter(set => set.code && set.released).map(set => [set.code, set.released]));
+  return { cards, dates };
+}
+
 async function fetchSwuCatalog() {
   const directUrl = 'https://api.swu-db.com/cards/search?q=*';
   const urls = [
@@ -537,6 +579,9 @@ async function fetchSwuSetReleaseDates() {
 
 function migrateSwuCardIds(aliasToCanonical, cardsById) {
   let changed = false;
+  const resolveId = id => Array.isArray(id)
+    ? id.map(alias => aliasToCanonical.get(alias)).find(Boolean)
+    : aliasToCanonical.get(id);
   const remapFeatureKey = key => {
     if (typeof key !== 'string') return key;
     const separator = key.indexOf('::');
@@ -550,7 +595,7 @@ function migrateSwuCardIds(aliasToCanonical, cardsById) {
   state.decks.forEach(deck => {
     const mergedCards = [];
     (deck.cards || []).forEach(entry => {
-      const canonicalId = aliasToCanonical.get(entry.id);
+      const canonicalId = resolveId(entry.id);
       if (!canonicalId) {
         mergedCards.push(entry);
         return;
@@ -612,7 +657,7 @@ function migrateSwuCardIds(aliasToCanonical, cardsById) {
     state.recordPointConfig[key] = values;
   });
   state.bookmarkedCards = state.bookmarkedCards.filter(bookmark => {
-    const canonicalId = aliasToCanonical.get(bookmark.id);
+    const canonicalId = resolveId(bookmark.id);
     if (canonicalId) {
       bookmark.id = canonicalId;
       const card = cardsById.get(canonicalId);
@@ -652,19 +697,23 @@ function mergeSwuPrintingVersion(versions, incomingVersion) {
   }
 }
 
-// LIVE SWU Pool: Retrieves the current full card catalog from api.swu-db.com
+// SWU catalog from the browser-accessible feed, with SWU-DB as a fallback.
 async function getCompleteSwuPool() {
   if (state.apiCaches.swu && state.apiCaches.swu.length > 0) return state.apiCaches.swu;
-  const fromIdb = await idbGetDataset('norm_swu_live_v16');
+  const fromIdb = await idbGetDataset('norm_swu_live_v17');
   if (Array.isArray(fromIdb) && fromIdb.length > 0) {
     state.apiCaches.swu = fromIdb;
     return fromIdb;
   }
 
-  const [rawCards, swuReleaseDates] = await Promise.all([
-    fetchSwuCatalog(),
-    fetchSwuSetReleaseDates()
-  ]);
+  const feed = extractSwuFeed(await fetchWithCorsMirrorFallback([
+    'https://ellismiller.github.io/unlimited-card-feed/swu_catalog.json',
+    'https://raw.githubusercontent.com/ellismiller/unlimited-card-feed/main/docs/swu_catalog.json'
+  ]));
+  if (!feed) console.warn('SWU card feed unavailable or invalid; trying SWU-DB directly.');
+  const [rawCards, swuReleaseDates] = feed
+    ? [feed.cards, feed.dates]
+    : await Promise.all([fetchSwuCatalog(), fetchSwuSetReleaseDates()]);
   const fetched = rawCards.map(normalizeSwuRawCard);
   const grouped = new Map();
   fetched.forEach(card => {
@@ -680,29 +729,29 @@ async function getCompleteSwuPool() {
   const finalSwu = Array.from(grouped.values());
   finalSwu.forEach(card => {
     card.versions.forEach(version => {
-      version.releaseDate = swuReleaseDates.get(version.printingId.split(':')) || '';
+      version.releaseDate = swuReleaseDates.get(version.setCode) || '';
       if (version.releaseDate) version.year = Number(version.releaseDate.slice(0, 4));
     });
     card.versions.sort((a, b) =>
       (a.releaseDate || '9999-99-99').localeCompare(b.releaseDate || '9999-99-99') ||
       a.printingId.localeCompare(b.printingId)
     );
-    card.originalYear = card.versions?.year || card.originalYear;
-    card.faces = card.versions?.faces || card.faces;
-    card.imageUrl = card.versions?.imageUrl || card.imageUrl;
+    card.originalYear = card.versions[0]?.year || card.originalYear;
+    card.faces = card.versions[0]?.faces || card.faces;
+    card.imageUrl = card.versions[0]?.imageUrl || card.imageUrl;
     card.legacyIds.sort((a, b) => a.localeCompare(b));
   });
 
   const referencedIds = new Set([
-    ...state.decks.flatMap(deck => (deck.cards || []).map(card => card.id)),
-    ...state.bookmarkedCards.map(card => card.id),
+    ...state.decks.flatMap(deck => (deck.cards || []).flatMap(card => Array.isArray(card.id) ? card.id : [card.id])),
+    ...state.bookmarkedCards.flatMap(card => Array.isArray(card.id) ? card.id : [card.id]),
     ...state.formats.flatMap(format => Object.keys(format.cardPointOverrides || {})),
     ...Object.keys(state.recordPointConfig.cardRecordValues || {}),
     ...Object.keys(state.recordPointConfig.cardPointValues || {})
   ]);
   const aliasToCanonical = new Map();
   finalSwu.forEach(card => {
-    const canonicalId = card.legacyIds.find(id => referencedIds.has(id)) || card.legacyIds;
+    const canonicalId = card.legacyIds.find(id => referencedIds.has(id)) || card.legacyIds[0];
     card.id = canonicalId;
     card.selectedVersionIdx = getPreferredVersionIdx(card);
     card.legacyIds.forEach(id => aliasToCanonical.set(id, canonicalId));
@@ -711,7 +760,7 @@ async function getCompleteSwuPool() {
   const cardsById = new Map(finalSwu.map(card => [card.id, card]));
   migrateSwuCardIds(aliasToCanonical, cardsById);
   state.apiCaches.swu = finalSwu;
-  idbSetDataset('norm_swu_live_v16', finalSwu);
+  idbSetDataset('norm_swu_live_v17', finalSwu);
   return finalSwu;
 }
 

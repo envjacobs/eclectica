@@ -197,3 +197,53 @@ test('orientation palettes report exactly the signatures covered by their union'
   assert.ok(selected.every(key => expected.includes(key)));
   assert.equal(app.evaluateOrientationUnionAccessibility([]).accessible.length, 0);
 });
+
+test('SWU feed loads searchable cards, printings, dates, and repairs old array IDs', async () => {
+  const app = loadApp();
+  app.testFeed = {
+    sets: [{ code: 'SOR', released: '2024-03-08' }, { code: 'SHD', released: '2024-07-12' }],
+    cards: [
+      { id: 'SOR-001', set: 'SOR', n: 1, name: 'Leader', sub: 'Title', type: 'Leader', aspects: ['Vigilance'], rarity: 'C', cost: 5, art: 'SOR/001.png', backArt: 'SOR/001-b.png' },
+      { id: 'SHD-002', set: 'SHD', n: 2, name: 'Leader', sub: 'Title', type: 'Leader', aspects: ['Vigilance'], rarity: 'C', cost: 5, art: 'SHD/002.png', backArt: 'SHD/002-b.png' }
+    ],
+    variants: [{ id: 'SOR-253', number: '253', label: 'Showcase', base: 'SOR-001' }]
+  };
+  app.state.decks = [{ cards: [{ id: ['swu_SHD_002', 'swu_SOR_001'], versions: [], quantity: 1 }] }];
+  app.state.bookmarkedCards = [{ id: ['swu_SHD_002', 'swu_SOR_001'] }];
+  app.cached = null;
+  vm.runInContext(`
+    idbGetDataset = async () => null;
+    idbSetDataset = (key, value) => { cached = { key, value }; };
+    fetchWithCorsMirrorFallback = async () => testFeed;
+  `, app);
+  const cards = await app.getCompleteSwuPool();
+  assert.equal(cards.length, 1);
+  const card = cards[0];
+  assert.equal(card.id, 'swu_SHD_002');
+  assert.equal(card.name, 'Leader, Title');
+  assert.equal(card.versions.length, 3);
+  assert.equal(card.versions[0].releaseDate, '2024-03-08');
+  assert.equal(card.originalYear, 2024);
+  assert.equal(card.imageUrl, card.versions[0].imageUrl);
+  assert.equal(card.faces.length, 2);
+  assert.equal(card.versions.find(version => version.variantGroup === 'showcase').imageUrl, 'https://cdn.swu-db.com/images/cards/SOR/253.png');
+  assert.equal(app.state.decks[0].cards[0].id, card.id);
+  assert.equal(app.state.bookmarkedCards[0].id, card.id);
+  assert.equal(app.cached.key, 'norm_swu_live_v17');
+  const results = await app.querySingleGameSource('SWU', [], '', false);
+  assert.equal(results[0].id, card.id);
+});
+
+test('SWU falls back to the original API if the feed is unavailable', async () => {
+  const app = loadApp();
+  vm.runInContext(`
+    idbGetDataset = async () => null;
+    idbSetDataset = () => {};
+    fetchWithCorsMirrorFallback = async () => null;
+    fetchSwuCatalog = async () => [{ Set: 'SOR', Number: '1', Name: 'Test', Type: 'Unit' }];
+    fetchSwuSetReleaseDates = async () => new Map([['SOR', '2024-03-08']]);
+  `, app);
+  const cards = await app.getCompleteSwuPool();
+  assert.equal(cards[0].id, 'swu_SOR_001');
+  assert.equal(cards[0].versions[0].releaseDate, '2024-03-08');
+});
