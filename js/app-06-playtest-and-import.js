@@ -6,7 +6,7 @@
 function logPlaytestAction(msg) {
   if (!state.playtest || !Array.isArray(state.playtest.log)) return;
   state.playtest.log.unshift(`[T${state.playtest.turn}] ${msg}`);
-  if (state.playtest.log.length &gt; 35) state.playtest.log.pop();
+  if (state.playtest.log.length > 35) state.playtest.log.pop();
 }
 
 function movePlaytestCard(sourceZone, targetZone, index) {
@@ -64,9 +64,9 @@ function initPlaytestFromActiveDeck() {
 
   const flatCards = [];
   let uidCounter = 1;
-  getDeckZoneCards(deck, 'main').forEach(c =&gt; {
+  getDeckZoneCards(deck, 'main').forEach(c => {
     const qty = Math.max(1, Math.ceil(Number(c.quantity) || 1));
-    for (let i = 0; i &lt; qty; i++) {
+    for (let i = 0; i < qty; i++) {
       flatCards.push({
         ...JSON.parse(JSON.stringify(c)),
         instanceId: `pt_${uidCounter++}_${Date.now()}`,
@@ -97,7 +97,7 @@ function renderPlaytestBoard() {
   const activeDeck = getActiveDeck();
   const activeFormat = typeof getActiveFormat === 'function' ? getActiveFormat() : null;
 
-  const setText = (id, value) =&gt; {
+  const setText = (id, value) => {
     const el = document.getElementById(id);
     if (el) el.textContent = String(value);
   };
@@ -112,7 +112,7 @@ function renderPlaytestBoard() {
 
   const logEl = document.getElementById('ptActionLog');
   if (logEl) {
-    logEl.innerHTML = pt.log.map(entry =&gt; `<div>• ${escapeXml(entry)}</div>`).join('');
+    logEl.innerHTML = pt.log.map(entry => `<div>• ${escapeXml(entry)}</div>`).join('');
   }
 
   const boardGrid = document.getElementById('ptBattlefieldGrid');
@@ -120,11 +120,11 @@ function renderPlaytestBoard() {
     if (pt.battlefield.length === 0) {
       boardGrid.innerHTML = `<div>Battlefield is empty. Click any card in your Hand below to play it here.</div>`;
     } else {
-      boardGrid.innerHTML = pt.battlefield.map((c, idx) =&gt; `
+      boardGrid.innerHTML = pt.battlefield.map((c, idx) => `
         <div>
           <div title="Click to Tap / Untap">
             ${renderCardVisualHtml(c)}
-            ${c.counters !== 0 ? `<span>${c.counters &gt; 0 ? '+' : ''}${c.counters}</span>` : ''}
+            ${c.counters !== 0 ? `<span>${c.counters > 0 ? '+' : ''}${c.counters}</span>` : ''}
           </div>
           <div>
             
@@ -144,11 +144,11 @@ function renderPlaytestBoard() {
     if (pt.hand.length === 0) {
       handGrid.innerHTML = `<div>Your hand is empty. Click "Draw 1" or "Next Turn" to draw cards.</div>`;
     } else {
-      handGrid.innerHTML = pt.hand.map((c, idx) =&gt; {
+      handGrid.innerHTML = pt.hand.map((c, idx) => {
         const playStatus = evaluatePlaytestHandCardStatus(c, activeDeck, activeFormat);
         const statusBadge = !playStatus.playable
           ? `<span title="${escapeXml(playStatus.reasons.join(' '))}">Unmet Req</span>`
-          : (playStatus.ambimetronicTax &gt; 0
+          : (playStatus.ambimetronicTax > 0
             ? `<span title="Ambimetronic tax: +${playStatus.ambimetronicTax} metrons">+${playStatus.ambimetronicTax} Tax</span>`
             : '');
         return `
@@ -173,7 +173,7 @@ function renderPlaytestBoard() {
   if (graveList) {
     graveList.innerHTML = pt.graveyard.length === 0
       ? '<div>Empty</div>'
-      : pt.graveyard.map((c, idx) =&gt; `
+      : pt.graveyard.map((c, idx) => `
           <div>
             <span>${escapeXml(c.name)}</span>
             <div>
@@ -190,7 +190,7 @@ function renderPlaytestBoard() {
   if (exileList) {
     exileList.innerHTML = pt.exile.length === 0
       ? '<div>Empty</div>'
-      : pt.exile.map((c, idx) =&gt; `
+      : pt.exile.map((c, idx) => `
           <div>
             <span>${escapeXml(c.name)}</span>
             <div>
@@ -204,8 +204,8 @@ function renderPlaytestBoard() {
   }
 
   if (boardGrid) {
-    boardGrid.querySelectorAll('[data-pt-tap-idx]').forEach(el =&gt; {
-      el.addEventListener('click', () =&gt; {
+    boardGrid.querySelectorAll('[data-pt-tap-idx]').forEach(el => {
+      el.addEventListener('click', () => {
         const card = pt.battlefield[Number(el.dataset.ptTapIdx)];
         if (card) {
           card.tapped = !card.tapped;
@@ -214,8 +214,8 @@ function renderPlaytestBoard() {
         }
       });
     });
-    boardGrid.querySelectorAll('[data-pt-cnt-plus]').forEach(btn =&gt; {
-      btn.addEventListener('click', () =&gt; {
+    boardGrid.querySelectorAll('[data-pt-cnt-plus]').forEach(btn => {
+      btn.addEventListener('click', () => {
         const card = pt.battlefield[Number(btn.dataset.ptCntPlus)];
         if (card) {
           card.counters = (Number(card.counters) || 0) + 1;
@@ -223,8 +223,8 @@ function renderPlaytestBoard() {
         }
       });
     });
-    boardGrid.querySelectorAll('[data-pt-cnt-minus]').forEach(btn =&gt; {
-      btn.addEventListener('click', () =&gt; {
+    boardGrid.querySelectorAll('[data-pt-cnt-minus]').forEach(btn => {
+      btn.addEventListener('click', () => {
         const card = pt.battlefield[Number(btn.dataset.ptCntMinus)];
         if (card) {
           card.counters = (Number(card.counters) || 0) - 1;
@@ -235,8 +235,8 @@ function renderPlaytestBoard() {
   }
 
   if (handGrid) {
-    handGrid.querySelectorAll('[data-pt-play-idx]').forEach(el =&gt; {
-      el.addEventListener('click', (e) =&gt; {
+    handGrid.querySelectorAll('[data-pt-play-idx]').forEach(el => {
+      el.addEventListener('click', (e) => {
         e.stopPropagation();
         const idx = Number(el.dataset.ptPlayIdx);
         const targetCard = pt.hand[idx];
@@ -248,7 +248,7 @@ function renderPlaytestBoard() {
           pt.battlefield.push(card);
           const note = !playStatus.playable
             ? ` (Goldfish override — ${playStatus.reasons.join('; ')})`
-            : (playStatus.ambimetronicTax &gt; 0 ? ` (+${playStatus.ambimetronicTax} ambimetronic tax)` : '');
+            : (playStatus.ambimetronicTax > 0 ? ` (+${playStatus.ambimetronicTax} ambimetronic tax)` : '');
           logPlaytestAction(`Played ${card.name}${note}`);
         }
         renderPlaytestBoard();
@@ -261,10 +261,10 @@ function renderPlaytestBoard() {
     [handGrid, 'hand'],
     [graveList, 'graveyard'],
     [exileList, 'exile']
-  ].forEach(([container, sourceZone]) =&gt; {
+  ].forEach(([container, sourceZone]) => {
     if (!container) return;
-    container.querySelectorAll('[data-pt-transfer-index]').forEach(button =&gt; {
-      button.addEventListener('click', event =&gt; {
+    container.querySelectorAll('[data-pt-transfer-index]').forEach(button => {
+      button.addEventListener('click', event => {
         event.stopPropagation();
         movePlaytestCard(sourceZone, button.dataset.ptTransferTarget, Number(button.dataset.ptTransferIndex));
       });
@@ -292,8 +292,8 @@ function parseBulkLineStrict(rawLine) {
   const gameCode = match[2] ? match[2].toUpperCase() : '';
   const cardName = match[3].trim();
 
-  const validGameCodes = new Set(ALL_SUPPORTED_GAMES.map(g =&gt; g.id));
-  if (!cardName || (gameCode &amp;&amp; !validGameCodes.has(gameCode))) {
+  const validGameCodes = new Set(ALL_SUPPORTED_GAMES.map(g => g.id));
+  if (!cardName || (gameCode && !validGameCodes.has(gameCode))) {
     return {
       valid: false,
       raw: trimmed,
@@ -313,7 +313,7 @@ async function processBulkImportWithStrictValidation() {
   if (!textarea) return;
   const rawText = textarea.value;
   const rawLines = rawText.split(/\r?\n/);
-  const parsedLines = rawLines.map(parseBulkLineStrict).filter(p =&gt; !p.skip);
+  const parsedLines = rawLines.map(parseBulkLineStrict).filter(p => !p.skip);
 
   if (parsedLines.length === 0) {
     showToast('Enter at least one card line to import.', 'error');
@@ -336,7 +336,7 @@ async function processBulkImportWithStrictValidation() {
   let addedCount = 0;
   const rejectedEntries = [];
 
-  for (let i = 0; i &lt; parsedLines.length; i++) {
+  for (let i = 0; i < parsedLines.length; i++) {
     const entry = parsedLines[i];
     if (progressLabel) progressLabel.textContent = `Validating (${i + 1}/${parsedLines.length})...`;
     if (progressCount) progressCount.textContent = `${i + 1} / ${parsedLines.length}`;
@@ -347,8 +347,8 @@ async function processBulkImportWithStrictValidation() {
       continue;
     }
 
-    const customMatch = state.customCardPool.find(c =&gt;
-      (!entry.gameCode || (c.sourceGame || '').toUpperCase() === entry.gameCode) &amp;&amp;
+    const customMatch = state.customCardPool.find(c =>
+      (!entry.gameCode || (c.sourceGame || '').toUpperCase() === entry.gameCode) &&
       (c.name || '').toLowerCase() === entry.cardName.toLowerCase()
     );
     if (customMatch) {
@@ -370,15 +370,15 @@ async function processBulkImportWithStrictValidation() {
     const exactClauses = [{ op: 'NAME', negated: false, val: entry.cardName.toLowerCase() }];
     const targetGames = entry.gameCode
       ? [entry.gameCode]
-      : Array.from(state.selectedSearchGames).filter(gameId =&gt; gameId !== 'CUSTOM');
-    const gameResults = await Promise.allSettled(targetGames.map(async gameId =&gt; ({
+      : Array.from(state.selectedSearchGames).filter(gameId => gameId !== 'CUSTOM');
+    const gameResults = await Promise.allSettled(targetGames.map(async gameId => ({
       gameId,
       cards: await querySingleGameSource(gameId, exactClauses, entry.cardName, true)
     })));
     const exactCard = gameResults
-      .filter(result =&gt; result.status === 'fulfilled')
-      .flatMap(result =&gt; result.value.cards)
-      .find(card =&gt; (card.name || '').toLowerCase() === entry.cardName.toLowerCase());
+      .filter(result => result.status === 'fulfilled')
+      .flatMap(result => result.value.cards)
+      .find(card => (card.name || '').toLowerCase() === entry.cardName.toLowerCase());
 
     if (exactCard) {
       addCardToDeck(exactCard, entry.quantity);
@@ -390,7 +390,7 @@ async function processBulkImportWithStrictValidation() {
         cardName: entry.cardName,
         reason: entry.gameCode
           ? `Card "${entry.cardName}" was not found in the [${entry.gameCode}] database.`
-          : `Card "${entry.cardName}" was not found in the selected game databases${gameResults.some(result =&gt; result.status === 'rejected') ? ' (some databases failed to load; check the console)' : ''}. Add a [GAME_CODE] to narrow the search.`
+          : `Card "${entry.cardName}" was not found in the selected game databases${gameResults.some(result => result.status === 'rejected') ? ' (some databases failed to load; check the console)' : ''}. Add a [GAME_CODE] to narrow the search.`
       });
     }
   }
@@ -398,9 +398,9 @@ async function processBulkImportWithStrictValidation() {
   if (runBtn) runBtn.disabled = false;
   if (progressLabel) progressLabel.textContent = `Completed: ${addedCount} valid card(s) added · ${rejectedEntries.length} rejected.`;
 
-  if (rejectedEntries.length &gt; 0 &amp;&amp; errorsPanel &amp;&amp; errorsList) {
+  if (rejectedEntries.length > 0 && errorsPanel && errorsList) {
     errorsPanel.classList.remove('hidden');
-    errorsList.innerHTML = rejectedEntries.map((rej, idx) =&gt; `
+    errorsList.innerHTML = rejectedEntries.map((rej, idx) => `
       <div>
         <div>
           <div>Could not import: "${escapeXml(rej.raw)}"</div>
@@ -410,8 +410,8 @@ async function processBulkImportWithStrictValidation() {
       </div>
     `).join('');
 
-    errorsList.querySelectorAll('[data-send-custom-idx]').forEach(btn =&gt; {
-      btn.addEventListener('click', () =&gt; {
+    errorsList.querySelectorAll('[data-send-custom-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
         const rej = rejectedEntries[Number(btn.dataset.sendCustomIdx)];
         if (!rej) return;
         const bulkModal = document.getElementById('bulkImportModal');
@@ -433,7 +433,7 @@ async function processBulkImportWithStrictValidation() {
     });
   }
 
-  if (addedCount &gt; 0) {
+  if (addedCount > 0) {
     showToast(`Added ${addedCount} validated card(s) to deck`, 'success');
   }
 }

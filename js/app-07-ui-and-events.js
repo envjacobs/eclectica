@@ -32,18 +32,18 @@ function renderInspectorAccessibilityDetails(card, activeDeck, activeFmt) {
     return;
   }
 
-  const profile = typeof resolveCardAccessibilityProfile === 'function'
-    ? resolveCardAccessibilityProfile(card, activeFmt)
+  const profile = typeof extractCardMetametronicProfile === 'function'
+    ? extractCardMetametronicProfile(card)
     : null;
 
-  const isoList = profile?.isometronicRequirements?.length
-    ? profile.isometronicRequirements.map(req =&gt; escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(req) : String(req))).join(', ')
+  const isoList = profile?.isometronic?.length
+    ? profile.isometronic.map(req => escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(req) : String(req))).join(', ')
     : 'None (unparticularized / generic)';
-  const nonIsoList = profile?.nonisometronicRequirements?.length
-    ? profile.nonisometronicRequirements.map(req =&gt; escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(req) : String(req))).join(', ')
+  const nonIsoList = profile?.nonisometronic?.length
+    ? profile.nonisometronic.map(req => escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(req) : String(req))).join(', ')
     : 'None';
-  const ambiList = profile?.ambimetronicRequirements?.length
-    ? profile.ambimetronicRequirements.map(req =&gt; `${escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(req.key || req) : String(req.key || req))}${req.tax ? ` (+${req.tax} tax if unpermitted)` : ''}`).join(', ')
+  const ambiList = profile?.ambimetronic?.length
+    ? profile.ambimetronic.map(key => `${escapeXml(typeof formatOrientationShortLabel === 'function' ? formatOrientationShortLabel(key) : String(key))}${card?.sourceGame === 'SWU' ? ' (+2 tax if unpermitted)' : ''}`).join(', ')
     : '';
 
   contentEl.innerHTML = `
@@ -64,18 +64,18 @@ async function openCardInspector(card) {
   modal.classList.remove('hidden');
   modal.classList.add('flex');
 
-  const renderModalContents = () =&gt; {
+  const renderModalContents = () => {
     const ver = getActiveVersion(card);
     const versions = card.versions || [ver];
     const activeIdx = getPreferredVersionIdx(card);
     const activeFaces = ver.faces?.length ? ver.faces : card.faces;
-    const faces = Array.isArray(activeFaces) &amp;&amp; activeFaces.length ? activeFaces : null;
+    const faces = Array.isArray(activeFaces) && activeFaces.length ? activeFaces : null;
     const selectedFace = faces?.[Math.min(selectedFaceIdx, faces.length - 1)];
 
     // Reset gallery status so MTG status messages never bleed onto SWU/YGO/PKM/etc.
     const statusEl = document.getElementById('inspectorGalleryStatus');
     if (statusEl) {
-      statusEl.textContent = versions.length &gt; 1
+      statusEl.textContent = versions.length > 1
         ? `${versions.length} printings available (click to set default)`
         : '1st / Original printing';
     }
@@ -87,7 +87,7 @@ async function openCardInspector(card) {
       badge.className = 'px-2.5 py-0.5 rounded-md text-xs font-mono font-extrabold uppercase tracking-wider border shadow';
     }
 
-    const setText = (id, text) =&gt; {
+    const setText = (id, text) => {
       const el = document.getElementById(id);
       if (el) el.textContent = text;
     };
@@ -111,12 +111,16 @@ async function openCardInspector(card) {
     }
     const faceControls = document.getElementById('inspectorCardFaceControls');
     if (faceControls) {
-      faceControls.classList.toggle('hidden', !faces || faces.length &lt; 2);
-      faceControls.innerHTML = faces &amp;&amp; faces.length &gt; 1
-        ? faces.map((face, idx) =&gt; ``).join('')
+      faceControls.classList.toggle('hidden', !faces || faces.length < 2);
+      faceControls.innerHTML = faces && faces.length > 1
+      ? faces.map((face, idx) => `
+          <button type="button" data-inspector-face="${idx}" aria-pressed="${idx === selectedFaceIdx}" class="rounded-lg border px-2 py-1 text-[10px] ${idx === selectedFaceIdx ? 'border-sky-400 bg-sky-500/20 text-sky-100' : 'border-abyss-600 text-slate-300'}">
+            ${escapeXml(face.name || `Face ${idx + 1}`)}
+          </button>
+        `).join('')
         : '';
-      faceControls.querySelectorAll('[data-inspector-face]').forEach(button =&gt; {
-        button.addEventListener('click', () =&gt; {
+      faceControls.querySelectorAll('[data-inspector-face]').forEach(button => {
+        button.addEventListener('click', () => {
           selectedFaceIdx = Number(button.dataset.inspectorFace);
           renderModalContents();
         });
@@ -127,8 +131,8 @@ async function openCardInspector(card) {
     const bmBtn = document.getElementById('inspectorBookmarkBtn');
     const bmIcon = document.getElementById('inspectorBookmarkIcon');
     const bmLabel = document.getElementById('inspectorBookmarkLabel');
-    if (bmBtn &amp;&amp; bmIcon &amp;&amp; bmLabel) {
-      const updateBmButton = () =&gt; {
+    if (bmBtn && bmIcon && bmLabel) {
+      const updateBmButton = () => {
         const isBm = isCardBookmarked(card);
         bmIcon.textContent = isBm ? '★' : '☆';
         bmLabel.textContent = isBm ? 'Bookmarked (Click to Remove)' : 'Bookmark Card (Save Without Adding)';
@@ -137,10 +141,10 @@ async function openCardInspector(card) {
           : 'w-full max-w-[290px] py-2 px-3 rounded-xl bg-abyss-950 hover:bg-abyss-800 border border-starlight-300/50 text-starlight-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer';
       };
       updateBmButton();
-      bmBtn.onclick = () =&gt; {
+      bmBtn.onclick = () => {
         const added = toggleCardBookmark(card);
         updateBmButton();
-        if (state.searchResults.length &gt; 0) renderSearchResults();
+        if (state.searchResults.length > 0) renderSearchResults();
         showToast(added ? `Bookmarked ${card.name}` : `Removed bookmark for ${card.name}`, 'gold');
       };
     }
@@ -148,20 +152,20 @@ async function openCardInspector(card) {
     // Preferred Version FOR THIS SPECIFIC DECK
     const deckVerBox = document.getElementById('inspectorDeckSpecificVersionBox');
     const deckVerSelect = document.getElementById('inspectorDeckVersionSelect');
-    if (deckVerBox &amp;&amp; deckVerSelect) {
-      if (activeDeckObj &amp;&amp; !state.sharedViewData) {
+    if (deckVerBox && deckVerSelect) {
+      if (activeDeckObj && !state.sharedViewData) {
         deckVerBox.classList.remove('hidden');
         const key = getCardPreferenceKey(card);
-        const hasDeckOverride = activeDeckObj.deckPreferredVersions &amp;&amp; activeDeckObj.deckPreferredVersions[key] !== undefined;
+        const hasDeckOverride = activeDeckObj.deckPreferredVersions && activeDeckObj.deckPreferredVersions[key] !== undefined;
         const deckOverrideIdx = hasDeckOverride ? getPreferredVersionIdx(card, activeDeckObj) : -1;
 
         const globalIdx = getPreferredVersionIdx(card, { deckPreferredVersions: {} });
         deckVerSelect.innerHTML = `<option value="-1">Use Global Default (${escapeXml(versions[globalIdx]?.label || '1st Printing')})</option>` +
-          versions.map((v, idx) =&gt;
+          versions.map((v, idx) =>
             `<option value="${idx}">This Deck Only: ${escapeXml(v.label)}</option>`
           ).join('');
 
-        deckVerSelect.onchange = (e) =&gt; {
+        deckVerSelect.onchange = (e) => {
           const chosen = Number(e.target.value);
           if (chosen === -1) {
             clearDeckSpecificPreferredVersion(card);
@@ -182,11 +186,11 @@ async function openCardInspector(card) {
     const verSelect = document.getElementById('inspectorVersionSelect');
     if (verSelect) {
       const globalIdx = getPreferredVersionIdx(card, { deckPreferredVersions: {} });
-      verSelect.innerHTML = versions.map((v, idx) =&gt;
+      verSelect.innerHTML = versions.map((v, idx) =>
         `<option value="${idx}">${escapeXml(v.label)}</option>`
       ).join('');
 
-      verSelect.onchange = (e) =&gt; {
+      verSelect.onchange = (e) => {
         setPreferredVersionForCard(card, Number(e.target.value));
         syncAllViews();
         renderModalContents();
@@ -198,7 +202,7 @@ async function openCardInspector(card) {
     const customVersionForm = document.getElementById('inspectorCustomVersionForm');
     if (customVersionForm) {
       customVersionForm.classList.toggle('hidden', Boolean(state.sharedViewData));
-      customVersionForm.onsubmit = async (event) =&gt; {
+      customVersionForm.onsubmit = async (event) => {
         event.preventDefault();
         const fileInput = document.getElementById('inspectorCustomVersionFile');
         const submitButton = customVersionForm.querySelector('button[type="submit"]');
@@ -229,21 +233,21 @@ async function openCardInspector(card) {
           const key = getCardPreferenceKey(card);
           if (!Array.isArray(state.customCardVersions[key])) state.customCardVersions[key] = [];
           state.customCardVersions[key].push(version);
-          state.decks.forEach(deck =&gt; (deck.cards || []).forEach(deckCard =&gt; {
+          state.decks.forEach(deck => (deck.cards || []).forEach(deckCard => {
             if (getCardPreferenceKey(deckCard) === key) applyCustomVersionsToCard(deckCard);
           }));
-          state.bookmarkedCards.forEach(bookmark =&gt; {
+          state.bookmarkedCards.forEach(bookmark => {
             if (getCardPreferenceKey(bookmark) === key) applyCustomVersionsToCard(bookmark);
           });
-          state.customCardPool.forEach(customCard =&gt; {
+          state.customCardPool.forEach(customCard => {
             if (getCardPreferenceKey(customCard) === key) applyCustomVersionsToCard(customCard);
           });
           applyCustomVersionsToCard(card);
-          const addedVersionIdx = card.versions.findIndex(existing =&gt; existing.id === version.id);
+          const addedVersionIdx = card.versions.findIndex(existing => existing.id === version.id);
           setPreferredVersionForCard(card, addedVersionIdx);
           customVersionForm.reset();
           syncAllViews();
-          if (state.searchResults.length &gt; 0) renderSearchResults();
+          if (state.searchResults.length > 0) renderSearchResults();
           renderModalContents();
           showToast('Uploaded custom version and saved it to this card.', 'success');
         } catch (error) {
@@ -255,15 +259,15 @@ async function openCardInspector(card) {
       };
     }
     if (galleryEl) {
-      galleryEl.innerHTML = versions.map((v, idx) =&gt; {
+      galleryEl.innerHTML = versions.map((v, idx) => {
         const isSelected = idx === activeIdx;
         return `
           
         `;
       }).join('');
 
-      galleryEl.querySelectorAll('[data-gallery-ver-idx]').forEach(btn =&gt; {
-        btn.addEventListener('click', () =&gt; {
+      galleryEl.querySelectorAll('[data-gallery-ver-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
           setPreferredVersionForCard(card, Number(btn.dataset.galleryVerIdx));
           syncAllViews();
           renderModalContents();
@@ -275,11 +279,11 @@ async function openCardInspector(card) {
     const deckZoneBox = document.getElementById('inspectorDeckZoneBox');
     const tagsSection = document.getElementById('inspectorDeckTagsSection');
     const zoneActions = document.getElementById('inspectorDeckZoneActions');
-    if (deckZoneBox &amp;&amp; tagsSection &amp;&amp; zoneActions) {
-      if (activeDeckObj &amp;&amp; !state.sharedViewData) {
+    if (deckZoneBox && tagsSection && zoneActions) {
+      if (activeDeckObj && !state.sharedViewData) {
         deckZoneBox.classList.remove('hidden');
-        zoneActions.innerHTML = DECK_ZONES.map(zone =&gt; {
-          const entry = getDeckZoneCards(activeDeckObj, zone.id).find(item =&gt; item.id === card.id);
+        zoneActions.innerHTML = DECK_ZONES.map(zone => {
+          const entry = getDeckZoneCards(activeDeckObj, zone.id).find(item => item.id === card.id);
           const quantity = Number(entry?.quantity) || 0;
           return `
             <div>
@@ -291,27 +295,27 @@ async function openCardInspector(card) {
             </div>
           `;
         }).join('');
-        zoneActions.querySelectorAll('[data-zone-add]').forEach(button =&gt; {
-          button.onclick = () =&gt; {
+        zoneActions.querySelectorAll('[data-zone-add]').forEach(button => {
+          button.onclick = () => {
             addCardToDeck(card, 1, button.dataset.zoneAdd);
             renderModalContents();
           };
         });
-        zoneActions.querySelectorAll('[data-zone-remove]').forEach(button =&gt; {
-          button.onclick = () =&gt; {
+        zoneActions.querySelectorAll('[data-zone-remove]').forEach(button => {
+          button.onclick = () => {
             removeOneCardFromZone(card.id, button.dataset.zoneRemove);
             renderModalContents();
           };
         });
 
-        const deckEntry = getDeckZoneCards(activeDeckObj).find(entry =&gt; entry.id === card.id);
+        const deckEntry = getDeckZoneCards(activeDeckObj).find(entry => entry.id === card.id);
         if (deckEntry) {
           tagsSection.classList.remove('hidden');
           const tags = deckEntry.tags || [];
           const chipsEl = document.getElementById('inspectorTagsChips');
           if (chipsEl) {
-            chipsEl.innerHTML = tags.length &gt; 0
-              ? tags.map(t =&gt; `
+            chipsEl.innerHTML = tags.length > 0
+              ? tags.map(t => `
                   <span>
                     #${escapeXml(t)}
                     
@@ -319,8 +323,8 @@ async function openCardInspector(card) {
                 `).join('')
               : '<span>No tags assigned to this card yet.</span>';
 
-            chipsEl.querySelectorAll('[data-insp-del-tag]').forEach(btn =&gt; {
-              btn.addEventListener('click', () =&gt; {
+            chipsEl.querySelectorAll('[data-insp-del-tag]').forEach(btn => {
+              btn.addEventListener('click', () => {
                 removeTagFromDeckCard(deckEntry.id, btn.dataset.inspDelTag);
                 renderModalContents();
               });
@@ -329,9 +333,9 @@ async function openCardInspector(card) {
 
           const addTagBtn = document.getElementById('inspectorAddTagBtn');
           if (addTagBtn) {
-            addTagBtn.onclick = () =&gt; {
+            addTagBtn.onclick = () => {
               const inp = document.getElementById('inspectorNewTagInput');
-              if (inp &amp;&amp; inp.value.trim()) {
+              if (inp && inp.value.trim()) {
                 addTagToDeckCard(deckEntry.id, inp.value.trim());
                 inp.value = '';
                 renderModalContents();
@@ -351,22 +355,22 @@ async function openCardInspector(card) {
     const globalPointInput = document.getElementById('inspectorGlobalPointInput');
     const saveGlobalValuesBtn = document.getElementById('inspectorSaveGlobalValuesBtn');
     const clearValueOverridesBtn = document.getElementById('inspectorClearValueOverridesBtn');
-    if (recordInput &amp;&amp; globalPointInput &amp;&amp; saveGlobalValuesBtn &amp;&amp; clearValueOverridesBtn) {
+    if (recordInput && globalPointInput && saveGlobalValuesBtn && clearValueOverridesBtn) {
       recordInput.value = resolveCardRecordValue(card) ?? '';
       globalPointInput.value = resolveCardPointsValue(card, activeFmt);
       recordInput.disabled = !isAdministrator();
       globalPointInput.disabled = !isAdministrator();
       saveGlobalValuesBtn.disabled = !isAdministrator();
       clearValueOverridesBtn.disabled = !isAdministrator();
-      saveGlobalValuesBtn.onclick = async () =&gt; {
+      saveGlobalValuesBtn.onclick = async () => {
         if (!isAdministrator()) {
           showToast('Only administrators can change card Record and Points values.', 'error');
           return;
         }
         const recordValue = Number(recordInput.value);
         const pointsValue = Number(globalPointInput.value);
-        if (!Number.isFinite(recordValue) || recordValue &lt;= 0 ||
-            !Number.isFinite(pointsValue) || pointsValue &lt; 0) {
+        if (!Number.isFinite(recordValue) || recordValue <= 0 ||
+            !Number.isFinite(pointsValue) || pointsValue < 0) {
           showToast('Record value must be positive and Points value must be zero or greater.', 'error');
           return;
         }
@@ -385,7 +389,7 @@ async function openCardInspector(card) {
         renderModalContents();
         showToast(`Saved Record and Points values for ${card.name}.`, 'success');
       };
-      clearValueOverridesBtn.onclick = async () =&gt; {
+      clearValueOverridesBtn.onclick = async () => {
         if (!isAdministrator()) return;
         const previousConfig = JSON.parse(JSON.stringify(state.recordPointConfig));
         delete state.recordPointConfig.cardRecordValues[card.id];
@@ -410,7 +414,7 @@ async function openCardInspector(card) {
       if (formatCostBox) formatCostBox.classList.toggle('hidden', activeFmt.id === 'ouroboros');
       const pointInput = document.getElementById('inspectorPointInput');
       const savePointBtn = document.getElementById('inspectorSavePointBtn');
-      if (pointInput &amp;&amp; savePointBtn) {
+      if (pointInput && savePointBtn) {
         const currentPts = activeFmt.cardPointOverrides?.[card.id] !== undefined
           ? activeFmt.cardPointOverrides[card.id]
           : 0;
@@ -419,8 +423,8 @@ async function openCardInspector(card) {
         pointInput.disabled = !canEditPoints;
         savePointBtn.disabled = !canEditPoints;
 
-        savePointBtn.onclick = async () =&gt; {
-          if (activeFmt.id === 'ouroboros' &amp;&amp; !isAdministrator()) {
+        savePointBtn.onclick = async () => {
+          if (activeFmt.id === 'ouroboros' && !isAdministrator()) {
             showToast('Only administrators can edit Ouroboros.', 'error');
             return;
           }
@@ -445,7 +449,7 @@ async function openCardInspector(card) {
         };
       }
 
-      const isManuallyBanned = (activeFmt.manualBannedCards || []).some(entry =&gt; entry.id === card.id);
+      const isManuallyBanned = (activeFmt.manualBannedCards || []).some(entry => entry.id === card.id);
       const banButton = document.getElementById('inspectorBanToggleBtn');
       setText('inspectorBanFormatName', activeFmt.name);
       setText('inspectorBanStatus', isManuallyBanned ? 'This card is manually banned.' : 'This card is not manually banned.');
@@ -453,14 +457,14 @@ async function openCardInspector(card) {
         banButton.textContent = isManuallyBanned ? 'Unban Card' : 'Ban Card';
         banButton.disabled = !isAdministrator();
         banButton.classList.toggle('opacity-50', !isAdministrator());
-        banButton.onclick = async () =&gt; {
+        banButton.onclick = async () => {
           if (!isAdministrator()) {
             showToast('Only administrators can change manual card bans.', 'error');
             return;
           }
           const previousBans = [...(activeFmt.manualBannedCards || [])];
           activeFmt.manualBannedCards = isManuallyBanned
-            ? previousBans.filter(entry =&gt; entry.id !== card.id)
+            ? previousBans.filter(entry => entry.id !== card.id)
             : [...previousBans, { id: card.id, name: card.name, sourceGame: card.sourceGame }];
           try {
             await publishSharedFormat(activeFmt);
@@ -480,10 +484,10 @@ async function openCardInspector(card) {
 
   renderModalContents();
 
-  if (card.sourceGame === 'MTG' &amp;&amp; !card._printsHydrated) {
+  if (card.sourceGame === 'MTG' && !card._printsHydrated) {
     const statusEl = document.getElementById('inspectorGalleryStatus');
     if (statusEl) statusEl.textContent = 'Loading all historical printings...';
-    await hydrateScryfallAllPrintings(card, (cnt) =&gt; {
+    await hydrateScryfallAllPrintings(card, (cnt) => {
       if (statusEl) statusEl.textContent = `Loaded ${cnt} printings...`;
     });
     if (statusEl) statusEl.textContent = `All ${card.versions.length} printings loaded (1st → Newest)`;
@@ -496,44 +500,44 @@ function renderDeckVault() {
   const folderFilter = document.getElementById('deckVaultFolderFilter');
   if (!grid || !folderFilter) return;
 
-  const validFilters = new Set(['all', 'unfiled', ...state.deckFolders.map(folder =&gt; folder.id)]);
+  const validFilters = new Set(['all', 'unfiled', ...state.deckFolders.map(folder => folder.id)]);
   if (!validFilters.has(state.deckVaultFolderFilter)) state.deckVaultFolderFilter = 'all';
   folderFilter.innerHTML = [
     '<option value="all">All folders</option>',
     '<option value="unfiled">Unfiled</option>',
-    ...state.deckFolders.map(folder =&gt; `<option value="${escapeXml(folder.id)}">${escapeXml(folder.name)}</option>`)
+    ...state.deckFolders.map(folder => `<option value="${escapeXml(folder.id)}">${escapeXml(folder.name)}</option>`)
   ].join('');
   folderFilter.value = state.deckVaultFolderFilter;
-  const selectedFolder = state.deckFolders.find(folder =&gt; folder.id === state.deckVaultFolderFilter);
+  const selectedFolder = state.deckFolders.find(folder => folder.id === state.deckVaultFolderFilter);
   const renameFolderBtn = document.getElementById('renameDeckFolderBtn');
   const deleteFolderBtn = document.getElementById('deleteDeckFolderBtn');
   if (renameFolderBtn) renameFolderBtn.disabled = !selectedFolder;
   if (deleteFolderBtn) deleteFolderBtn.disabled = !selectedFolder;
 
-  const visibleDecks = state.decks.filter(deck =&gt; {
+  const visibleDecks = state.decks.filter(deck => {
     const folderIds = Array.isArray(deck.folderIds) ? deck.folderIds : [];
     if (state.deckVaultFolderFilter === 'unfiled') return folderIds.length === 0;
     if (state.deckVaultFolderFilter === 'all') return true;
     return folderIds.includes(state.deckVaultFolderFilter);
   });
 
-  grid.innerHTML = visibleDecks.length ? visibleDecks.map(deck =&gt; {
+  grid.innerHTML = visibleDecks.length ? visibleDecks.map(deck => {
     const idx = state.decks.indexOf(deck);
     const isCurrent = deck.id === state.activeDeckId;
     const deckCards = Array.isArray(deck.cards) ? deck.cards : [];
     const folderIds = Array.isArray(deck.folderIds) ? deck.folderIds : [];
-    const totalCards = deckCards.reduce((s, c) =&gt; s + (Number(c.quantity) || 1), 0);
+    const totalCards = deckCards.reduce((s, c) => s + (Number(c.quantity) || 1), 0);
     const exemplarCard = getDeckFeatureCard(deck, deck.exemplarFeatureId);
     if (!Array.isArray(state.deckVaultFanOrder[deck.id])) {
       state.deckVaultFanOrder[deck.id] = shuffleArray(deck.sampleFeatureCardIds || []);
     }
     const currentSampleKeys = new Set(deck.sampleFeatureCardIds || []);
-    const orderedSampleKeys = state.deckVaultFanOrder[deck.id].filter(key =&gt; currentSampleKeys.has(key));
-    (deck.sampleFeatureCardIds || []).forEach(key =&gt; {
+    const orderedSampleKeys = state.deckVaultFanOrder[deck.id].filter(key => currentSampleKeys.has(key));
+    (deck.sampleFeatureCardIds || []).forEach(key => {
       if (!orderedSampleKeys.includes(key)) orderedSampleKeys.push(key);
     });
-    const sampleFeatureCards = orderedSampleKeys.map(key =&gt; getDeckFeatureCard(deck, key)).filter(Boolean).slice(0, 16);
-    const gameSet = Array.from(new Set(deckCards.map(c =&gt; c.sourceGame)));
+    const sampleFeatureCards = orderedSampleKeys.map(key => getDeckFeatureCard(deck, key)).filter(Boolean).slice(0, 16);
+    const gameSet = Array.from(new Set(deckCards.map(c => c.sourceGame)));
 
     return `
       <div>
@@ -553,20 +557,25 @@ function renderDeckVault() {
             <legend>Folders</legend>
             <div>
               ${state.deckFolders.length
-                ? state.deckFolders.map(folder =&gt; ``).join('')
+                ? state.deckFolders.map(folder => `
+                    <label class="inline-flex items-center gap-1">
+                      <input type="checkbox" data-deck-folder-membership="${escapeXml(deck.id)}" data-folder-id="${escapeXml(folder.id)}" ${(deck.folderIds || []).includes(folder.id) ? 'checked' : ''} />
+                      <span>${escapeXml(folder.name)}</span>
+                    </label>
+                  `).join('')
                 : '<span>No folders created</span>'}
             </div>
           </fieldset>
           <div>
             <span>${totalCards} cards</span>
             <span>${exemplarCard ? 'Exemplar set' : 'No exemplar'} · ${sampleFeatureCards.length}/16 samples</span>
-            ${gameSet.map(g =&gt; `<span>${escapeXml(g)}</span>`).join('')}
+            ${gameSet.map(g => `<span>${escapeXml(g)}</span>`).join('')}
           </div>
 
           <div>
             ${renderDeckSlotFan(exemplarCard, sampleFeatureCards, deck)}
-            ${!exemplarCard &amp;&amp; sampleFeatureCards.length === 0
-              ? `<span>${deckCards.length &gt; 0 ? 'Choose an exemplar and sample cards' : 'Empty Deckslot'}</span>`
+            ${!exemplarCard && sampleFeatureCards.length === 0
+              ? `<span>${deckCards.length > 0 ? 'Choose an exemplar and sample cards' : 'Empty Deckslot'}</span>`
               : ''}
             ${exemplarCard ? '<span>EXEMPLAR</span>' : ''}
           </div>
@@ -580,41 +589,41 @@ function renderDeckVault() {
     `;
   }).join('') : '<div>No deckslots in this folder yet.</div>';
 
-  grid.querySelectorAll('[data-vault-drag-handle]').forEach(handle =&gt; {
-    handle.addEventListener('dragstart', (event) =&gt; {
+  grid.querySelectorAll('[data-vault-drag-handle]').forEach(handle => {
+    handle.addEventListener('dragstart', (event) => {
       event.dataTransfer.setData('text/plain', handle.dataset.vaultDragHandle);
       event.dataTransfer.effectAllowed = 'move';
       handle.closest('[data-vault-deck-id]')?.classList.add('opacity-50');
     });
-    handle.addEventListener('dragend', () =&gt; {
+    handle.addEventListener('dragend', () => {
       const slot = handle.closest('[data-vault-deck-id]');
       slot?.classList.remove('opacity-50');
-      grid.querySelectorAll('[data-vault-deck-id]').forEach(item =&gt; item.classList.remove('border-sky-400'));
+      grid.querySelectorAll('[data-vault-deck-id]').forEach(item => item.classList.remove('border-sky-400'));
     });
   });
 
-  grid.querySelectorAll('[data-vault-deck-id]').forEach(slot =&gt; {
-    slot.addEventListener('dragover', (event) =&gt; {
+  grid.querySelectorAll('[data-vault-deck-id]').forEach(slot => {
+    slot.addEventListener('dragover', (event) => {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
       slot.classList.add('border-sky-400');
     });
-    slot.addEventListener('dragleave', (event) =&gt; {
+    slot.addEventListener('dragleave', (event) => {
       if (!slot.contains(event.relatedTarget)) slot.classList.remove('border-sky-400');
     });
-    slot.addEventListener('drop', (event) =&gt; {
+    slot.addEventListener('drop', (event) => {
       event.preventDefault();
       slot.classList.remove('border-sky-400');
       const draggedId = event.dataTransfer.getData('text/plain');
       const targetId = slot.dataset.vaultDeckId;
-      const draggedIndex = state.decks.findIndex(deck =&gt; deck.id === draggedId);
-      const targetIndex = state.decks.findIndex(deck =&gt; deck.id === targetId);
-      if (draggedIndex &lt; 0 || targetIndex &lt; 0 || draggedIndex === targetIndex) return;
+      const draggedIndex = state.decks.findIndex(deck => deck.id === draggedId);
+      const targetIndex = state.decks.findIndex(deck => deck.id === targetId);
+      if (draggedIndex < 0 || targetIndex < 0 || draggedIndex === targetIndex) return;
 
       const targetRect = slot.getBoundingClientRect();
-      const insertAfter = event.clientY &gt;= targetRect.top + targetRect.height / 2;
+      const insertAfter = event.clientY >= targetRect.top + targetRect.height / 2;
       let insertIndex = targetIndex + (insertAfter ? 1 : 0);
-      if (draggedIndex &lt; insertIndex) insertIndex -= 1;
+      if (draggedIndex < insertIndex) insertIndex -= 1;
       const [draggedDeck] = state.decks.splice(draggedIndex, 1);
       state.decks.splice(insertIndex, 0, draggedDeck);
       saveAllStateToStorage();
@@ -623,8 +632,8 @@ function renderDeckVault() {
     });
   });
 
-  grid.querySelectorAll('[data-open-vault-deck]').forEach(btn =&gt; {
-    btn.addEventListener('click', () =&gt; {
+  grid.querySelectorAll('[data-open-vault-deck]').forEach(btn => {
+    btn.addEventListener('click', () => {
       state.activeDeckId = btn.dataset.openVaultDeck;
       saveAllStateToStorage();
       syncAllViews();
@@ -632,28 +641,28 @@ function renderDeckVault() {
     });
   });
 
-  grid.querySelectorAll('[data-del-vault-deck]').forEach(btn =&gt; {
-    btn.addEventListener('click', () =&gt; {
-      if (state.decks.length &lt;= 1) {
+  grid.querySelectorAll('[data-del-vault-deck]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (state.decks.length <= 1) {
         showToast('At least 1 deckslot must remain.', 'error');
         return;
       }
-      state.decks = state.decks.filter(d =&gt; d.id !== btn.dataset.delVaultDeck);
+      state.decks = state.decks.filter(d => d.id !== btn.dataset.delVaultDeck);
       if (state.activeDeckId === btn.dataset.delVaultDeck) state.activeDeckId = state.decks[0]?.id;
       saveAllStateToStorage();
       syncAllViews();
     });
   });
 
-  grid.querySelectorAll('[data-deck-folder-membership]').forEach(input =&gt; {
-    input.addEventListener('change', () =&gt; {
-      const deck = state.decks.find(item =&gt; item.id === input.dataset.deckFolderMembership);
+  grid.querySelectorAll('[data-deck-folder-membership]').forEach(input => {
+    input.addEventListener('change', () => {
+      const deck = state.decks.find(item => item.id === input.dataset.deckFolderMembership);
       if (!deck) return;
       if (!Array.isArray(deck.folderIds)) deck.folderIds = [];
       const folderId = input.dataset.folderId;
       deck.folderIds = input.checked
         ? Array.from(new Set([...deck.folderIds, folderId]))
-        : deck.folderIds.filter(id =&gt; id !== folderId);
+        : deck.folderIds.filter(id => id !== folderId);
       saveAllStateToStorage();
       syncAllViews();
     });
@@ -666,17 +675,17 @@ function renderRoadmapPage(filterText = '') {
   if (!container || !pillsContainer) return;
   const query = String(filterText || '').trim().toLowerCase();
 
-  pillsContainer.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub =&gt; `
+  pillsContainer.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub => `
     <a href="#subcat_${escapeXml(sub.id)}">
       ${escapeXml(sub.title)} (${sub.games.length})
     </a>
   `).join('');
 
-  container.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub =&gt; {
-    const subTitleMatches = query &amp;&amp; sub.title.toLowerCase().includes(query);
+  container.innerHTML = TO_BE_SUPPORTED_SUBCATEGORIES.map(sub => {
+    const subTitleMatches = query && sub.title.toLowerCase().includes(query);
     const filteredGames = subTitleMatches
       ? sub.games
-      : sub.games.filter(g =&gt; !query || g.name.toLowerCase().includes(query) || g.tag.toLowerCase().includes(query));
+      : sub.games.filter(g => !query || g.name.toLowerCase().includes(query) || g.tag.toLowerCase().includes(query));
 
     if (filteredGames.length === 0) return '';
 
@@ -691,7 +700,7 @@ function renderRoadmapPage(filterText = '') {
         </div>
 
         <div>
-          ${filteredGames.map((game, gIdx) =&gt; `
+          ${filteredGames.map((game, gIdx) => `
             <div>
               <div>
                 <div>
@@ -709,8 +718,8 @@ function renderRoadmapPage(filterText = '') {
     `;
   }).join('');
 
-  container.querySelectorAll('[data-create-for-game]').forEach(btn =&gt; {
-    btn.addEventListener('click', () =&gt; {
+  container.querySelectorAll('[data-create-for-game]').forEach(btn => {
+    btn.addEventListener('click', () => {
       const tag = btn.dataset.createForGame;
       switchTopPage('studio');
       setSidebarMode('custom');
@@ -730,12 +739,12 @@ function renderSupportedGameOrientationsSection() {
     return;
   }
 
-  const games = ALL_SUPPORTED_GAMES.filter(g =&gt; g.id !== 'CUSTOM');
+  const games = ALL_SUPPORTED_GAMES.filter(g => g.id !== 'CUSTOM');
   container.innerHTML = `
     <div>
-      ${games.map(game =&gt; {
+      ${games.map(game => {
         const part = GAME_ORIENTATION_PARTICULARITIES[game.id] || {};
-        const oris = ORIENTATION_CATALOG.filter(o =&gt; o.gameId === game.id);
+        const oris = ORIENTATION_CATALOG.filter(o => o.gameId === game.id);
         return `
           <div>
             <div>
@@ -747,7 +756,12 @@ function renderSupportedGameOrientationsSection() {
             </div>
             <p>${escapeXml(part.notes || 'Standard orientation rules.')}</p>
             <div>
-              ${oris.map(o =&gt; `<span>${escapeXml(o.name)}</span>`).join('')}
+              ${oris.map(o => `
+                <span title="${o.normalizedMatrix ? `Normalized 14-axis matrix: ${escapeXml(o.normalizedMatrix)}` : 'No normalized matrix row'}">
+                  ${escapeXml(o.name)}
+                  ${o.normalizedMatrix ? `<code class="ml-1 font-mono text-[9px] text-slate-400">${escapeXml(o.normalizedMatrix)}</code>` : ''}
+                </span>
+              `).join('')}
             </div>
           </div>
         `;
@@ -764,12 +778,12 @@ function renderOrientationCombinationTester() {
     return;
   }
 
-  if (!Array.isArray(state.testerSelectedOrientations)) {
-    state.testerSelectedOrientations = [];
+  if (!Array.isArray(state.orientationTesterSelected)) {
+    state.orientationTesterSelected = [];
   }
 
-  const selectedSet = new Set(state.testerSelectedOrientations);
-  const result = evaluateOrientationCombination(state.testerSelectedOrientations);
+  const selectedSet = new Set(state.orientationTesterSelected);
+  const result = evaluateOrientationCombination(state.orientationTesterSelected);
   const accessible = Array.isArray(result?.accessibleOrientations) ? result.accessibleOrientations : [];
   const relations = Array.isArray(result?.relations) ? result.relations : [];
 
@@ -780,14 +794,20 @@ function renderOrientationCombinationTester() {
           <h4>Select Any k-Orientation Combination (${selectedSet.size} selected)</h4>
           <p>Check off orientations across any supported games to observe real-time accessibility and set relations.</p>
         </div>
-        
+        <button id="testerClearSelectionBtn" type="button" class="px-2.5 py-1 rounded-lg border border-abyss-600 text-xs text-slate-200 hover:bg-abyss-800">Clear selection</button>
       </div>
 
       <div>
-        ${ORIENTATION_CATALOG.map(o =&gt; {
+        ${ORIENTATION_CATALOG.map(o => {
           const checked = selectedSet.has(o.key);
           return `
-            
+            <label class="inline-flex items-start gap-2 rounded-lg border border-abyss-700 bg-abyss-900/70 p-2 text-xs cursor-pointer">
+              <input type="checkbox" data-tester-ori="${escapeXml(o.key)}" ${checked ? 'checked' : ''} class="mt-0.5 accent-sky-400" />
+              <span>
+                <span class="block font-medium">${escapeXml(o.gameId)}: ${escapeXml(o.name)}</span>
+                ${o.normalizedMatrix ? `<code class="block font-mono text-[9px] text-slate-400">${escapeXml(o.normalizedMatrix)}</code>` : ''}
+              </span>
+            </label>
           `;
         }).join('')}
       </div>
@@ -796,16 +816,16 @@ function renderOrientationCombinationTester() {
         <div>
           <div>Accessible Orientations (${accessible.length})</div>
           <div>
-            ${accessible.length &gt; 0
-              ? accessible.map(item =&gt; `<span>${escapeXml(item.gameId ? `${item.gameId}: ${item.name}` : String(item))}</span>`).join('')
+            ${accessible.length > 0
+              ? accessible.map(item => `<span>${escapeXml(item.gameId ? `${item.gameId}: ${item.name}` : String(item))}</span>`).join('')
               : '<span>Select one or more orientations above.</span>'}
           </div>
         </div>
         <div>
           <div>Morphological Relations (Subset / Superset / Selfsameset)</div>
           <div>
-            ${relations.length &gt; 0
-              ? relations.map(rel =&gt; `<div>${escapeXml(rel.label || `${rel.source} → ${rel.target}: ${rel.relation}`)}</div>`).join('')
+            ${relations.length > 0
+              ? relations.map(rel => `<div>${escapeXml(rel.label || `${rel.source} → ${rel.target}: ${rel.relation}`)}</div>`).join('')
               : '<span>No morphological relations to display yet.</span>'}
           </div>
         </div>
@@ -813,13 +833,13 @@ function renderOrientationCombinationTester() {
     </div>
   `;
 
-  container.querySelectorAll('[data-tester-ori]').forEach(input =&gt; {
-    input.addEventListener('change', () =&gt; {
+  container.querySelectorAll('[data-tester-ori]').forEach(input => {
+    input.addEventListener('change', () => {
       const key = input.dataset.testerOri;
       if (input.checked) {
-        if (!state.testerSelectedOrientations.includes(key)) state.testerSelectedOrientations.push(key);
+        if (!state.orientationTesterSelected.includes(key)) state.orientationTesterSelected.push(key);
       } else {
-        state.testerSelectedOrientations = state.testerSelectedOrientations.filter(k =&gt; k !== key);
+        state.orientationTesterSelected = state.orientationTesterSelected.filter(k => k !== key);
       }
       renderOrientationCombinationTester();
     });
@@ -827,8 +847,8 @@ function renderOrientationCombinationTester() {
 
   const clearBtn = document.getElementById('testerClearSelectionBtn');
   if (clearBtn) {
-    clearBtn.onclick = () =&gt; {
-      state.testerSelectedOrientations = [];
+    clearBtn.onclick = () => {
+      state.orientationTesterSelected = [];
       renderOrientationCombinationTester();
     };
   }
@@ -836,9 +856,9 @@ function renderOrientationCombinationTester() {
 
 function switchTopPage(pageId) {
   const hasInfoPage = Boolean(document.getElementById('pageInformation'));
-  const normalizedPage = hasInfoPage &amp;&amp; (pageId === 'formats' || pageId === 'roadmap')
+  const normalizedPage = hasInfoPage && (pageId === 'formats' || pageId === 'roadmap')
     ? 'information'
-    : (pageId === 'information' &amp;&amp; !hasInfoPage ? 'formats' : pageId);
+    : (pageId === 'information' && !hasInfoPage ? 'formats' : pageId);
 
   state.activePage = normalizedPage;
   const signOutButton = document.getElementById('signOutBtn');
@@ -872,7 +892,7 @@ function switchTopPage(pageId) {
     document.getElementById('pageRoadmap')?.classList.toggle('hidden', normalizedPage !== 'roadmap');
   }
 
-  document.querySelectorAll('.nav-tab-btn').forEach(btn =&gt; {
+  document.querySelectorAll('.nav-tab-btn').forEach(btn => {
     const isTarget = btn.dataset.page === normalizedPage;
     btn.className = isTarget
       ? 'nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-starlight-300 text-abyss-950 shadow transition cursor-pointer flex items-center gap-1.5'
@@ -918,19 +938,19 @@ function renderGameFilterCheckboxes() {
   const advGameSel = document.getElementById('advGameSelect');
   if (advGameSel) {
     advGameSel.innerHTML = `<option value="">All Checked Active Games (${state.selectedSearchGames.size})</option>` +
-      ALL_SUPPORTED_GAMES.map(g =&gt; `<option value="${g.id}">${escapeXml(g.fullName)} [${g.id}]</option>`).join('');
+      ALL_SUPPORTED_GAMES.map(g => `<option value="${g.id}">${escapeXml(g.fullName)} [${g.id}]</option>`).join('');
   }
 
   if (!container) return;
-  container.innerHTML = ALL_SUPPORTED_GAMES.map(src =&gt; {
+  container.innerHTML = ALL_SUPPORTED_GAMES.map(src => {
     const checked = state.selectedSearchGames.has(src.id);
     return `
       
     `;
   }).join('');
 
-  container.querySelectorAll('[data-toggle-game]').forEach(btn =&gt; {
-    btn.addEventListener('click', () =&gt; {
+  container.querySelectorAll('[data-toggle-game]').forEach(btn => {
+    btn.addEventListener('click', () => {
       const gid = btn.dataset.toggleGame;
       if (state.selectedSearchGames.has(gid)) state.selectedSearchGames.delete(gid);
       else state.selectedSearchGames.add(gid);
@@ -940,7 +960,7 @@ function renderGameFilterCheckboxes() {
 }
 
 function showCustomDialog({ title, message = '', defaultValue = '', showInput = true, confirmText = 'Confirm' }) {
-  return new Promise((resolve) =&gt; {
+  return new Promise((resolve) => {
     const modal = document.getElementById('customDialogModal');
     const titleEl = document.getElementById('dialogTitle');
     const msgEl = document.getElementById('dialogMessage');
@@ -965,7 +985,7 @@ function showCustomDialog({ title, message = '', defaultValue = '', showInput = 
     modal.classList.add('flex');
     if (showInput) inputEl.focus();
 
-    const cleanup = (res) =&gt; {
+    const cleanup = (res) => {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       cancelBtn.onclick = null;
@@ -974,9 +994,9 @@ function showCustomDialog({ title, message = '', defaultValue = '', showInput = 
       resolve(res);
     };
 
-    cancelBtn.onclick = () =&gt; cleanup(null);
-    confirmBtn.onclick = () =&gt; cleanup(showInput ? inputEl.value.trim() : true);
-    inputEl.onkeydown = (e) =&gt; {
+    cancelBtn.onclick = () => cleanup(null);
+    confirmBtn.onclick = () => cleanup(showInput ? inputEl.value.trim() : true);
+    inputEl.onkeydown = (e) => {
       if (e.key === 'Enter') cleanup(inputEl.value.trim());
       if (e.key === 'Escape') cleanup(null);
     };
@@ -1011,7 +1031,7 @@ function formatFirebaseAuthError(err) {
 
 function bindEvents() {
   if (typeof bindCloudRecoveryEvents === 'function') bindCloudRecoveryEvents();
-  const on = (id, event, handler) =&gt; {
+  const on = (id, event, handler) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener(event, handler);
     return el;
@@ -1028,7 +1048,7 @@ function bindEvents() {
   const authTabSignInBtn = document.getElementById('authTabSignInBtn');
   const authTabRegisterBtn = document.getElementById('authTabRegisterBtn');
 
-  const setAuthModalMode = (mode) =&gt; {
+  const setAuthModalMode = (mode) => {
     authMode = mode;
     if (authErrorBox) authErrorBox.classList.add('hidden');
     const usernameInput = document.getElementById('authDisplayNameInput');
@@ -1047,14 +1067,14 @@ function bindEvents() {
     }
   };
 
-  on('openAuthModalBtn', 'click', () =&gt; {
+  on('openAuthModalBtn', 'click', () => {
     setAuthModalMode('signin');
     if (authModal) {
       authModal.classList.remove('hidden');
       authModal.classList.add('flex');
     }
   });
-  on('toggleThemeBtn', 'click', () =&gt; {
+  on('toggleThemeBtn', 'click', () => {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     applyTheme();
     try {
@@ -1064,18 +1084,18 @@ function bindEvents() {
     }
   });
 
-  const closeAuthModal = () =&gt; {
+  const closeAuthModal = () => {
     if (authModal) {
       authModal.classList.add('hidden');
       authModal.classList.remove('flex');
     }
   };
   on('closeAuthModalBtn', 'click', closeAuthModal);
-  if (authModal) authModal.addEventListener('click', (e) =&gt; { if (e.target === authModal) closeAuthModal(); });
-  if (authTabSignInBtn) authTabSignInBtn.addEventListener('click', () =&gt; setAuthModalMode('signin'));
-  if (authTabRegisterBtn) authTabRegisterBtn.addEventListener('click', () =&gt; setAuthModalMode('register'));
+  if (authModal) authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });
+  if (authTabSignInBtn) authTabSignInBtn.addEventListener('click', () => setAuthModalMode('signin'));
+  if (authTabRegisterBtn) authTabRegisterBtn.addEventListener('click', () => setAuthModalMode('register'));
 
-  on('googleSignInBtn', 'click', async () =&gt; {
+  on('googleSignInBtn', 'click', async () => {
     if (authErrorBox) authErrorBox.classList.add('hidden');
     try {
       await signInWithPopup(auth, googleProvider);
@@ -1089,7 +1109,7 @@ function bindEvents() {
     }
   });
 
-  on('emailAuthForm', 'submit', async (e) =&gt; {
+  on('emailAuthForm', 'submit', async (e) => {
     e.preventDefault();
     if (authErrorBox) authErrorBox.classList.add('hidden');
     const email = document.getElementById('authEmailInput')?.value.trim() || '';
@@ -1121,7 +1141,7 @@ function bindEvents() {
     }
   });
 
-  on('authResetPasswordBtn', 'click', async () =&gt; {
+  on('authResetPasswordBtn', 'click', async () => {
     const email = document.getElementById('authEmailInput')?.value.trim() || '';
     if (!email) {
       if (authErrorBox) {
@@ -1141,7 +1161,7 @@ function bindEvents() {
     }
   });
 
-  on('signOutBtn', 'click', async () =&gt; {
+  on('signOutBtn', 'click', async () => {
     await signOut(auth);
     showToast('Signed out. Switched to local browser cache.', 'info');
   });
@@ -1150,16 +1170,16 @@ function bindEvents() {
   // SHARE DECK MODAL &amp; SHARED DECK CLONING EVENTS
   // =====================================================================
   const shareModal = document.getElementById('shareDeckModal');
-  const closeShareModal = () =&gt; {
+  const closeShareModal = () => {
     if (shareModal) {
       shareModal.classList.add('hidden');
       shareModal.classList.remove('flex');
     }
   };
   on('closeShareDeckModalBtn', 'click', closeShareModal);
-  if (shareModal) shareModal.addEventListener('click', (e) =&gt; { if (e.target === shareModal) closeShareModal(); });
+  if (shareModal) shareModal.addEventListener('click', (e) => { if (e.target === shareModal) closeShareModal(); });
 
-  on('openShareDeckModalBtn', 'click', () =&gt; {
+  on('openShareDeckModalBtn', 'click', () => {
     const deck = getActiveDeck();
     if (!deck || !shareModal) return;
     const nameEl = document.getElementById('shareModalDeckName');
@@ -1179,7 +1199,7 @@ function bindEvents() {
       const linkBox = document.getElementById('shareLinkBox');
       const statusDesc = document.getElementById('shareStatusDesc');
       const urlInput = document.getElementById('shareDeckUrlInput');
-      if (deck.isPublic &amp;&amp; deck.shareId) {
+      if (deck.isPublic && deck.shareId) {
         if (statusDesc) statusDesc.textContent = 'Public — anyone with the link below can view &amp; clone';
         if (linkBox) linkBox.classList.remove('hidden');
         if (urlInput) urlInput.value = buildShareUrl(state.currentUser.uid, deck.shareId);
@@ -1190,7 +1210,7 @@ function bindEvents() {
     }
   });
 
-  on('sharePromptSignInBtn', 'click', () =&gt; {
+  on('sharePromptSignInBtn', 'click', () => {
     closeShareModal();
     setAuthModalMode('signin');
     if (authModal) {
@@ -1199,7 +1219,7 @@ function bindEvents() {
     }
   });
 
-  on('toggleDeckPublicBtn', 'click', async () =&gt; {
+  on('toggleDeckPublicBtn', 'click', async () => {
     const url = await publishActiveDeckToCloud();
     if (url) {
       const statusDesc = document.getElementById('shareStatusDesc');
@@ -1214,13 +1234,13 @@ function bindEvents() {
     }
   });
 
-  on('copyShareDeckUrlBtn', 'click', async () =&gt; {
+  on('copyShareDeckUrlBtn', 'click', async () => {
     const inp = document.getElementById('shareDeckUrlInput');
     if (inp) await copyTextSafely(inp.value);
     showToast('Shareable deck URL copied!', 'success');
   });
 
-  on('unpublishDeckBtn', 'click', async () =&gt; {
+  on('unpublishDeckBtn', 'click', async () => {
     await unpublishActiveDeckFromCloud();
     const statusDesc = document.getElementById('shareStatusDesc');
     const linkBox = document.getElementById('shareLinkBox');
@@ -1230,7 +1250,7 @@ function bindEvents() {
     showToast('Deck is now private.', 'info');
   });
 
-  on('cloneSharedDeckBtn', 'click', () =&gt; {
+  on('cloneSharedDeckBtn', 'click', () => {
     if (!state.sharedViewData) return;
     const clonedDeck = {
       id: `cloned_${Date.now()}`,
@@ -1251,7 +1271,7 @@ function bindEvents() {
     showToast(`Cloned "${clonedDeck.name}" into your deckslots!`, 'success');
   });
 
-  on('exitSharedDeckBtn', 'click', () =&gt; {
+  on('exitSharedDeckBtn', 'click', () => {
     state.sharedViewData = null;
     document.getElementById('sharedDeckBanner')?.classList.add('hidden');
     window.history.replaceState({}, document.title, window.location.pathname);
@@ -1261,15 +1281,15 @@ function bindEvents() {
   // =====================================================================
   // NAVIGATION, HOMEPAGE, PLAYTEST, SEARCH, &amp; DECK EVENTS
   // =====================================================================
-  on('brandHomeBtn', 'click', () =&gt; switchTopPage('home'));
-  document.querySelectorAll('.nav-tab-btn').forEach(btn =&gt; {
-    btn.addEventListener('click', () =&gt; switchTopPage(btn.dataset.page));
+  on('brandHomeBtn', 'click', () => switchTopPage('home'));
+  document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTopPage(btn.dataset.page));
   });
   on('reshuffleCollageBtn', 'click', drawLiveRandomCollage);
-  on('homeEnterDeckbuilderBtn', 'click', () =&gt; switchTopPage('studio'));
-  on('deckToPlaytestBtn', 'click', () =&gt; switchTopPage('playtest'));
+  on('homeEnterDeckbuilderBtn', 'click', () => switchTopPage('studio'));
+  on('deckToPlaytestBtn', 'click', () => switchTopPage('playtest'));
 
-  on('toggleSampleHandBtn', 'click', () =&gt; {
+  on('toggleSampleHandBtn', 'click', () => {
     const drawer = document.getElementById('sampleHandDrawer');
     if (!drawer) return;
     if (drawer.classList.contains('hidden')) {
@@ -1278,26 +1298,26 @@ function bindEvents() {
       drawer.classList.add('hidden');
     }
   });
-  on('drawNewSampleHandBtn', 'click', () =&gt; drawSampleOpeningHand(true));
-  on('drawExtraSampleCardBtn', 'click', () =&gt; drawSampleOpeningHand(false));
-  on('closeSampleHandBtn', 'click', () =&gt; {
+  on('drawNewSampleHandBtn', 'click', () => drawSampleOpeningHand(true));
+  on('drawExtraSampleCardBtn', 'click', () => drawSampleOpeningHand(false));
+  on('closeSampleHandBtn', 'click', () => {
     document.getElementById('sampleHandDrawer')?.classList.add('hidden');
   });
 
-  on('ptLifePlusBtn', 'click', () =&gt; { state.playtest.life++; renderPlaytestBoard(); });
-  on('ptLifeMinusBtn', 'click', () =&gt; { state.playtest.life--; renderPlaytestBoard(); });
-  on('ptManaPlusBtn', 'click', () =&gt; { state.playtest.mana++; renderPlaytestBoard(); });
-  on('ptManaMinusBtn', 'click', () =&gt; { state.playtest.mana = Math.max(0, state.playtest.mana - 1); renderPlaytestBoard(); });
-  on('ptUntapAllBtn', 'click', () =&gt; {
-    state.playtest.battlefield.forEach(c =&gt; { c.tapped = false; });
+  on('ptLifePlusBtn', 'click', () => { state.playtest.life++; renderPlaytestBoard(); });
+  on('ptLifeMinusBtn', 'click', () => { state.playtest.life--; renderPlaytestBoard(); });
+  on('ptManaPlusBtn', 'click', () => { state.playtest.mana++; renderPlaytestBoard(); });
+  on('ptManaMinusBtn', 'click', () => { state.playtest.mana = Math.max(0, state.playtest.mana - 1); renderPlaytestBoard(); });
+  on('ptUntapAllBtn', 'click', () => {
+    state.playtest.battlefield.forEach(c => { c.tapped = false; });
     logPlaytestAction('Untapped all permanents');
     renderPlaytestBoard();
   });
-  on('ptNextTurnBtn', 'click', () =&gt; {
+  on('ptNextTurnBtn', 'click', () => {
     state.playtest.turn++;
     state.playtest.mana = state.playtest.turn;
-    state.playtest.battlefield.forEach(c =&gt; { c.tapped = false; });
-    if (state.playtest.library.length &gt; 0) {
+    state.playtest.battlefield.forEach(c => { c.tapped = false; });
+    if (state.playtest.library.length > 0) {
       const drawn = state.playtest.library.shift();
       state.playtest.hand.push(drawn);
       logPlaytestAction(`Turn ${state.playtest.turn}: Untapped all &amp; drew ${drawn.name}`);
@@ -1307,15 +1327,15 @@ function bindEvents() {
     renderPlaytestBoard();
   });
   on('ptResetGameBtn', 'click', initPlaytestFromActiveDeck);
-  on('ptDraw1Btn', 'click', () =&gt; {
-    if (state.playtest.library.length &gt; 0) {
+  on('ptDraw1Btn', 'click', () => {
+    if (state.playtest.library.length > 0) {
       const drawn = state.playtest.library.shift();
       state.playtest.hand.push(drawn);
       logPlaytestAction(`Drew ${drawn.name}`);
       renderPlaytestBoard();
     }
   });
-  on('ptDraw7Btn', 'click', () =&gt; {
+  on('ptDraw7Btn', 'click', () => {
     const all = [...state.playtest.library, ...state.playtest.hand];
     const shuffled = shuffleArray(all);
     state.playtest.hand = shuffled.slice(0, 7);
@@ -1323,20 +1343,20 @@ function bindEvents() {
     logPlaytestAction('Mulliganed &amp; drew new 7-card hand');
     renderPlaytestBoard();
   });
-  on('ptShuffleBtn', 'click', () =&gt; {
+  on('ptShuffleBtn', 'click', () => {
     state.playtest.library = shuffleArray(state.playtest.library);
     logPlaytestAction('Shuffled library');
     renderPlaytestBoard();
   });
-  on('ptMill1Btn', 'click', () =&gt; {
-    if (state.playtest.library.length &gt; 0) {
+  on('ptMill1Btn', 'click', () => {
+    if (state.playtest.library.length > 0) {
       const milled = state.playtest.library.shift();
       state.playtest.graveyard.unshift(milled);
       logPlaytestAction(`Milled ${milled.name}`);
       renderPlaytestBoard();
     }
   });
-  on('ptScry3Btn', 'click', () =&gt; {
+  on('ptScry3Btn', 'click', () => {
     const box = document.getElementById('ptScryBox');
     const scryList = document.getElementById('ptScryCardsList');
     if (!box || !scryList) return;
@@ -1344,14 +1364,14 @@ function bindEvents() {
     const top3 = state.playtest.library.slice(0, 3);
     scryList.innerHTML = top3.length === 0
       ? '<div>Library empty</div>'
-      : top3.map((c, idx) =&gt; `
+      : top3.map((c, idx) => `
           <div>
             <span>${idx + 1}. ${escapeXml(c.name)}</span>
             
           </div>
         `).join('');
-    scryList.querySelectorAll('[data-scry-bottom-idx]').forEach(btn =&gt; {
-      btn.addEventListener('click', () =&gt; {
+    scryList.querySelectorAll('[data-scry-bottom-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
         const [moved] = state.playtest.library.splice(Number(btn.dataset.scryBottomIdx), 1);
         if (moved) {
           state.playtest.library.push(moved);
@@ -1362,51 +1382,51 @@ function bindEvents() {
       });
     });
   });
-  on('ptCloseScryBtn', 'click', () =&gt; {
+  on('ptCloseScryBtn', 'click', () => {
     document.getElementById('ptScryBox')?.classList.add('hidden');
   });
 
-  on('sidebarModeSearchBtn', 'click', () =&gt; setSidebarMode('search'));
-  on('sidebarModeBookmarksBtn', 'click', () =&gt; setSidebarMode('bookmarks'));
-  on('sidebarModeCustomBtn', 'click', () =&gt; setSidebarMode('custom'));
+  on('sidebarModeSearchBtn', 'click', () => setSidebarMode('search'));
+  on('sidebarModeBookmarksBtn', 'click', () => setSidebarMode('bookmarks'));
+  on('sidebarModeCustomBtn', 'click', () => setSidebarMode('custom'));
 
-  on('clearAllBookmarksBtn', 'click', async () =&gt; {
+  on('clearAllBookmarksBtn', 'click', async () => {
     if (state.bookmarkedCards.length === 0) return;
     const ok = await showCustomDialog({ title: 'Clear All Bookmarks?', message: 'Remove all bookmarked cards from your saved bookmarks list?', showInput: false, confirmText: 'Clear Bookmarks' });
     if (!ok) return;
     state.bookmarkedCards = [];
     saveAllStateToStorage();
     renderBookmarksView();
-    if (state.searchResults.length &gt; 0) renderSearchResults();
+    if (state.searchResults.length > 0) renderSearchResults();
     showToast('Cleared all bookmarked cards.', 'info');
   });
 
-  on('selectAllGamesBtn', 'click', () =&gt; {
-    ALL_SUPPORTED_GAMES.forEach(s =&gt; state.selectedSearchGames.add(s.id));
+  on('selectAllGamesBtn', 'click', () => {
+    ALL_SUPPORTED_GAMES.forEach(s => state.selectedSearchGames.add(s.id));
     renderGameFilterCheckboxes();
   });
 
-  on('clearGamesBtn', 'click', () =&gt; {
+  on('clearGamesBtn', 'click', () => {
     state.selectedSearchGames.clear();
     renderGameFilterCheckboxes();
   });
 
-  on('toggleAdvancedSearchBtn', 'click', () =&gt; {
+  on('toggleAdvancedSearchBtn', 'click', () => {
     document.getElementById('advancedSearchDrawer')?.classList.toggle('hidden');
   });
 
-  on('resetAdvancedFiltersBtn', 'click', () =&gt; {
+  on('resetAdvancedFiltersBtn', 'click', () => {
     const advGameSelect = document.getElementById('advGameSelect');
     const advExclude = document.getElementById('advExcludeParasiticCards');
     if (advGameSelect) advGameSelect.value = '';
     if (advExclude) advExclude.checked = false;
-    ['advSubtype', 'advRulesText', 'advColorText', 'advCostMin', 'advCostMax', 'advAtkMin', 'advDefMin', 'advSetRarity'].forEach(id =&gt; {
+    ['advSubtype', 'advRulesText', 'advColorText', 'advCostMin', 'advCostMax', 'advAtkMin', 'advDefMin', 'advSetRarity'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
   });
 
-  on('applyAdvancedSearchBtn', 'click', () =&gt; {
+  on('applyAdvancedSearchBtn', 'click', () => {
     const searchInput = document.getElementById('cardSearchInput');
     if (!searchInput) return;
     const parts = [];
@@ -1426,16 +1446,16 @@ function bindEvents() {
     if (cVal) parts.push(cVal.includes(' ') ? `c:"${cVal}"` : `c:${cVal}`);
 
     const cMin = document.getElementById('advCostMin')?.value ?? '';
-    if (cMin !== '') parts.push(`cost&gt;=${cMin}`);
+    if (cMin !== '') parts.push(`cost>=${cMin}`);
 
     const cMax = document.getElementById('advCostMax')?.value ?? '';
-    if (cMax !== '') parts.push(`cost&lt;=${cMax}`);
+    if (cMax !== '') parts.push(`cost<=${cMax}`);
 
     const aMin = document.getElementById('advAtkMin')?.value ?? '';
-    if (aMin !== '') parts.push(`pow&gt;=${aMin}`);
+    if (aMin !== '') parts.push(`pow>=${aMin}`);
 
     const dMin = document.getElementById('advDefMin')?.value ?? '';
-    if (dMin !== '') parts.push(`hp&gt;=${dMin}`);
+    if (dMin !== '') parts.push(`hp>=${dMin}`);
 
     const srVal = document.getElementById('advSetRarity')?.value.trim() || '';
     if (srVal) parts.push(`s:${srVal}`);
@@ -1444,27 +1464,27 @@ function bindEvents() {
     executeMultiverseSearch();
   });
 
-  on('cardSearchForm', 'submit', (e) =&gt; {
+  on('cardSearchForm', 'submit', (e) => {
     e.preventDefault();
     executeMultiverseSearch();
   });
 
-  on('searchLoadMoreBtn', 'click', async () =&gt; {
+  on('searchLoadMoreBtn', 'click', async () => {
     const nextPage = state.searchResults.slice(state.searchVisibleCount, state.searchVisibleCount + 30);
-    await Promise.all(nextPage.filter(card =&gt; card.sourceGame === 'MTG').map(ensureOriginalSearchPrinting));
+    await Promise.all(nextPage.filter(card => card.sourceGame === 'MTG').map(ensureOriginalSearchPrinting));
     state.searchVisibleCount += 30;
     renderSearchResults();
   });
 
-  document.querySelectorAll('.quick-chip').forEach(chip =&gt; {
-    chip.addEventListener('click', () =&gt; {
+  document.querySelectorAll('.quick-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
       const searchInput = document.getElementById('cardSearchInput');
       if (searchInput) searchInput.value = chip.dataset.quickTerm;
       executeMultiverseSearch();
     });
   });
 
-  on('customCardForm', 'submit', (e) =&gt; {
+  on('customCardForm', 'submit', (e) => {
     e.preventDefault();
     const nameEl = document.getElementById('customName');
     const gameTagEl = document.getElementById('customGameTag');
@@ -1501,20 +1521,20 @@ function bindEvents() {
     if (rulesEl) rulesEl.value = '';
   });
 
-  on('deckSortSelect', 'change', (e) =&gt; {
+  on('deckSortSelect', 'change', (e) => {
     state.deckSortBy = e.target.value;
     renderDeckWorkspace();
   });
 
-  on('groupBySelect', 'change', (e) =&gt; {
+  on('groupBySelect', 'change', (e) => {
     state.groupBy = e.target.value;
     renderDeckWorkspace();
   });
 
-  document.querySelectorAll('.view-mode-btn').forEach(btn =&gt; {
-    btn.addEventListener('click', () =&gt; {
+  document.querySelectorAll('.view-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
       state.viewMode = btn.dataset.view;
-      document.querySelectorAll('.view-mode-btn').forEach(b =&gt; {
+      document.querySelectorAll('.view-mode-btn').forEach(b => {
         b.className = b.dataset.view === state.viewMode
           ? 'view-mode-btn active px-2.5 py-1 rounded-lg text-xs font-semibold bg-abyss-700 text-starlight-300 shadow transition cursor-pointer'
           : 'view-mode-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-starlight-100 hover:bg-abyss-800 transition cursor-pointer';
@@ -1523,14 +1543,14 @@ function bindEvents() {
     });
   });
 
-  on('toggleOverlayBadgesBtn', 'click', () =&gt; {
+  on('toggleOverlayBadgesBtn', 'click', () => {
     state.showOverlayBadges = !state.showOverlayBadges;
     const labelEl = document.getElementById('overlayBadgesStateLabel');
     if (labelEl) labelEl.textContent = state.showOverlayBadges ? 'Shown' : 'Clean Art';
     renderDeckWorkspace();
   });
 
-  on('cardSizeSlider', 'input', (e) =&gt; {
+  on('cardSizeSlider', 'input', (e) => {
     state.cardSize = Number(e.target.value);
     const labels = { 1: 'Sml', 2: 'Med', 3: 'Lrg', 4: 'XL' };
     const sizeLabel = document.getElementById('cardSizeLabel');
@@ -1538,25 +1558,25 @@ function bindEvents() {
     renderDeckWorkspace();
   });
 
-  on('activeFormatSelector', 'change', (e) =&gt; {
+  on('activeFormatSelector', 'change', (e) => {
     state.activeFormatId = e.target.value;
     state.selectedFormatEditorId = e.target.value;
     saveAllStateToStorage();
     syncAllViews();
   });
 
-  on('toggleFormatAuditBtn', 'click', () =&gt; {
+  on('toggleFormatAuditBtn', 'click', () => {
     document.getElementById('formatAuditDrawer')?.classList.toggle('hidden');
   });
 
-  on('jumpToFormatsEditorBtn', 'click', () =&gt; {
+  on('jumpToFormatsEditorBtn', 'click', () => {
     state.selectedFormatEditorId = state.activeFormatId;
     state.formatPageOpen = true;
     renderFormatsStudio();
     switchTopPage(document.getElementById('pageInformation') ? 'information' : 'formats');
   });
 
-  on('createNewFormatBtn', 'click', async () =&gt; {
+  on('createNewFormatBtn', 'click', async () => {
     const name = await showCustomDialog({ title: 'Create New ECG Format', defaultValue: `Custom Format #${state.formats.length + 1}`, confirmText: 'Create' });
     if (!name) return;
     const newFmt = JSON.parse(JSON.stringify(getActiveFormat()));
@@ -1571,18 +1591,18 @@ function bindEvents() {
     syncAllViews();
   });
 
-  on('deckSelector', 'change', (e) =&gt; {
+  on('deckSelector', 'change', (e) => {
     state.activeDeckId = e.target.value;
     saveAllStateToStorage();
     syncAllViews();
   });
-  on('activeDeckZoneSelect', 'change', (e) =&gt; {
+  on('activeDeckZoneSelect', 'change', (e) => {
     state.activeDeckZone = e.target.value;
     state.activeTagFilter = '';
     syncAllViews();
   });
 
-  const addNewDeckslotAction = () =&gt; {
+  const addNewDeckslotAction = () => {
     const nextIdx = state.decks.length + 1;
     const newDeck = {
       id: `ecg_slot_${nextIdx}_${Date.now()}`,
@@ -1603,22 +1623,22 @@ function bindEvents() {
   on('newDeckBtn', 'click', addNewDeckslotAction);
   on('vaultAddSlotBtn', 'click', addNewDeckslotAction);
 
-  on('deckVaultFolderFilter', 'change', (event) =&gt; {
+  on('deckVaultFolderFilter', 'change', (event) => {
     state.deckVaultFolderFilter = event.target.value;
     renderDeckVault();
   });
 
-  on('createDeckFolderBtn', 'click', async () =&gt; {
+  on('createDeckFolderBtn', 'click', async () => {
     const name = await showCustomDialog({ title: 'Create Deck Folder', defaultValue: '', confirmText: 'Create Folder' });
     if (!name) return;
-    if (state.deckFolders.some(folder =&gt; folder.name.toLowerCase() === name.toLowerCase())) {
+    if (state.deckFolders.some(folder => folder.name.toLowerCase() === name.toLowerCase())) {
       showToast('A folder with that name already exists.', 'error');
       return;
     }
     let id;
     do {
       id = `ecg_folder_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    } while (state.deckFolders.some(folder =&gt; folder.id === id));
+    } while (state.deckFolders.some(folder => folder.id === id));
     state.deckFolders.push({ id, name });
     state.deckVaultFolderFilter = 'all';
     saveAllStateToStorage();
@@ -1626,12 +1646,12 @@ function bindEvents() {
     showToast(`Created folder "${name}".`, 'success');
   });
 
-  on('renameDeckFolderBtn', 'click', async () =&gt; {
-    const folder = state.deckFolders.find(item =&gt; item.id === state.deckVaultFolderFilter);
+  on('renameDeckFolderBtn', 'click', async () => {
+    const folder = state.deckFolders.find(item => item.id === state.deckVaultFolderFilter);
     if (!folder) return;
     const name = await showCustomDialog({ title: 'Rename Deck Folder', defaultValue: folder.name, confirmText: 'Save' });
     if (!name || name === folder.name) return;
-    if (state.deckFolders.some(item =&gt; item.id !== folder.id &amp;&amp; item.name.toLowerCase() === name.toLowerCase())) {
+    if (state.deckFolders.some(item => item.id !== folder.id && item.name.toLowerCase() === name.toLowerCase())) {
       showToast('A folder with that name already exists.', 'error');
       return;
     }
@@ -1641,8 +1661,8 @@ function bindEvents() {
     showToast(`Renamed folder to "${name}".`, 'success');
   });
 
-  on('deleteDeckFolderBtn', 'click', async () =&gt; {
-    const folder = state.deckFolders.find(item =&gt; item.id === state.deckVaultFolderFilter);
+  on('deleteDeckFolderBtn', 'click', async () => {
+    const folder = state.deckFolders.find(item => item.id === state.deckVaultFolderFilter);
     if (!folder) return;
     const confirmed = await showCustomDialog({
       title: 'Delete Deck Folder?',
@@ -1651,9 +1671,9 @@ function bindEvents() {
       confirmText: 'Delete Folder'
     });
     if (!confirmed) return;
-    state.deckFolders = state.deckFolders.filter(item =&gt; item.id !== folder.id);
-    state.decks.forEach(deck =&gt; {
-      deck.folderIds = (deck.folderIds || []).filter(id =&gt; id !== folder.id);
+    state.deckFolders = state.deckFolders.filter(item => item.id !== folder.id);
+    state.decks.forEach(deck => {
+      deck.folderIds = (deck.folderIds || []).filter(id => id !== folder.id);
     });
     state.deckVaultFolderFilter = 'all';
     saveAllStateToStorage();
@@ -1661,7 +1681,7 @@ function bindEvents() {
     showToast(`Deleted folder "${folder.name}".`, 'success');
   });
 
-  on('renameDeckBtn', 'click', async () =&gt; {
+  on('renameDeckBtn', 'click', async () => {
     const deck = getActiveDeck();
     if (!deck || deck.isReadOnlyShared) return;
     const name = await showCustomDialog({ title: 'Rename Deckslot', defaultValue: deck.name, confirmText: 'Save' });
@@ -1671,16 +1691,16 @@ function bindEvents() {
     syncAllViews();
   });
 
-  on('roadmapFilterInput', 'input', (e) =&gt; renderRoadmapPage(e.target.value));
+  on('roadmapFilterInput', 'input', (e) => renderRoadmapPage(e.target.value));
 
-  on('closeInspectorBtn', 'click', () =&gt; {
+  on('closeInspectorBtn', 'click', () => {
     const modal = document.getElementById('cardInspectorModal');
     if (modal) {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
   });
-  on('cardInspectorModal', 'click', (e) =&gt; {
+  on('cardInspectorModal', 'click', (e) => {
     if (e.target.id === 'cardInspectorModal') {
       const modal = document.getElementById('cardInspectorModal');
       if (modal) {
@@ -1691,13 +1711,13 @@ function bindEvents() {
   });
 
   const bulkModal = document.getElementById('bulkImportModal');
-  on('openBulkImportBtn', 'click', () =&gt; {
+  on('openBulkImportBtn', 'click', () => {
     if (bulkModal) {
       bulkModal.classList.remove('hidden');
       bulkModal.classList.add('flex');
     }
   });
-  const closeBulk = () =&gt; {
+  const closeBulk = () => {
     if (bulkModal) {
       bulkModal.classList.add('hidden');
       bulkModal.classList.remove('flex');
@@ -1705,9 +1725,9 @@ function bindEvents() {
   };
   on('closeBulkImportBtn', 'click', closeBulk);
   on('cancelBulkImportBtn', 'click', closeBulk);
-  if (bulkModal) bulkModal.addEventListener('click', (e) =&gt; { if (e.target === bulkModal) closeBulk(); });
+  if (bulkModal) bulkModal.addEventListener('click', (e) => { if (e.target === bulkModal) closeBulk(); });
 
-  on('fillSampleBulkBtn', 'click', () =&gt; {
+  on('fillSampleBulkBtn', 'click', () => {
     const textarea = document.getElementById('bulkImportTextarea');
     if (textarea) {
       textarea.value = [
@@ -1722,30 +1742,30 @@ function bindEvents() {
   on('runBulkImportBtn', 'click', processBulkImportWithStrictValidation);
 
   const exportModal = document.getElementById('exportModal');
-  on('openExportModalBtn', 'click', () =&gt; {
+  on('openExportModalBtn', 'click', () => {
     const deck = getActiveDeck();
     if (!deck || !exportModal) return;
     const area = document.getElementById('exportTextArea');
-    if (area) area.value = (deck.cards || []).map(c =&gt; `${c.quantity} [${c.sourceGame}] ${c.name}`).join('\n');
+    if (area) area.value = (deck.cards || []).map(c => `${c.quantity} [${c.sourceGame}] ${c.name}`).join('\n');
     exportModal.classList.remove('hidden');
     exportModal.classList.add('flex');
   });
-  const closeExport = () =&gt; {
+  const closeExport = () => {
     if (exportModal) {
       exportModal.classList.add('hidden');
       exportModal.classList.remove('flex');
     }
   };
   on('closeExportModalBtn', 'click', closeExport);
-  if (exportModal) exportModal.addEventListener('click', (e) =&gt; { if (e.target === exportModal) closeExport(); });
+  if (exportModal) exportModal.addEventListener('click', (e) => { if (e.target === exportModal) closeExport(); });
 
-  on('copyTextDecklistBtn', 'click', async () =&gt; {
+  on('copyTextDecklistBtn', 'click', async () => {
     const textarea = document.getElementById('exportTextArea');
     if (textarea) await copyTextSafely(textarea.value);
     showToast('Copied decklist to clipboard!', 'success');
   });
 
-  on('downloadJsonBtn', 'click', () =&gt; {
+  on('downloadJsonBtn', 'click', () => {
     const deck = getActiveDeck();
     if (!deck) return;
     const blob = new Blob([JSON.stringify(deck, null, 2)], { type: 'application/json' });
@@ -1757,7 +1777,7 @@ function bindEvents() {
     URL.revokeObjectURL(url);
   });
 
-  on('downloadAllDecksJsonBtn', 'click', () =&gt; {
+  on('downloadAllDecksJsonBtn', 'click', () => {
     const blob = new Blob([JSON.stringify({
       activeDeckId: state.activeDeckId,
       decks: state.decks,
@@ -1780,45 +1800,45 @@ function bindEvents() {
     showToast('Exported full ECG Studio backup!', 'success');
   });
 
-  on('uploadJsonInput', 'change', (e) =&gt; {
+  on('uploadJsonInput', 'change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = async (ev) =&gt; {
+    reader.onload = async (ev) => {
       try {
         const imported = JSON.parse(ev.target.result);
         if (Array.isArray(imported.decks)) {
           state.deckFolders = normalizeDeckFolders(imported.deckFolders);
           state.decks = imported.decks
             .map(normalizeDeck)
-            .map(deck =&gt; normalizeDeckFolderMemberships(deck, state.deckFolders));
+            .map(deck => normalizeDeckFolderMemberships(deck, state.deckFolders));
           if (state.decks.length === 0) state.decks = buildInitialDeckslots();
           state.deckVaultFolderFilter = 'all';
-          state.activeDeckId = imported.activeDeckId &amp;&amp; state.decks.some(deck =&gt; deck.id === imported.activeDeckId)
+          state.activeDeckId = imported.activeDeckId && state.decks.some(deck => deck.id === imported.activeDeckId)
             ? imported.activeDeckId
             : state.decks[0]?.id;
           if (Array.isArray(imported.formats)) {
             if (isAdministrator()) {
               state.formats = imported.formats.map(normalizeFormat);
             } else {
-              const currentCoreFormat = state.formats.find(format =&gt; format.id === 'ouroboros');
-              state.formats = imported.formats.filter(format =&gt; format.id !== 'ouroboros').map(normalizeFormat);
+              const currentCoreFormat = state.formats.find(format => format.id === 'ouroboros');
+              state.formats = imported.formats.filter(format => format.id !== 'ouroboros').map(normalizeFormat);
               if (currentCoreFormat) state.formats.unshift(currentCoreFormat);
             }
-            state.activeFormatId = imported.activeFormatId &amp;&amp; state.formats.some(format =&gt; format.id === imported.activeFormatId)
+            state.activeFormatId = imported.activeFormatId && state.formats.some(format => format.id === imported.activeFormatId)
               ? imported.activeFormatId
               : state.formats[0]?.id;
           }
           if (Array.isArray(imported.customCardPool)) state.customCardPool = imported.customCardPool;
           if (Array.isArray(imported.bookmarkedCards)) state.bookmarkedCards = imported.bookmarkedCards;
-          if (imported.customCardVersions &amp;&amp; typeof imported.customCardVersions === 'object' &amp;&amp; !Array.isArray(imported.customCardVersions)) {
+          if (imported.customCardVersions && typeof imported.customCardVersions === 'object' && !Array.isArray(imported.customCardVersions)) {
             state.customCardVersions = imported.customCardVersions;
           }
           if (imported.preferredVersions) state.preferredVersions = imported.preferredVersions;
-          if (isAdministrator() &amp;&amp; imported.orientationMetronSettings &amp;&amp; typeof imported.orientationMetronSettings === 'object' &amp;&amp; !Array.isArray(imported.orientationMetronSettings)) {
+          if (isAdministrator() && imported.orientationMetronSettings && typeof imported.orientationMetronSettings === 'object' && !Array.isArray(imported.orientationMetronSettings)) {
             state.orientationMetronSettings = imported.orientationMetronSettings;
           }
-          if (isAdministrator() &amp;&amp; imported.recordPointConfig &amp;&amp; typeof imported.recordPointConfig === 'object') {
+          if (isAdministrator() && imported.recordPointConfig && typeof imported.recordPointConfig === 'object') {
             state.recordPointConfig = normalizeRecordPointConfig(imported.recordPointConfig);
             try {
               await publishRecordPointConfig(state.recordPointConfig);

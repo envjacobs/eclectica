@@ -401,7 +401,7 @@ const ALL_SUPPORTED_GAMES = [
   { id: 'AHC', label: 'Arkham', fullName: 'Arkham Horror LCG', badgeStyle: 'background:#4d7c0f;color:#ffffff;border-color:#bef264;', pillStyle: 'background:rgba(77,124,15,0.22);color:#d9f99d;border-color:rgba(163,230,53,0.45);', accentHex: '#4d7c0f', isDigitalOnly: false, logoUrl: getGameLogoUrl('arkhamdb.com') },
   { id: 'LOTR', label: 'LOTR LCG', fullName: 'Lord of the Rings LCG', badgeStyle: 'background:#a16207;color:#ffffff;border-color:#fde047;', pillStyle: 'background:rgba(161,98,7,0.22);color:#fef08a;border-color:rgba(250,204,21,0.45);', accentHex: '#a16207', isDigitalOnly: false, logoUrl: getGameLogoUrl('ringsdb.com') },
   { id: 'MC', label: 'Marvel', fullName: 'Marvel Champions LCG', badgeStyle: 'background:#be123c;color:#ffffff;border-color:#fda4af;', pillStyle: 'background:rgba(190,18,60,0.22);color:#fecdd3;border-color:rgba(251,113,133,0.45);', accentHex: '#be123c', isDigitalOnly: false, logoUrl: getGameLogoUrl('marvel.com') },
-  { id: 'CONQUEST', label: 'CONQUEST', fullName: 'Warhammer 40,000: Conquest', badgeStyle: 'background:#7f1d1d;color:#ffffff;border-color:#fca5a5;', pillStyle: 'background:rgba(127,29,29,0.24);color:#fecaca;border-color:rgba(248,113,113,0.45);', accentHex: '#991b1b', isDigitalOnly: false, logoUrl: 'https://raw.githubusercontent.com/C-C-Coalback/Conquest-LCG-Site/main/media/images/favicon.png', startingDeckSize: 50 },
+  { id: 'CONQUEST', label: 'CONQUEST', fullName: 'Warhammer 40,000: Conquest', badgeStyle: 'background:#7f1d1d;color:#ffffff;border-color:#fca5a5;', pillStyle: 'background:rgba(127,29,29,0.24);color:#fecaca;border-color:rgba(248,113,113,0.45);', accentHex: '#991b1b', isDigitalOnly: false, startingDeckSize: 50 },
   { id: 'WARPFORGE', label: 'WARPFORGE', fullName: 'Warhammer 40,000: Warpforge', badgeStyle: 'background:#7c2d12;color:#ffffff;border-color:#fdba74;', pillStyle: 'background:rgba(124,45,18,0.24);color:#fed7aa;border-color:rgba(251,146,60,0.45);', accentHex: '#c2410c', isDigitalOnly: true, logoUrl: 'https://cdn.cloudflare.steamstatic.com/steam/apps/1985170/logo.png', startingDeckSize: 30 },
   { id: 'CUSTOM', label: 'Custom', fullName: 'Custom Card Pool', badgeStyle: 'background:#fde047;color:#040812;border-color:#fef9c3;', pillStyle: 'background:rgba(253,224,71,0.22);color:#fef08a;border-color:rgba(253,224,71,0.45);', accentHex: '#fde047', isDigitalOnly: false }
 ];
@@ -427,6 +427,141 @@ const EFFECT_GESTALT_AXES = [
   'EG_Token_Generation',
   'EG_Vitality_Protection'
 ];
+
+const NORMALIZED_ORIENTATION_MATRIX_DATA = `
+NET_HB|ANR::Haas-Bioroid|01011111011001
+NET_JIN|ANR::Jinteki|11110000110000
+NET_NBN|ANR::NBN|01001000101000
+NET_WEY|ANR::Weyland Consortium|11100110001100
+NET_ANA|ANR::Anarch|11000001010100
+NET_CRI|ANR::Criminal|00000010100000
+NET_SHA|ANR::Shaper|00011110000101
+ARK_GRD|AHC::Guardian|11100000001101
+ARK_SKR|AHC::Seeker|01001110100100
+ARK_ROG|AHC::Rogue|10001010100100
+ARK_MYS|AHC::Mystic|11110001111001
+ARK_SUR|AHC::Survivor|01010011101101
+CHO_OW|CHAOTIC::OverWorld|11011110001101
+CHO_UW|CHAOTIC::UnderWorld|11100001010100
+CHO_MIP|CHAOTIC::Mipedian|10010000100100
+CHO_DAN|CHAOTIC::Danian|01000111001100
+FAB_WAR|FAB::Warrior|11000000000100
+FAB_BRU|FAB::Brute|10000000000100
+FAB_GRD|FAB::Guardian|11000000111101
+FAB_NIN|FAB::Ninja|10001000100100
+FAB_MEC|FAB::Mechanologist|01000110000110
+FAB_RAN|FAB::Ranger|00001100000100
+FAB_RUN|FAB::Runeblade|00100100000110
+FAB_WIZ|FAB::Wizard|00110000000000
+GWN_NR|GWENT::Northern Realms|01001100000111
+GWN_NG|GWENT::Nilfgaard|10011100111000
+GWN_MO|GWENT::Monsters|11000001000110
+GWN_ST|GWENT::Scoia'tael|00110100101110
+GWN_SK|GWENT::Skellige|11101001000001
+GWN_SY|GWENT::Syndicate|11000010000110
+HS_DH|HS::Demon Hunter|00101000000010
+HS_DRU|HS::Druid|00000010000110
+HS_HUN|HS::Hunter|00100100000100
+HS_MAG|HS::Mage|10111000101000
+HS_PAL|HS::Paladin|00000100001111
+HS_PRI|HS::Priest|10000101001101
+HS_ROG|HS::Rogue|00001010110000
+HS_SHA|HS::Shaman|00100000100010
+HS_WLK|HS::Warlock|11101001010000
+HS_WAR|HS::Warrior|11000100000101
+LOR_AMB|LOR::Amber|00000101000101
+LOR_AMT|LOR::Amethyst|00011001101000
+LOR_EME|LOR::Emerald|00010000111000
+LOR_RUB|LOR::Ruby|11000000000100
+LOR_SAP|LOR::Sapphire|01000110000101
+LOR_STL|LOR::Steel|11100000000101
+LTR_LED|LOTR::Leadership|00000011000100
+LTR_TAC|LOTR::Tactics|10100100001100
+LTR_SPI|LOTR::Spirit|01010001100101
+LTR_LOR|LOTR::Lore|01001100111001
+MTG_W|MTG::White|11000101101111
+MTG_U|MTG::Blue|00011100111011
+MTG_B|MTG::Black|10101101010110
+MTG_R|MTG::Red|11100010000110
+MTG_G|MTG::Green|01001111000111
+MVC_AGG|MC::Aggression|10100110000100
+MVC_JUS|MC::Justice|01011100111100
+MVC_LDR|MC::Leadership|01001111000100
+MVC_PRO|MC::Protection|00010000101101
+POK_GRS|PKM::Grass|10000111000001
+POK_FIR|PKM::Fire|10100010000000
+POK_WAT|PKM::Water|01101010100001
+POK_LGT|PKM::Lightning|00100010100000
+POK_PSY|PKM::Psychic|10111011101000
+POK_FGT|PKM::Fighting|10000000000100
+POK_DRK|PKM::Darkness|11010011011000
+POK_MTL|PKM::Metal|00000110001101
+SWU_HER|SWU::Heroism|00000100000111
+SWU_VIL|SWU::Villainy|10100011010010
+SWU_VIG|SWU::Vigilance|11011001001001
+SWU_CMD|SWU::Command|00000110000110
+SWU_AGG|SWU::Aggression|11100000100100
+SWU_CUN|SWU::Cunning|00011000111000
+WHC_SM|CONQUEST::Space Marines|11000100000101
+WHC_AM|CONQUEST::Astra Militarum|00001010000110
+WHC_ORK|CONQUEST::Orks|11100000000110
+WHC_CHA|CONQUEST::Chaos|11100001010010
+WHC_DE|CONQUEST::Dark Eldar|10010001111000
+WHC_ELD|CONQUEST::Eldar|00011010101000
+WHC_TAU|CONQUEST::Tau|00100100100101
+WHW_UM|WARPFORGE::Ultramarines|11000100001101
+WHW_GO|WARPFORGE::Goff Orks|11100000000110
+WHW_BL|WARPFORGE::Black Legion|11100001010000
+WHW_SH|WARPFORGE::Saim-Hann|00011000100000
+WHW_HFL|WARPFORGE::Hive Fleet Leviathan|00000011000110
+WHW_SD|WARPFORGE::Sautekh Dynasty|10000011001001
+WHW_TE|WARPFORGE::T'au Empire|00111100000010
+WHW_AS|WARPFORGE::Adepta Sororitas|00000000001101
+YGO_DRK|YGO::DARK|11111101011010
+YGO_LGT|YGO::LIGHT|11010101001001
+YGO_EAR|YGO::EARTH|11010100011110
+YGO_WAT|YGO::WATER|11000100110001
+YGO_FIR|YGO::FIRE|11100100000000
+YGO_WND|YGO::WIND|11010100100000
+`.trim();
+
+const NORMALIZED_ORIENTATION_MATRIX = Object.freeze(
+  NORMALIZED_ORIENTATION_MATRIX_DATA.split(/\r?\n/).map(line => {
+    const [id, key, vector, ...extra] = line.split('|');
+    if (!id || !key || extra.length > 0 || !new RegExp(`^[01]{${EFFECT_GESTALT_AXES.length}}$`).test(vector || '')) {
+      throw new Error(`Invalid normalized orientation matrix row: ${line}`);
+    }
+    const separator = key.indexOf('::');
+    if (separator < 1 || separator === key.length - 2) {
+      throw new Error(`Invalid normalized orientation matrix key: ${key}`);
+    }
+    const gameId = key.slice(0, separator);
+    const name = key.slice(separator + 2);
+    return Object.freeze({
+      id,
+      key,
+      gameId,
+      name,
+      vector,
+      normalizedAxes: Object.freeze(EFFECT_GESTALT_AXES.filter((axis, index) => vector[index] === '1'))
+    });
+  })
+);
+
+if (NORMALIZED_ORIENTATION_MATRIX.length !== 94) {
+  throw new Error(`Expected 94 normalized orientation matrix rows; found ${NORMALIZED_ORIENTATION_MATRIX.length}.`);
+}
+
+const NORMALIZED_ORIENTATION_MATRIX_BY_GAME_AND_CODE = new Map();
+const MATRIX_ORIENTATION_CODE_ALIASES = {
+  LOTR: { LED: 'LEA' },
+  WARPFORGE: { SH: 'ELD', HFL: 'TYR', SD: 'NEC', TE: 'TAU' }
+};
+NORMALIZED_ORIENTATION_MATRIX.forEach(row => {
+  const code = row.id.slice(row.id.indexOf('_') + 1);
+  const canonicalCode = MATRIX_ORIENTATION_CODE_ALIASES[row.gameId]?.[code] || code;
+  NORMALIZED_ORIENTATION_MATRIX_BY_GAME_AND_CODE.set(`${row.gameId}::${canonicalCode}`, row);
+});
 
 // Each microcosmic orientation carries its <Normalized (N), Deviational (D), Orthogonal (O)>
 // signature across the 14 Effect-Gestalt axes derived from ECG Game-Inventory.
@@ -724,12 +859,23 @@ function getAllCanonicalOrientations() {
   const list = [];
   Object.values(SUPPORTED_GAME_ORIENTATION_SPECS).forEach(spec => {
     spec.orientations.forEach(ori => {
+      const key = `${spec.gameId}::${ori.name}`;
+      const matrixRow = NORMALIZED_ORIENTATION_MATRIX.find(row => row.key === key) ||
+        NORMALIZED_ORIENTATION_MATRIX_BY_GAME_AND_CODE.get(`${spec.gameId}::${ori.code}`);
+      const sig = matrixRow
+        ? Object.fromEntries(EFFECT_GESTALT_AXES.map((axis, index) => [
+          axis,
+          ori.sig[axis] === 'D' ? 'D' : matrixRow.vector[index] === '1' ? 'N' : 'O'
+        ]))
+        : ori.sig;
       list.push({
-        key: `${spec.gameId}::${ori.name}`,
+        key,
         gameId: spec.gameId,
         name: ori.name,
         code: ori.code,
-        sig: ori.sig,
+        sig,
+        normalizedMatrix: matrixRow?.vector || null,
+        normalizedMatrixAxes: matrixRow?.normalizedAxes || [],
         particularizesMetrons: spec.particularizesMetrons,
         usesMetrons: spec.usesMetrons,
         hypermetronicMode: spec.hypermetronicMode
@@ -741,6 +887,15 @@ function getAllCanonicalOrientations() {
 
 const CANONICAL_ORIENTATION_BY_KEY = new Map(
   getAllCanonicalOrientations().map(item => [item.key, item])
+);
+const ORIENTATION_CATALOG = getAllCanonicalOrientations();
+const GAME_ORIENTATION_PARTICULARITIES = Object.fromEntries(
+  Object.values(SUPPORTED_GAME_ORIENTATION_SPECS).map(spec => [spec.gameId, {
+    accessibilitySplit: spec.usesMetrons
+      ? `${spec.particularizesMetrons ? 'Particularized' : 'Unparticularized'} metrons; ${spec.hypermetronicMode} identity`
+      : 'Non-metron resource system',
+    notes: spec.particularitiesSummary || spec.nativeTaxSummary || spec.orientationSystemName
+  }])
 );
 
 function buildDefaultOrientationMetronSettings() {
@@ -902,7 +1057,7 @@ function extractCardMetametronicProfile(card) {
   const ambimetronic = [];
 
   if (game === 'MTG') {
-    const manaText = String(card.statsText || '').split('·') || '';
+    const manaText = String(card.statsText || '');
     const pipMap = { W: 'MTG::White', U: 'MTG::Blue', B: 'MTG::Black', R: 'MTG::Red', G: 'MTG::Green', C: 'MTG::Colorless' };
     Object.entries(pipMap).forEach(([sym, key]) => {
       if (manaText.includes(`{${sym}}`)) isometronic.push(key);
@@ -938,7 +1093,8 @@ function extractCardMetametronicProfile(card) {
     const costLines = rules.split('\n').filter(line => line.includes(':'));
     const pipMap = { W: 'MTG::White', U: 'MTG::Blue', B: 'MTG::Black', R: 'MTG::Red', G: 'MTG::Green', C: 'MTG::Colorless' };
     costLines.forEach(line => {
-      const costSide = line.split(':') || '';
+      const separator = line.indexOf(':');
+      const costSide = separator < 0 ? '' : line.slice(0, separator);
       Object.entries(pipMap).forEach(([sym, key]) => {
         if (costSide.includes(`{${sym}}`) && !costedAbilityOrientations.includes(key)) {
           costedAbilityOrientations.push(key);
@@ -956,8 +1112,8 @@ function extractCardMetametronicProfile(card) {
     lowerType.includes('action') ||
     /sacrifice\s+[^.:]*:\s*add\b|treasure|ritual/i.test(rules)
   );
-  const producesMetrons = isTerrain ||
-    /\badd\s+\{[wubrgc]\}|\badd\s+one\s+mana\b|\badd\s+\d*\s*mana\b|\bgain\s+\d*\s*resource|\bcreate\s+[^.]*treasure|\bgenerate\s+\d*\s*(energy|resource|coin)/i.test(lowerRules);
+  const producesMetrons = Boolean(spec?.usesMetrons) && (isTerrain ||
+    /\badd\s+\{[wubrgc]\}|\badd\s+one\s+mana\b|\badd\s+\d*\s*mana\b|\bgain\s+\d*\s*resource|\bcreate\s+[^.]*treasure|\bgenerate\s+\d*\s*(energy|resource|coin)/i.test(lowerRules));
 
   let producerKind = 'none';
   if (producesMetrons) {
@@ -1001,6 +1157,97 @@ function getDeckSelectedOrientations(deck) {
     primary,
     secondary,
     all: [...primary, ...secondary]
+  };
+}
+
+function evaluateOrientationCombination(selectedKeys = []) {
+  const result = evaluateOrientationUnionAccessibility(selectedKeys);
+  const unionLabel = result.union.keys.map(formatOrientationShortLabel).join(' ∪ ') || 'Empty union';
+  const relations = [...result.accessible, ...result.subsetOfTarget, ...result.incomparable].map(item => ({
+    source: unionLabel,
+    target: item.key,
+    relation: item.relation,
+    label: `${unionLabel} ${item.relation} ${formatOrientationShortLabel(item.key)}`
+  }));
+  return {
+    union: result.union,
+    accessibleOrientations: result.accessible,
+    relations
+  };
+}
+
+function computeDeckDetailMetrics(deck) {
+  const cards = Array.isArray(deck?.cards) ? deck.cards : [];
+  const selected = getDeckSelectedOrientations(deck);
+  const selectedSet = new Set(selected.all);
+  const selectedAccess = evaluateOrientationUnionAccessibility(selected.all);
+  const selectedAccessible = new Set(selectedAccess.accessible.map(item => item.key));
+  const archiveCards = cards.filter(card => ARCHIVE_ZONE_IDS.has(getCardZone(card)));
+  const mainboardCards = cards.filter(card => getCardZone(card) === 'main');
+  const archiveProfiles = archiveCards.map(card => ({
+    card,
+    profile: extractCardMetametronicProfile(card)
+  }));
+  const unselectedWithCostedAbilities = new Set();
+  const archiveIsometronicRequirements = new Set();
+  const archiveAmbimetronicRequirements = new Set();
+
+  archiveProfiles.forEach(({ card, profile }) => {
+    (profile.costedAbilityOrientations || []).forEach(key => {
+      if (!selectedSet.has(key)) unselectedWithCostedAbilities.add(key);
+    });
+    (Array.isArray(card?.costedAbilityOrientations) ? card.costedAbilityOrientations : []).forEach(key => {
+      if (!selectedSet.has(key)) unselectedWithCostedAbilities.add(key);
+    });
+    profile.isometronic.forEach(key => archiveIsometronicRequirements.add(key));
+    profile.ambimetronic.forEach(key => archiveAmbimetronicRequirements.add(key));
+  });
+
+  const producerCards = mainboardCards.map(card => ({
+    quantity: Math.max(1, Math.ceil(Number(card?.quantity) || 1)),
+    profile: extractCardMetametronicProfile(card),
+    gameSpec: SUPPORTED_GAME_ORIENTATION_SPECS[String(card?.sourceGame || '').toUpperCase()]
+  })).filter(item => item.profile.isMetronProducer);
+
+  const canProduceFor = (producer, targetKey) => {
+    if (!producer.gameSpec?.particularizesMetrons) return selectedAccessible.has(targetKey);
+    return producer.profile.producibleOrientations.some(key =>
+      evaluateOrientationUnionAccessibility([key]).accessible.some(item => item.key === targetKey)
+    );
+  };
+
+  const countProducers = producers => {
+    const total = producers.reduce((sum, item) => sum + item.quantity, 0);
+    const byOrientation = {};
+    selected.all.forEach(key => {
+      const count = producers.reduce((sum, producer) =>
+        sum + (canProduceFor(producer, key) ? producer.quantity : 0), 0);
+      if (count > 0) byOrientation[key] = { count };
+    });
+    return { total, byOrientation };
+  };
+
+  const selectedIsometronicAvailable = Array.from(archiveIsometronicRequirements).filter(key =>
+    selectedSet.has(key) &&
+    selectedAccessible.has(key) &&
+    producerCards.some(producer => canProduceFor(producer, key))
+  );
+  const selectedAmbimetronicMet = Array.from(archiveAmbimetronicRequirements)
+    .filter(key => selectedSet.has(key))
+    .map(key => ({
+      key,
+      met: selectedAccessible.has(key),
+      surchargePerCard: selectedAccessible.has(key) ? 0 : 2
+    }));
+
+  return {
+    unselectedWithCostedAbilities: Array.from(unselectedWithCostedAbilities),
+    selectedIsometronicAvailable,
+    selectedAmbimetronicMet,
+    allMetronProducers: countProducers(producerCards),
+    terrainMetronProducers: countProducers(producerCards.filter(item => item.profile.producerKind === 'terrain')),
+    temporaryMetronProducers: countProducers(producerCards.filter(item => item.profile.producerKind === 'temporary')),
+    permanentNonTerrainProducers: countProducers(producerCards.filter(item => item.profile.producerKind === 'permanent_non_terrain'))
   };
 }
 
@@ -1949,7 +2196,10 @@ Object.assign(window, {
   SUPPORTED_GAME_COUNT,
   HOME_FAN_CARD_COUNT,
   EFFECT_GESTALT_AXES,
+  NORMALIZED_ORIENTATION_MATRIX,
   SUPPORTED_GAME_ORIENTATION_SPECS,
+  ORIENTATION_CATALOG,
+  GAME_ORIENTATION_PARTICULARITIES,
   getAllCanonicalOrientations,
   CANONICAL_ORIENTATION_BY_KEY,
   buildDefaultOrientationMetronSettings,
@@ -1959,9 +2209,11 @@ Object.assign(window, {
   encapsulatesMorphology,
   compareOrientationSets,
   evaluateOrientationUnionAccessibility,
+  evaluateOrientationCombination,
   resolveCardOrientationKeys,
   extractCardMetametronicProfile,
   getDeckSelectedOrientations,
+  computeDeckDetailMetrics,
   canIncludeInArchive,
   canPlayCardAtTime,
   TO_BE_SUPPORTED_SUBCATEGORIES,
