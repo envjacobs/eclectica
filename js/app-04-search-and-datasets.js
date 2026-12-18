@@ -340,6 +340,46 @@ async function getCleanHearthstonePool() {
   return normalized;
 }
 
+let hearthstoneOfficialImageIndexPromise = null;
+
+async function getHearthstoneOfficialImageIndex() {
+  if (!hearthstoneOfficialImageIndexPromise) {
+    hearthstoneOfficialImageIndexPromise = (async () => {
+      const [cards, images] = await Promise.all([
+        fetchCachedJson('hs', 'https://api.hearthstonejson.com/v1/latest/enUS/cards.collectible.json'),
+        fetchWithCorsMirrorFallback([
+          'https://raw.githubusercontent.com/WCIchigo/hsguru-data/main/cards_en.json',
+          'https://cdn.jsdelivr.net/gh/WCIchigo/hsguru-data@main/cards_en.json'
+        ])
+      ]);
+      if (!Array.isArray(cards) || !cards.length || !images || Array.isArray(images) || typeof images !== 'object') {
+        throw new Error('The Hearthstone card image catalog could not be loaded.');
+      }
+      const index = new Map();
+      cards.forEach(card => {
+        const hash = images[String(card.dbfId)]?.img;
+        if (typeof card.id === 'string' && typeof hash === 'string' && /^[a-f0-9]{64}$/i.test(hash)) {
+          index.set(card.id, `https://d15f34w2p8l1cc.cloudfront.net/hearthstone/${hash}.png`);
+        }
+      });
+      if (!index.size) throw new Error('The Hearthstone card image catalog contained no usable images.');
+      return index;
+    })().catch(error => {
+      hearthstoneOfficialImageIndexPromise = null;
+      throw error;
+    });
+  }
+  return hearthstoneOfficialImageIndexPromise;
+}
+
+async function getHearthstoneOfficialImageCandidates(printings) {
+  const index = await getHearthstoneOfficialImageIndex();
+  return printings.flatMap(printing => {
+    const url = index.get(printing.id);
+    return url ? [{ url, label: printing.label, alternate: printing.alternate }] : [];
+  });
+}
+
 // Full Multi-Set Pokémon TCG Pool via CORS-open GitHub JSON repository (PokemonTCG/pokemon-tcg-data)
 async function getCompletePokemonPool(nameFilter = '') {
   if (!state.apiCaches.pkmSetIndex) {
@@ -1256,10 +1296,12 @@ function renderCyclicalCardFan(cards, widthPercent) {
 
 function renderDeckSlotFan(exemplarCard, sampleCards, deck) {
   const artUrl = exemplarCard
-    ? (getActiveVersion(exemplarCard, getPreferredVersionIdx(exemplarCard, deck)).artImageUrl ||
-      getActiveVersion(exemplarCard, getPreferredVersionIdx(exemplarCard, deck)).imageUrl)
+    ? resolveCardImageUrl(exemplarCard, getActiveVersion(exemplarCard, getPreferredVersionIdx(exemplarCard, deck)).artImageUrl ||
+      getActiveVersion(exemplarCard, getPreferredVersionIdx(exemplarCard, deck)).imageUrl || '')
     : '';
-  const background = artUrl
+  const background = exemplarCard?.sourceGame === 'HS' && artUrl
+    ? `<div class="absolute inset-0 opacity-70">${renderCardVisualHtml(exemplarCard, '', getPreferredVersionIdx(exemplarCard, deck))}</div>`
+    : artUrl
     ? `<img src="${escapeXml(artUrl)}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-70" />`
     : '';
   const fanCards = [];
@@ -1410,6 +1452,7 @@ Object.assign(window, {
   parseCsvRecords,
   fetchCsvWithFallback,
   getCleanHearthstonePool,
+  getHearthstoneOfficialImageCandidates,
   getCompletePokemonPool,
   extractSwuCards,
   fetchSwuCatalog,

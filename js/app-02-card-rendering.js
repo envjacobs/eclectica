@@ -573,22 +573,34 @@ function fitCardImageToAlpha(img) {
 }
 window.fitCardImageToAlpha = fitCardImageToAlpha;
 
-function handleCardImageError(img) {
+async function handleCardImageError(img) {
   const failedUrl = img.src;
-  const alternatives = JSON.parse(img.dataset.alternativeImages || '[]');
+  let alternatives = JSON.parse(img.dataset.alternativeImages || '[]');
+  if (img.dataset.hearthstonePrintings && !img.dataset.hearthstoneLookupAttempted) {
+    img.dataset.hearthstoneLookupAttempted = 'true';
+    try {
+      const printings = JSON.parse(img.dataset.hearthstonePrintings);
+      const official = await window.getHearthstoneOfficialImageCandidates(printings);
+      alternatives = [...official, ...alternatives];
+    } catch (error) {
+      console.warn('Hearthstone alternate image lookup failed:', error);
+    }
+  }
   const next = alternatives.shift();
   if (next) {
     img.dataset.alternativeImages = JSON.stringify(alternatives);
-    let notice = img.parentElement.querySelector('[data-alternative-printing]');
-    if (!notice) {
-      notice = document.createElement('span');
-      notice.dataset.alternativePrinting = 'true';
-      notice.className = 'absolute bottom-0 inset-x-0 z-10 bg-abyss-950 text-amber-200 text-center text-[10px]';
-      img.parentElement.appendChild(notice);
+    if (next.alternate) {
+      let notice = img.parentElement.querySelector('[data-alternative-printing]');
+      if (!notice) {
+        notice = document.createElement('span');
+        notice.dataset.alternativePrinting = 'true';
+        notice.className = 'absolute bottom-0 inset-x-0 z-10 bg-abyss-950 text-amber-200 text-center text-[10px]';
+        img.parentElement.appendChild(notice);
+      }
+      notice.textContent = `Alternative printing: ${next.label}`;
+      img.title = `Selected image unavailable; showing ${next.label}`;
     }
-    notice.textContent = `Alternative printing: ${next.label}`;
-    img.title = `Selected image unavailable; showing ${next.label}`;
-    console.warn('Card image unavailable; trying an alternative printing:', failedUrl, next.url);
+    console.warn('Card image unavailable; trying another image:', failedUrl, next.url);
     img.src = next.url;
     return;
   }
@@ -601,6 +613,14 @@ function handleCardImageError(img) {
   img.dataset.alphaFit = '';
   img.dataset.alphaFitPending = '';
   img.src = img.dataset.fallbackImage;
+  if (img.dataset.imageGame === 'HS' || img.dataset.imageGame === 'CONQUEST') {
+    const notice = document.createElement('span');
+    notice.className = 'absolute bottom-0 inset-x-0 z-10 bg-abyss-950 text-amber-200 text-center text-[10px]';
+    notice.textContent = 'Image unavailable';
+    notice.setAttribute('role', 'status');
+    img.parentElement.appendChild(notice);
+    img.title = 'Card image unavailable; showing a generated placeholder.';
+  }
 }
 window.handleCardImageError = handleCardImageError;
 
@@ -767,11 +787,20 @@ function buildWarpforgeCardHtml(card, activeVer) {
   `;
 }
 
+function resolveCardImageUrl(card, imageUrl) {
+  if (card.sourceGame === 'CONQUEST' &&
+      (/^https:\/\/raw\.githubusercontent\.com\/C-C-Coalback\/Conquest-LCG-Site\/main\/staticfiles\/images\/CardImages\//i.test(imageUrl) ||
+       (!imageUrl && card.typeCode === 'Planet'))) {
+    return getConquestCardImageUrl(card.name, card.typeCode);
+  }
+  return imageUrl;
+}
+
 function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null, faceIdx = 0) {
   if (!card) return `<div class="w-full h-full ${extraClasses}">${buildGeneratedCardSvg({ name: 'Unknown Card' }, {})}</div>`;
   const ver = getActiveVersion(card, explicitVersionIdx);
   const face = ver.faces?.[faceIdx] || card.faces?.[faceIdx];
-  const imgUrl = ver.faces?.[faceIdx]?.imageUrl || face?.imageUrl || ver.imageUrl || card.imageUrl || '';
+  const imgUrl = resolveCardImageUrl(card, ver.faces?.[faceIdx]?.imageUrl || face?.imageUrl || ver.imageUrl || card.imageUrl || '');
   const faceCard = face
     ? { ...card, name: face.name || card.name, rulesText: face.rulesText || card.rulesText, typeLine: face.typeLine || card.typeLine, statsText: face.statsText || card.statsText }
     : card;
@@ -785,11 +814,18 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
     return `<div class="w-full h-full ${extraClasses}">${buildGeneratedCardSvg(faceCard, ver)}</div>`;
   }
   const fallbackSvgEncoded = encodeURIComponent(buildGeneratedCardSvg(faceCard, ver)).replace(/'/g, '%27');
-  const hearthstoneRender = /^https:\/\/art\.hearthstonejson\.com\/v1\/render\/latest\/enUS\/512x\/[^/?#]+\.png$/i;
+  const hearthstoneRender = /^https:\/\/art\.hearthstonejson\.com\/v1\/render\/latest\/enUS\/512x\/[a-z0-9_]+\.png$/i;
   const alternativeImages = card.sourceGame === 'HS' && hearthstoneRender.test(imgUrl)
     ? (Array.isArray(card.versions) ? card.versions : [])
       .filter(version => version && version.imageUrl !== imgUrl && hearthstoneRender.test(version.imageUrl || ''))
-      .map(version => ({ url: version.imageUrl, label: version.label || version.setInfo || 'Hearthstone' }))
+      .map(version => ({ url: version.imageUrl, label: version.label || version.setInfo || 'Hearthstone', alternate: true }))
+    : [];
+  const hearthstonePrintings = hearthstoneRender.test(imgUrl) && card.sourceGame === 'HS'
+    ? [{ url: imgUrl, label: ver.label, alternate: false }, ...alternativeImages].map(printing => ({
+        id: printing.url.slice(printing.url.lastIndexOf('/') + 1, -4),
+        label: printing.label || 'Hearthstone',
+        alternate: printing.alternate
+      }))
     : [];
   return `
     <div class="relative w-full h-full overflow-hidden bg-transparent">
@@ -799,7 +835,9 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
         draggable="false"
         referrerpolicy="no-referrer"
         loading="lazy"
+        data-image-game="${escapeXml(card.sourceGame || '')}"
         data-alternative-images="${escapeXml(JSON.stringify(alternativeImages))}"
+        ${hearthstonePrintings.length ? `data-hearthstone-printings="${escapeXml(JSON.stringify(hearthstonePrintings))}"` : ''}
         data-fallback-image="data:image/svg+xml;charset=utf-8,${fallbackSvgEncoded}"
         onload="this.classList.toggle('horizontal-card-rotated', this.naturalWidth > this.naturalHeight); window.fitCardImageToAlpha(this);"
         onerror="window.handleCardImageError(this);"
@@ -819,6 +857,7 @@ Object.assign(window, {
   formatOrientationShortLabel,
   buildCardMetametronicHudHtml,
   buildCardAccessibilityBadgeHtml,
+  resolveCardImageUrl,
   getCardPreferenceKey,
   getPreferredVersionIdx,
   getVersionPreferenceKey,

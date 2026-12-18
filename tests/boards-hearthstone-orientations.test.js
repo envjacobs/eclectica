@@ -47,6 +47,56 @@ test('playable Hearthstone heroes and multiclass cards survive filtering', async
   assert.equal(cards[1].colorText, 'Hunter / Paladin / Warrior');
 });
 
+test('Hearthstone fallback maps exact printing IDs to verified English image hashes', async () => {
+  const app = loadApp();
+  const hash = 'a'.repeat(64);
+  let fetches = 0;
+  app.testCards = [{ id: 'CS2_029', dbfId: 315 }, { id: 'CORE_CS2_029', dbfId: 69501 }, { id: 'INVALID', dbfId: 7 }];
+  app.testImages = { 315: { img: hash }, 69501: { img: 'not-a-hash' }, 7: { img: '../invalid' } };
+  app.recordImageFetch = () => { fetches += 1; };
+  vm.runInContext('fetchCachedJson = async () => testCards; fetchWithCorsMirrorFallback = async () => { recordImageFetch(); return testImages; };', app);
+  const printings = [
+    { id: 'CS2_029', label: 'Original', alternate: false },
+    { id: 'CORE_CS2_029', label: 'Core', alternate: true }
+  ];
+  const [first, second] = await Promise.all([
+    app.getHearthstoneOfficialImageCandidates(printings),
+    app.getHearthstoneOfficialImageCandidates(printings)
+  ]);
+  assert.equal(fetches, 1);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].url, `https://d15f34w2p8l1cc.cloudfront.net/hearthstone/${hash}.png`);
+  assert.equal(first[0].alternate, false);
+  assert.equal(second[0].url, first[0].url);
+});
+
+test('a failed Hearthstone image catalog lookup reports the error and can be retried', async () => {
+  const app = loadApp();
+  app.testCards = [{ id: 'CS2_029', dbfId: 315 }];
+  app.testImages = null;
+  vm.runInContext('fetchCachedJson = async () => testCards; fetchWithCorsMirrorFallback = async () => testImages;', app);
+  const printings = [{ id: 'CS2_029', label: 'Original', alternate: false }];
+  await assert.rejects(app.getHearthstoneOfficialImageCandidates(printings), /image catalog could not be loaded/);
+  app.testImages = { 315: { img: 'a'.repeat(64) } };
+  const candidates = await app.getHearthstoneOfficialImageCandidates(printings);
+  assert.equal(candidates.length, 1);
+});
+
+test('Conquest images use current host and repair cached URLs without replacing custom artwork', () => {
+  const app = loadApp();
+  const base = 'https://s3.us-east-1.amazonaws.com/images.conquestdb.com/CardImages/';
+  assert.equal(app.getConquestCardImageUrl('Iyanden Wraithguard', 'Army'), `${base}Iyanden_Wraithguard.png`);
+  assert.equal(app.getConquestCardImageUrl('Gorgul da Slaya', 'Army'), `${base}Gorgul_da_Slaya.png`);
+  assert.equal(app.getConquestCardImageUrl('Plannum', 'Planet'), `${base}Plannum.png`);
+  assert.equal(app.getConquestCardImageUrl('Dial', 'Dial'), '');
+  const old = 'https://raw.githubusercontent.com/C-C-Coalback/Conquest-LCG-Site/main/staticfiles/images/CardImages/Iyanden_Wraithguard.jpg';
+  const card = { sourceGame: 'CONQUEST', name: 'Iyanden Wraithguard', typeCode: 'Army', versions: [{ imageUrl: old }] };
+  assert.match(app.renderCardVisualHtml(card), /images\.conquestdb\.com\/CardImages\/Iyanden_Wraithguard\.png/);
+  const custom = 'https://example.test/custom.png';
+  assert.equal(app.resolveCardImageUrl(card, custom), custom);
+  assert.match(app.renderCardVisualHtml({ ...card, name: 'Plannum', typeCode: 'Planet', versions: [{ imageUrl: '' }] }), /CardImages\/Plannum\.png/);
+});
+
 test('board additions and removals are independent and preserve printing identity', () => {
   const app = loadApp();
   const original = { label: 'Original', imageUrl: 'original' };
