@@ -7,7 +7,7 @@ function parseUnifiedSearchQuery(rawQuery) {
   const regex = /(-?[a-zA-Z]+(?:<=|>=|=|<|>|:)"[^"]+"|-?[a-zA-Z]+(?:<=|>=|=|<|>|:)[^\s]+|"[^"]+"|\S+)/g;
   let match;
   while ((match = regex.exec(rawQuery)) !== null) {
-    tokens.push(match[1]);
+    tokens.push(match[0]);
   }
 
   for (const tok of tokens) {

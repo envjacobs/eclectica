@@ -247,3 +247,44 @@ test('SWU falls back to the original API if the feed is unavailable', async () =
   assert.equal(cards[0].id, 'swu_SOR_001');
   assert.equal(cards[0].versions[0].releaseDate, '2024-03-08');
 });
+
+test('SWU search parses game filters, names, and quoted syntax', async () => {
+  const app = loadApp();
+  app.state.apiCaches.swu = [
+    { id: 'one', sourceGame: 'SWU', name: 'Darth Vader', typeLine: 'Unit', rulesText: 'Deal damage' },
+    { id: 'two', sourceGame: 'SWU', name: 'Luke Skywalker', typeLine: 'Unit', rulesText: 'Restore health' }
+  ];
+  const query = 'g:swu "Darth Vader" o:damage';
+  const clauses = app.parseUnifiedSearchQuery(query);
+  const results = await app.querySingleGameSource('SWU', clauses, query);
+  assert.deepEqual(Array.from(results, card => card.id), ['one']);
+  assert.equal(app.parseUnifiedSearchQuery('').length, 0);
+});
+
+test('game database buttons render and toggle the selected game', () => {
+  const app = loadApp();
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'app-07-ui-and-events.js'), 'utf8'), app);
+  const buttons = [];
+  const container = {
+    set innerHTML(html) {
+      this.html = html;
+      buttons.length = 0;
+      for (const match of html.matchAll(/data-toggle-game="([^"]+)"/g)) {
+        buttons.push({ dataset: { toggleGame: match[1] }, addEventListener: (event, handler) => { buttons.find(button => button.dataset.toggleGame === match[1]).click = handler; } });
+      }
+    },
+    querySelectorAll: () => buttons
+  };
+  const count = {};
+  app.document = { getElementById: id => ({ gameFilterCheckboxes: container, selectedGameCountLabel: count }[id] || null) };
+  app.renderGameFilterCheckboxes();
+  const initialCount = app.state.selectedSearchGames.size;
+  assert.equal(buttons.length, initialCount);
+  assert.match(container.html, /data-toggle-game="SWU"/);
+  buttons.find(button => button.dataset.toggleGame === 'SWU').click();
+  assert.equal(app.state.selectedSearchGames.has('SWU'), false);
+  assert.equal(count.textContent, String(initialCount - 1));
+  buttons.find(button => button.dataset.toggleGame === 'SWU').click();
+  assert.equal(app.state.selectedSearchGames.has('SWU'), true);
+  assert.equal(count.textContent, String(initialCount));
+});
