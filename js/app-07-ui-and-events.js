@@ -952,7 +952,15 @@ function renderGameFilterCheckboxes() {
   container.innerHTML = ALL_SUPPORTED_GAMES.map(src => {
     const checked = state.selectedSearchGames.has(src.id);
     return `
-      
+      <button type="button" data-toggle-game="${src.id}" title="${escapeXml(src.fullName)}" style="${checked ? src.badgeStyle : ''}" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer flex items-center gap-1 ${
+        checked ? 'shadow-sm' : 'bg-abyss-950 text-slate-400 border-abyss-700 hover:text-starlight-100'
+      }">
+        <span>${checked ? '✓' : '+'}</span>
+        <span class="inline-flex items-center gap-1">
+          ${renderGameLogo(src.id)}
+          <span>${escapeXml(src.label)}</span>
+        </span>
+      </button>
     `;
   }).join('');
 
