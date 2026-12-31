@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function loadApp() {
+function loadApp(overrides = {}) {
   const firebase = {
     initializeApp: () => ({}),
     getAuth: () => ({}),
@@ -18,7 +18,7 @@ function loadApp() {
     deleteField: () => null,
     serverTimestamp: () => null
   };
-  const context = { console, __ecgFirebaseImports: firebase };
+  const context = { console, __ecgFirebaseImports: firebase, ...overrides };
   context.window = context;
   vm.createContext(context);
   for (const file of ['app-01-core-and-data.js', 'app-02-card-rendering.js']) {
@@ -175,9 +175,67 @@ test('Hearthstone rendered images fill more of the card tile', () => {
     classList: { contains: () => false, remove: () => {} }
   };
   app.fitCardImageToAlpha(img);
-  assert.ok(parseFloat(img.style.height) > 470);
+  assert.ok(parseFloat(img.style.height) > 485);
   assert.ok(parseFloat(img.style.top) < 0);
   assert.equal(img.dataset.alphaFit, 'true');
+  img.dataset.hearthstoneType = 'spell';
+  app.fitCardImageToAlpha(img);
+  assert.equal(parseFloat(img.style.height), 525);
+  img.parentElement.clientWidth = 150;
+  img.parentElement.clientHeight = 210;
+  app.applyAlphaFitBounds(img);
+  assert.equal(parseFloat(img.style.height), 262.5);
+  const html = app.renderCardVisualHtml({
+    name: 'Fireball', sourceGame: 'HS', typeLine: 'Mage Spell',
+    versions: [{ imageUrl: img.src }]
+  });
+  assert.match(html, /data-hearthstone-type="spell"/);
+});
+
+test('cached image bounds continue fitting after each new tile is resized', () => {
+  const observed = [];
+  let resize;
+  const app = loadApp({ ResizeObserver: class {
+    constructor(callback) { resize = callback; }
+    observe(host) { observed.push(host); }
+  } });
+  app.URL = URL;
+  app.location = { href: 'https://example.test/' };
+  const src = 'https://example.test/image.png';
+  app.alphaFitBoundsCache.set(src, { x: 10, y: 10, width: 80, height: 100 });
+  const makeImage = () => {
+    const img = {
+      src, naturalWidth: 100, naturalHeight: 120, dataset: {}, style: {},
+      classList: { contains: () => false, remove: () => {} }
+    };
+    img.parentElement = { clientWidth: 80, clientHeight: 100, querySelector: () => img };
+    return img;
+  };
+  const first = makeImage();
+  const second = makeImage();
+  app.fitCardImageToAlpha(first);
+  app.fitCardImageToAlpha(second);
+  assert.equal(observed.length, 2);
+  second.parentElement.clientWidth = 160;
+  second.parentElement.clientHeight = 200;
+  resize([{ target: second.parentElement }]);
+  assert.equal(second.style.height, '240px');
+});
+
+test('Warpforge artwork is not hidden by a cross-origin mask or oversized text', () => {
+  const app = loadApp();
+  const card = {
+    name: 'Test troop', sourceGame: 'WARPFORGE', faction: 'Space Marines',
+    typeCode: 'Troop', numericCost: 2, rulesText: 'A rule',
+    artImageUrl: 'https://example.test/full.png',
+    officialCardFrameUrl: 'https://example.test/frame.png',
+    officialCardMaskUrl: 'https://example.test/mask.png'
+  };
+  const html = app.renderCardVisualHtml(card);
+  assert.match(html, /src="https:\/\/example\.test\/full\.png"/);
+  assert.match(html, /container-type:inline-size/);
+  assert.match(html, /font-size:6cqw/);
+  assert.doesNotMatch(html, /mask-image|font-size:clamp\([^)]*vw/);
 });
 
 test('failed saved Hearthstone images use the matching official printing first', async () => {

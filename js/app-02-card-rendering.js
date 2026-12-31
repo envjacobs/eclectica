@@ -488,6 +488,14 @@ const alphaFitResizeObserver = typeof ResizeObserver !== 'undefined'
     }))
   : null;
 
+function observeAlphaFitHost(img) {
+  const host = img.parentElement;
+  if (host && alphaFitResizeObserver && !observedAlphaFitHosts.has(host)) {
+    alphaFitResizeObserver.observe(host);
+    observedAlphaFitHosts.add(host);
+  }
+}
+
 function applyAlphaFitBounds(img) {
   if (!img?.naturalWidth || !img?.naturalHeight) return;
   const bounds = img._alphaFitBounds;
@@ -535,18 +543,18 @@ function fitCardImageToAlpha(img) {
   }
   try {
     if (new URL(src, window.location.href).hostname === 'art.hearthstonejson.com') {
+      const crop = img.dataset.hearthstoneType === 'spell'
+        ? { x: 0.05, y: 0.09, width: 0.86, height: 0.80 }
+        : { x: 0.03, y: 0.04, width: 0.92, height: 0.86 };
       img._alphaFitBounds = {
-        x: img.naturalWidth * 0.025,
-        y: img.naturalHeight * 0.035,
-        width: img.naturalWidth * 0.95,
-        height: img.naturalHeight * 0.885
+        x: img.naturalWidth * crop.x,
+        y: img.naturalHeight * crop.y,
+        width: img.naturalWidth * crop.width,
+        height: img.naturalHeight * crop.height
       };
       img.dataset.alphaFit = 'true';
       applyAlphaFitBounds(img);
-      if (img.parentElement && alphaFitResizeObserver && !observedAlphaFitHosts.has(img.parentElement)) {
-        alphaFitResizeObserver.observe(img.parentElement);
-        observedAlphaFitHosts.add(img.parentElement);
-      }
+      observeAlphaFitHost(img);
       return;
     }
   } catch (e) {
@@ -556,7 +564,9 @@ function fitCardImageToAlpha(img) {
   const cachedBounds = alphaFitBoundsCache.get(src);
   if (cachedBounds) {
     img._alphaFitBounds = cachedBounds;
+    img.dataset.alphaFit = 'true';
     applyAlphaFitBounds(img);
+    observeAlphaFitHost(img);
     return;
   }
   if (alphaFitBoundsCache.has(src) || img.dataset.alphaFitPending === 'true') return;
@@ -566,6 +576,7 @@ function fitCardImageToAlpha(img) {
   const probe = new Image();
   probe.crossOrigin = 'anonymous';
   probe.onload = () => {
+    if ((img.currentSrc || img.src) !== src) return;
     try {
       const ratio = Math.min(1, 320 / Math.max(probe.naturalWidth, probe.naturalHeight));
       const width = Math.max(1, Math.round(probe.naturalWidth * ratio));
@@ -607,6 +618,7 @@ function fitCardImageToAlpha(img) {
     }
   };
   probe.onerror = () => {
+    if ((img.currentSrc || img.src) !== src) return;
     alphaFitBoundsCache.set(src, null);
     img.dataset.alphaFitPending = 'false';
     img.classList.add('object-contain');
@@ -614,11 +626,7 @@ function fitCardImageToAlpha(img) {
   };
   probe.src = src;
 
-  const host = img.parentElement;
-  if (host && alphaFitResizeObserver && !observedAlphaFitHosts.has(host)) {
-    alphaFitResizeObserver.observe(host);
-    observedAlphaFitHosts.add(host);
-  }
+  observeAlphaFitHost(img);
 }
 window.fitCardImageToAlpha = fitCardImageToAlpha;
 
@@ -768,7 +776,6 @@ function buildWarpforgeCardHtml(card, activeVer) {
   const artImageUrl = card.artImageUrl || activeVer?.artImageUrl || activeVer?.imageUrl || '';
   const fallbackImageUrl = card.artFallbackImageUrl || '';
   const frameUrl = card.officialCardFrameUrl || '';
-  const maskUrl = card.officialCardMaskUrl || '';
   const rarityIconUrl = card.rarityId
     ? `https://warpforge-deck.com/img/rarity/${card.rarityId}.png`
     : '';
@@ -795,35 +802,32 @@ function buildWarpforgeCardHtml(card, activeVer) {
   const showHealth = !isStratagem && card.defNum !== null && card.defNum !== undefined;
   const showArmour = !isStratagem && Number(card.armour) > 0;
   const fallbackAttr = fallbackImageUrl ? `data-fallback-src="${escapeXml(fallbackImageUrl)}"` : '';
-  const artMaskStyle = maskUrl
-    ? `-webkit-mask-image:url('${escapeXml(maskUrl)}');mask-image:url('${escapeXml(maskUrl)}');-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;`
-    : '';
-  const statHtml = (value, position) => `<div class="absolute z-20 font-bold text-white" style="left:${position.left || 'auto'};right:${position.right || 'auto'};bottom:${position.bottom};width:${position.width};text-align:center;line-height:1.2;font-size:clamp(7px, 3.2vw, 15px);text-shadow:1px 1px 2px #000,-1px -1px 2px #000">${escapeXml(String(value))}</div>`;
+  const statHtml = (value, position) => `<div class="absolute z-20 font-bold text-white" style="left:${position.left || 'auto'};right:${position.right || 'auto'};bottom:${position.bottom};width:${position.width};text-align:center;line-height:1.2;font-size:5cqw;text-shadow:1px 1px 2px #000,-1px -1px 2px #000">${escapeXml(String(value))}</div>`;
   const armourHtml = showArmour
-    ? `<div class="absolute z-20 flex items-center justify-center font-bold text-white" style="right:${layout.armour.right};bottom:${layout.armour.bottom};width:${layout.armour.width};aspect-ratio:1;text-align:center;font-size:clamp(7px, 2.8vw, 13px);text-shadow:1px 1px 2px #000"><img src="https://warpforge-deck.com/img/ui/pedestal_icon_armor.png" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="absolute inset-0 h-full w-full object-contain"><span class="relative z-10">${escapeXml(String(card.armour))}</span></div>`
+    ? `<div class="absolute z-20 flex items-center justify-center font-bold text-white" style="right:${layout.armour.right};bottom:${layout.armour.bottom};width:${layout.armour.width};aspect-ratio:1;text-align:center;font-size:4.3cqw;text-shadow:1px 1px 2px #000"><img src="https://warpforge-deck.com/img/ui/pedestal_icon_armor.png" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="absolute inset-0 h-full w-full object-contain"><span class="relative z-10">${escapeXml(String(card.armour))}</span></div>`
     : '';
   const baseArtHtml = fallbackImageUrl && fallbackImageUrl !== artImageUrl
     ? `<img src="${escapeXml(fallbackImageUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute inset-0 z-[6] h-full w-full object-cover"/>`
     : '';
   const costHtml = showCost
-    ? `<div class="absolute right-0 top-[18%] z-20 flex aspect-square w-[19%] items-center justify-center font-bold text-white" style="font-size:clamp(10px, 5vw, 20px);line-height:1;text-shadow:1px 1px 2px #000"><img src="https://warpforge-deck.com/img/ui/mana_cost.png" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="absolute inset-0 h-full w-full object-contain"><span class="relative z-10">${escapeXml(String(cost))}</span></div>`
+    ? `<div class="absolute right-0 top-[18%] z-20 flex aspect-square w-[19%] items-center justify-center font-bold text-white" style="font-size:6.5cqw;line-height:1;text-shadow:1px 1px 2px #000"><img src="https://warpforge-deck.com/img/ui/mana_cost.png" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="absolute inset-0 h-full w-full object-contain"><span class="relative z-10">${escapeXml(String(cost))}</span></div>`
     : '';
   const rarityHtml = rarityIconUrl
     ? `<img src="${rarityIconUrl}" alt="${escapeXml(card.rarity || '')}" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute z-20 h-[7%] object-contain" style="left:${layout.rarityLeft};bottom:0">`
     : '';
 
   return `
-    <div class="relative w-full h-full overflow-hidden select-none bg-[#100c0c] text-white" aria-label="${name}">
+    <div class="relative w-full h-full overflow-hidden select-none bg-[#100c0c] text-white" style="container-type:inline-size" aria-label="${name}">
       <div class="absolute inset-0 bg-gradient-to-br from-slate-800 via-[#171522] to-black"></div>
       <div data-warpforge-art-fallback class="absolute inset-x-[12%] top-[35%] z-[6] hidden items-center justify-center text-center text-xs text-slate-300/80">Artwork unavailable<br>${escapeXml(card.army || card.faction || 'Warpforge')}</div>
       ${baseArtHtml}
-      ${artImageUrl ? `<img src="${escapeXml(artImageUrl)}" ${fallbackAttr} alt="${name}" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="window.handleWarpforgeImageError(this)" class="absolute inset-0 z-[7] h-full w-full object-cover" style="${artMaskStyle}"/>` : ''}
+      ${artImageUrl ? `<img src="${escapeXml(artImageUrl)}" ${fallbackAttr} alt="${name}" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="window.handleWarpforgeImageError(this)" class="absolute inset-0 z-[7] h-full w-full object-cover" style="transform:scale(1.12)"/>` : ''}
       ${frameUrl ? `<img src="${escapeXml(frameUrl)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-fill z-10"/>` : ''}
       <div class="absolute inset-x-0 z-20 overflow-hidden text-center text-white" style="top:${textTop};max-height:${textMaxHeight}">
-        <div style="padding-left:${layout.textLeft};padding-right:${layout.textRight};font-size:clamp(7px, 3.2vw, 14px);line-height:1.15;text-shadow:1px 1px 2px #000,-1px -1px 2px #000">
-          <div class="font-serif font-bold" style="font-size:clamp(10px, 5vw, 19px);line-height:1.05">${name}</div>
-          ${traitRows ? `<div class="flex flex-wrap justify-center" style="gap:0.15em 0.35em;margin-top:0.25em;font-size:clamp(7px, 3vw, 13px);line-height:1.1">${traitRows}</div>` : ''}
-          ${rules ? `<div style="margin-top:0.45em;font-size:clamp(7px, 3vw, 13px);line-height:1.2">${renderWarpforgeInlineText(rules).replace(/\n/g, '<br>')}</div>` : ''}
+        <div style="padding-left:${layout.textLeft};padding-right:${layout.textRight};font-size:4.2cqw;line-height:1.15;text-shadow:1px 1px 2px #000,-1px -1px 2px #000">
+          <div class="font-serif font-bold" style="font-size:6cqw;line-height:1.05">${name}</div>
+          ${traitRows ? `<div class="flex flex-wrap justify-center" style="gap:0.15em 0.35em;margin-top:0.25em;font-size:4cqw;line-height:1.1">${traitRows}</div>` : ''}
+          ${rules ? `<div style="margin-top:0.45em;font-size:4cqw;line-height:1.2">${renderWarpforgeInlineText(rules).replace(/\n/g, '<br>')}</div>` : ''}
         </div>
       </div>
       ${costHtml}
@@ -831,7 +835,7 @@ function buildWarpforgeCardHtml(card, activeVer) {
       ${showRanged ? statHtml(card.rangedAttack, layout.ranged) : ''}
       ${showHealth ? statHtml(card.defNum, layout.health) : ''}
       ${armourHtml}
-      ${unitType ? `<div class="absolute z-20 w-full text-center font-bold text-[#df874d]" style="bottom:${layout.typeBottom};font-size:clamp(6px, 2.5vw, 11px);line-height:1;text-shadow:1px 1px 1px #000">${escapeXml(unitType)}</div>` : ''}
+      ${unitType ? `<div class="absolute z-20 w-full text-center font-bold text-[#df874d]" style="bottom:${layout.typeBottom};font-size:3.5cqw;line-height:1;text-shadow:1px 1px 1px #000">${escapeXml(unitType)}</div>` : ''}
       ${rarityHtml}
       ${!artImageUrl ? `<div class="absolute inset-x-[12%] top-[42%] z-20 text-center text-xs text-slate-200">Artwork unavailable</div>` : ''}
       <div class="absolute inset-x-0 bottom-0 z-30 h-[2px] bg-black/70"></div>
@@ -884,6 +888,7 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
         referrerpolicy="no-referrer"
         loading="lazy"
         data-image-game="${escapeXml(card.sourceGame || '')}"
+        ${card.sourceGame === 'HS' && /\bspell\b/i.test(card.typeLine || '') ? 'data-hearthstone-type="spell"' : ''}
         data-alternative-images="${escapeXml(JSON.stringify(alternativeImages))}"
         ${hearthstonePrintings.length ? `data-hearthstone-printings="${escapeXml(JSON.stringify(hearthstonePrintings))}"` : ''}
         data-fallback-image="data:image/svg+xml;charset=utf-8,${fallbackSvgEncoded}"

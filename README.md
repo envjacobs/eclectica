@@ -17,6 +17,8 @@ Preferred printings apply sitewide, except when searching for a specific printin
 
 Hearthstone cards use HearthstoneJSON's rendered printing images. When an image fails, the app looks up the same printing's English Blizzard-hosted image using the card ID and the public `WCIchigo/hsguru-data` image catalog. If neither image loads, the generated card placeholder is displayed.
 
+HearthstoneJSON images are fitted to their card bounds, and Warpforge artwork is shown without a cross-origin mask. Warpforge text scales with the card tile.
+
 Conquest images use ConquestDB's image host. Previously saved cards using its old GitHub image URLs are corrected when displayed; custom printing URLs are left unchanged.
 
 ## Kryptik
