@@ -15,6 +15,12 @@ Hearthstone cards use HearthstoneJSON's rendered printing images. When those ima
 
 Conquest images use ConquestDB's image host. Previously saved cards using its old GitHub image URLs are corrected when displayed; custom printing URLs are left unchanged.
 
+## Kryptik
+
+The Kryptik TCG has no online card database, so this repository hosts its own. `kryptik/cards.json` holds every card's printed name, set, collector number, type line, cost, stats, rules text, and rarity, transcribed from the card images in `kryptik/cards/`. Image files are named `CG_Kryptik_{G|W|A}_{###}_{Name}.png` (G: Genesis, W: Wicked Prophecy, A: Atonement).
+
+Cost symbols are stored as `W` (White), `K` (Black), `U` (Blue), `G` (Green), `O` (Orange), `C` (colourless), `X`, or a number. A `copyLimit` field records cards whose text overrides the 3-copy limit (`0` means any number). The built-in "Kryptik Constructed" deck format requires at least 60 Mainboard cards, allows 3 copies of a card, and allows a 15-card Sideboard.
+
 ## Orientations and metrons
 
 `js/app-01-core-and-data.js` owns the canonical game-orientation catalog, the immutable 94-row/14-axis normalized matrix, N/D/O morphology unions, archive-inclusion and live-playability checks, and the deck-detail metrics. The matrix supplies each mapped orientation's normalized N/O baseline; the curated D signature remains a deviation from that baseline. The Information page and deck inspector consume the shared catalog and evaluation helpers through the browser global scope.

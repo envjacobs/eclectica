@@ -64,7 +64,7 @@ const DECK_ZONES = [
 const ARCHIVE_ZONE_IDS = new Set(['main', 'sideboard', 'extraDeck', 'commandZone']);
 const DEFAULT_GAME_RECORD_VALUES = {
   MTG: 420, YGO: 630, PKM: 420, HS: 840, SWU: 504, CHAOTIC: null,
-  GWENT: 1008, LOR: 420, ANR: 630, FAB: 630, AHC: 840, LOTR: 504, MC: 630, CONQUEST: 504, WARPFORGE: 840
+  GWENT: 1008, LOR: 420, ANR: 630, FAB: 630, AHC: 840, LOTR: 504,   MC: 630, CONQUEST: 504, WARPFORGE: 840, KRY: 420
 };
 
 function createDefaultRecordPointConfig() {
@@ -400,7 +400,7 @@ async function copyTextSafely(text) {
 }
 
 // =========================================================================
-// 1. ALL 15 COMPLETE-DATABASE SUPPORTED GAMES + CUSTOM POOL
+// 1. ALL 16 COMPLETE-DATABASE SUPPORTED GAMES + CUSTOM POOL
 // =========================================================================
 const getGameLogoUrl = domain => `https://www.google.com/s2/favicons?domain_url=https://${domain}&sz=64`;
 const ALL_SUPPORTED_GAMES = [
@@ -419,13 +419,14 @@ const ALL_SUPPORTED_GAMES = [
   { id: 'MC', label: 'Marvel', fullName: 'Marvel Champions LCG', badgeStyle: 'background:#be123c;color:#ffffff;border-color:#fda4af;', pillStyle: 'background:rgba(190,18,60,0.22);color:#fecdd3;border-color:rgba(251,113,133,0.45);', accentHex: '#be123c', isDigitalOnly: false, logoUrl: getGameLogoUrl('marvel.com') },
   { id: 'CONQUEST', label: 'CONQUEST', fullName: 'Warhammer 40,000: Conquest', badgeStyle: 'background:#7f1d1d;color:#ffffff;border-color:#fca5a5;', pillStyle: 'background:rgba(127,29,29,0.24);color:#fecaca;border-color:rgba(248,113,113,0.45);', accentHex: '#991b1b', isDigitalOnly: false, startingDeckSize: 50 },
   { id: 'WARPFORGE', label: 'WARPFORGE', fullName: 'Warhammer 40,000: Warpforge', badgeStyle: 'background:#7c2d12;color:#ffffff;border-color:#fdba74;', pillStyle: 'background:rgba(124,45,18,0.24);color:#fed7aa;border-color:rgba(251,146,60,0.45);', accentHex: '#c2410c', isDigitalOnly: true, logoUrl: 'https://cdn.cloudflare.steamstatic.com/steam/apps/1985170/logo.png', startingDeckSize: 30 },
+    { id: 'KRY', label: 'Kryptik', fullName: 'Kryptik TCG', badgeStyle: 'background:#6d28d9;color:#ffffff;border-color:#c4b5fd;', pillStyle: 'background:rgba(109,40,217,0.22);color:#ddd6fe;border-color:rgba(167,139,250,0.45);', accentHex: '#7c3aed', isDigitalOnly: false, startingDeckSize: 60 },
   { id: 'CUSTOM', label: 'Custom', fullName: 'Custom Card Pool', badgeStyle: 'background:#fde047;color:#040812;border-color:#fef9c3;', pillStyle: 'background:rgba(253,224,71,0.22);color:#fef08a;border-color:rgba(253,224,71,0.45);', accentHex: '#fde047', isDigitalOnly: false }
 ];
 const SUPPORTED_GAME_COUNT = ALL_SUPPORTED_GAMES.filter(game => game.id !== 'CUSTOM').length;
 const HOME_FAN_CARD_COUNT = Math.max(0, SUPPORTED_GAME_COUNT - 1);
 
 // =========================================================================
-// 2. ORIENTATIONS, EFFECT-GESTALTS, & METRON ARCHITECTURE (ALL 15 GAMES)
+// 2. ORIENTATIONS, EFFECT-GESTALTS, & METRON ARCHITECTURE (ALL 16 GAMES)
 // =========================================================================
 const EFFECT_GESTALT_AXES = [
   'EG_Combatant_Removal',
@@ -868,6 +869,23 @@ const SUPPORTED_GAME_ORIENTATION_SPECS = {
       { name: 'Astra Militarum', code: 'AM', sig: buildMorphSig(['EG_Metron_Acceleration', 'EG_Token_Generation'], ['EG_Tutoring']) },
       { name: 'Genestealer Cults', code: 'GSC', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Tutoring', 'EG_Tempo_Displacement', 'EG_Hand_Archive_Disruption'], []) }
     ]
+  },
+  KRY: {
+    gameId: 'KRY',
+    orientationSystemName: 'Soul Colours',
+    usesMetrons: true,
+    particularizesMetrons: true,
+    hypermetronicMode: 'open',
+    nativeTaxSummary: 'Soul costs; coloured symbols require that soul colour.',
+    particularitiesSummary: 'White, Blue, Green, Black, Orange soul colours (no N/D/O signatures).',
+    // No signatures: these match only themselves in union comparisons.
+    orientations: [
+      { name: 'White', code: 'W', sig: null },
+      { name: 'Blue', code: 'U', sig: null },
+      { name: 'Green', code: 'G', sig: null },
+      { name: 'Black', code: 'K', sig: null },
+      { name: 'Orange', code: 'O', sig: null }
+    ]
   }
 };
 
@@ -1000,6 +1018,10 @@ function compareOrientationSets(unionKeys, targetKey) {
   const union = computeUnionMorphology(unionKeys);
   const target = CANONICAL_ORIENTATION_BY_KEY.get(targetKey);
   if (!target || union.orientations.length === 0) return 'incomparable';
+  if (!target.sig || !union.orientations.some(orientation => orientation.sig)) {
+    if (!union.keys.includes(targetKey)) return 'incomparable';
+    return union.keys.length === 1 ? 'selfsameset' : 'superset';
+  }
 
   const unionCoversTarget = encapsulatesMorphology(union.sig, target.sig);
   const targetCoversUnion = encapsulatesMorphology(target.sig, union.sig);
@@ -1049,6 +1071,10 @@ function resolveCardOrientationKeys(card) {
   return Array.from(new Set(matched));
 }
 
+const KRY_SOUL_COLOR_KEYS = Object.freeze({
+  W: 'KRY::White', U: 'KRY::Blue', G: 'KRY::Green', K: 'KRY::Black', O: 'KRY::Orange'
+});
+
 function extractCardMetametronicProfile(card) {
   if (!card) {
     return {
@@ -1087,6 +1113,13 @@ function extractCardMetametronicProfile(card) {
     });
     abilityPips.forEach(key => {
       if (!nonisometronic.includes(key) && !isometronic.includes(key)) nonisometronic.push(key);
+    });
+  } else if (game === 'KRY') {
+    (card.soulCost || []).forEach(symbol => {
+      if (KRY_SOUL_COLOR_KEYS[symbol]) isometronic.push(KRY_SOUL_COLOR_KEYS[symbol]);
+    });
+    cardOrientations.forEach(key => {
+      if (!isometronic.includes(key)) nonisometronic.push(key);
     });
   } else if (game === 'SWU') {
     cardOrientations.forEach(key => ambimetronic.push(key));
@@ -1128,7 +1161,11 @@ function extractCardMetametronicProfile(card) {
     lowerType.includes('action') ||
     /sacrifice\s+[^.:]*:\s*add\b|treasure|ritual/i.test(rules)
   );
-  const producesMetrons = Boolean(spec?.usesMetrons) && (isTerrain ||
+  // Kryptik producers read "add {O}{O} to your soul pile".
+  const krySoulAdded = game === 'KRY'
+    ? [...rules.matchAll(/\badd\s+((?:\{[^}]+\}\s*)+)/gi)].flatMap(match => match[1].match(/[WUGKO]/g) || [])
+    : [];
+  const producesMetrons = Boolean(spec?.usesMetrons) && (isTerrain || krySoulAdded.length > 0 ||
     /\badd\s+\{[wubrgc]\}|\badd\s+one\s+mana\b|\badd\s+\d*\s*mana\b|\bgain\s+\d*\s*resource|\bcreate\s+[^.]*treasure|\bgenerate\s+\d*\s*(energy|resource|coin)/i.test(lowerRules));
 
   let producerKind = 'none';
@@ -1142,6 +1179,8 @@ function extractCardMetametronicProfile(card) {
   if (producesMetrons) {
     if (/mana of any color|any type|any aspect/i.test(lowerRules)) {
       SUPPORTED_GAME_ORIENTATION_SPECS.MTG.orientations.forEach(o => producibleOrientations.push(`MTG::${o.name}`));
+    } else if (game === 'KRY') {
+      krySoulAdded.forEach(symbol => producibleOrientations.push(KRY_SOUL_COLOR_KEYS[symbol]));
     } else {
       cardOrientations.forEach(key => producibleOrientations.push(key));
       if (game === 'MTG') {
@@ -1420,7 +1459,6 @@ const TO_BE_SUPPORTED_SUBCATEGORIES = [
       { tag: 'ALPHACLASH', name: 'Alpha Clash TCG', era: '2023–Present · Rising Empire', reason: 'No public REST card endpoint', c1: '#ef4444', c2: '#18181b', shape: 'alpha' },
       { tag: 'ELESTRALS', name: 'Elestrals', era: '2023–Present · Elestrals LLC', reason: 'No public REST card endpoint', c1: '#22c55e', c2: '#eab308', shape: 'spirit' },
       { tag: 'METAZOO', name: 'MetaZoo: Cryptid Nation', era: '2021–2024 · MetaZoo Games', reason: 'Official database offline', c1: '#16a34a', c2: '#713f12', shape: 'cryptid' },
-      { tag: 'KRYPTIK', name: 'Kryptik TCG (Backburner)', era: 'Backburner', reason: 'Awaiting an authorized card catalog and image source', c1: '#7c3aed', c2: '#1e1b4b', shape: 'crest' },
       { tag: 'UVS', name: 'UniVersus / My Hero Academia CCG', era: '2006–Present · UVS Games', reason: 'UVS Ultra blocks browser CORS', c1: '#dc2626', c2: '#2563eb', shape: 'fist' },
       { tag: 'FFTCG', name: 'Final Fantasy Trading Card Game', era: '2011–Present · Square Enix', reason: 'FFDecks/Square Enix lacks CORS headers', c1: '#38bdf8', c2: '#1e3a8a', shape: 'meteor' },
       { tag: 'FOW', name: 'Force of Will', era: '2012–Present · Force of Will Co.', reason: 'No stable public JSON endpoint', c1: '#f43f5e', c2: '#facc15', shape: 'will' },
@@ -1554,7 +1592,8 @@ const state = {
     chaotic: null,
     fab: null,
     gwent: null,
-    pkm: null
+    pkm: null,
+    kry: null
   },
   playtest: {
     turn: 1,
@@ -1869,7 +1908,7 @@ function applyCloudPayloadToState(data) {
     }
     state.decks = state.decks.map(deck => normalizeDeckFolderMemberships(deck, state.deckFolders));
     if (Array.isArray(data.formats) && data.formats.length > 0) {
-      state.formats = data.formats.map(normalizeFormat);
+      state.formats = withBuiltInFormats(data.formats.map(normalizeFormat));
       state.activeFormatId = data.activeFormatId && state.formats.some(f => f.id === data.activeFormatId)
         ? data.activeFormatId
         : 'ouroboros';

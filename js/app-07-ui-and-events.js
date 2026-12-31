@@ -1860,6 +1860,7 @@ function bindEvents() {
               state.formats = imported.formats.filter(format => format.id !== 'ouroboros').map(normalizeFormat);
               if (currentCoreFormat) state.formats.unshift(currentCoreFormat);
             }
+            state.formats = withBuiltInFormats(state.formats);
             state.activeFormatId = imported.activeFormatId && state.formats.some(format => format.id === imported.activeFormatId)
               ? imported.activeFormatId
               : state.formats[0]?.id;

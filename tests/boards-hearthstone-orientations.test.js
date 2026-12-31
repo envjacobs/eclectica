@@ -190,7 +190,7 @@ test('orientation palettes report exactly the signatures covered by their union'
   const result = app.evaluateOrientationUnionAccessibility(selected);
   const rank = { O: 0, D: 1, N: 2 };
   const union = result.union.sig;
-  const expected = app.ORIENTATION_CATALOG.filter(orientation =>
+  const expected = app.ORIENTATION_CATALOG.filter(orientation => orientation.sig &&
     Object.keys(union).every(axis => rank[union[axis]] >= rank[orientation.sig[axis]])
   ).map(orientation => orientation.key).sort();
   assert.deepEqual(Array.from(result.accessible, orientation => orientation.key).sort(), Array.from(expected));

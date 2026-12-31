@@ -88,8 +88,38 @@ function buildDefaultFormats() {
       cardPointEntries: {},
       manualBannedCards: [],
       customBannedCards: [...PROPER_GAMEBREAKERS]
+    },
+    {
+      id: 'kryptik-constructed',
+      name: 'Kryptik Constructed',
+      isCoreProtected: true,
+      description: 'Kryptik deck rules: 60-card minimum Mainboard, up to 3 copies of a card unless the card says otherwise, and a 15-card Sideboard.',
+      pointCap: 0,
+      unlimitedPoints: true,
+      copySurcharges: { copy1: 0, copy2: 0, copy3: 0, copy4Plus: 0 },
+      hardMaxCopies: 3,
+      crossGameTaxThreshold: 0,
+      crossGameTaxPerExtraGame: 0,
+      banPolicy: 'none',
+      mediumPolicy: 'all',
+      eraStartYear: 1993,
+      eraEndYear: 2030,
+      firstPrintingsOnly: false,
+      minDeckSize: 60,
+      maxDeckSize: 0,
+      maxSideboardSize: 15,
+      allowedGames: ['KRY'],
+      startingLifeFormula: '',
+      cardPointOverrides: {},
+      manualBannedCards: [],
+      customBannedCards: []
     }
   ];
+}
+
+function withBuiltInFormats(formats) {
+  const missing = buildDefaultFormats().filter(builtIn => !formats.some(format => format.id === builtIn.id));
+  return [...formats, ...missing];
 }
 
 function saveLocalCacheOnly() {
@@ -165,6 +195,7 @@ function loadAllStateFromStorage() {
     state.formats = buildDefaultFormats();
     state.activeFormatId = 'ouroboros';
   }
+  state.formats = withBuiltInFormats(state.formats);
   state.selectedFormatEditorId = state.activeFormatId;
   saveLocalCacheOnly();
 }
@@ -308,8 +339,13 @@ function getOuroborosPointsProjections(deck, format) {
 function getCardFormatViolations(card, format, deck = getActiveDeck()) {
   const violations = [];
 
-  if (format.hardMaxCopies > 0 && card.quantity > format.hardMaxCopies) {
-    violations.push(`Copy Cap Breach: "${card.name}" has ${card.quantity} copies (max ${format.hardMaxCopies}).`);
+  // A card's own printed copy limit (0 = unlimited) replaces the format cap.
+  const copyLimit = format.hardMaxCopies > 0 ? card.copyLimit ?? format.hardMaxCopies : 0;
+  if (copyLimit > 0 && card.quantity > copyLimit) {
+    violations.push(`Copy Cap Breach: "${card.name}" has ${card.quantity} copies (max ${copyLimit}).`);
+  }
+  if (format.allowedGames?.length > 0 && !format.allowedGames.includes(card.sourceGame)) {
+    violations.push(`Game Restriction Breach: "${card.name}" [${card.sourceGame}] is not allowed in ${format.name}.`);
   }
 
   const lowerName = (card.name || '').toLowerCase();
@@ -369,6 +405,13 @@ function evaluateDeckAgainstFormat(deck, format) {
   }
   if (format.maxDeckSize > 0 && totalCards > format.maxDeckSize) {
     violations.push(`Deck size (${totalCards}) exceeds maximum (${format.maxDeckSize}).`);
+  }
+  if (format.maxSideboardSize > 0) {
+    const sideboardCards = getDeckZoneCards(deck, 'sideboard')
+      .reduce((s, c) => s + Math.ceil(Number(c.quantity) || 0), 0);
+    if (sideboardCards > format.maxSideboardSize) {
+      violations.push(`Sideboard size (${sideboardCards}) exceeds maximum (${format.maxSideboardSize}).`);
+    }
   }
 
   if (format.id === 'ouroboros') {
@@ -808,7 +851,7 @@ function renderFormatsStudio() {
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-abyss-700 pb-4">
       <div>
         <span class="text-xs font-mono uppercase tracking-wider text-purple-300 font-bold">
-          ${fmt.isCoreProtected ? 'Ouroboros Core Format (Permanent · Direct Spec Controls)' : 'Custom Format Spec Controls'}
+          ${fmt.isCoreProtected ? `${escapeXml(fmt.name)} Core Format (Permanent · Direct Spec Controls)` : 'Custom Format Spec Controls'}
         </span>
         <h3 class="font-display text-xl font-bold text-starlight-50 mt-0.5">${escapeXml(fmt.name)}</h3>
       </div>
@@ -831,7 +874,7 @@ function renderFormatsStudio() {
       </div>
       <div>
         <label class="block text-[11px] font-semibold text-starlight-200 mb-1">Starting Life / Opening Hand Spec</label>
-        <input id="fmtLifeInput" type="text" value="${escapeXml(fmt.startingLifeFormula || '30 Life')}" class="w-full bg-abyss-950 border border-abyss-600 rounded-xl px-3 py-2 text-xs text-starlight-50" />
+        <input id="fmtLifeInput" type="text" value="${escapeXml(fmt.startingLifeFormula ?? '30 Life')}" class="w-full bg-abyss-950 border border-abyss-600 rounded-xl px-3 py-2 text-xs text-starlight-50" />
       </div>
       <div class="md:col-span-2">
         <label class="block text-[11px] font-semibold text-starlight-200 mb-1">Format-Principle Summary</label>
@@ -1351,7 +1394,7 @@ function renderFormatSelectorAndAudit() {
   const auditList = document.getElementById('formatAuditList');
   if (auditList) {
     if (audit.isLegal && audit.breakdown.length === 0 && audit.warnings.length === 0) {
-      auditList.innerHTML = `<div class="text-emerald-300">✓ Deck passes all rules of <strong>${escapeXml(activeFmt.name)}</strong> (${escapeXml(activeFmt.startingLifeFormula || '')}).</div>`;
+      auditList.innerHTML = `<div class="text-emerald-300">✓ Deck passes all rules of <strong>${escapeXml(activeFmt.name)}</strong>${activeFmt.startingLifeFormula ? ` (${escapeXml(activeFmt.startingLifeFormula)})` : ''}.</div>`;
     } else {
       const vioHtml = audit.violations.map(v => `<div class="text-rose-300">⚠ ${escapeXml(v)}</div>`).join('');
       const warningHtml = audit.warnings.map(w => `<div class="text-amber-300">ⓘ ${escapeXml(w)}</div>`).join('');
@@ -1768,6 +1811,7 @@ Object.assign(window, {
   loadDeckStateFromStorage,
   normalizeFormat,
   buildDefaultFormats,
+  withBuiltInFormats,
   saveLocalCacheOnly,
   saveAllStateToStorage,
   loadAllStateFromStorage,

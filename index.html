@@ -206,7 +206,7 @@
     <aside id="studioLeftSidebar" class="w-full lg:w-[440px] xl:w-[470px] shrink-0 bg-abyss-900/95 border-b lg:border-b-0 lg:border-r border-abyss-700 flex flex-col">
       <div class="p-3 border-b border-abyss-700 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-starlight-200">15 Supported Databases + Custom</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-starlight-200">16 Supported Databases + Custom</span>
           <span class="text-[11px] font-mono text-emerald-300 flex items-center gap-1">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 1st Printing Default
           </span>
@@ -249,12 +249,12 @@
             </button>
           </form>
 
-          <!-- ALL 15 ACTIVE GAMES + CUSTOM DATABASE TOGGLE MATRIX -->
+          <!-- ALL 16 ACTIVE GAMES + CUSTOM DATABASE TOGGLE MATRIX -->
           <div class="space-y-1">
             <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-starlight-200 font-semibold">
-              <span>Active Game Databases (<span id="selectedGameCountLabel">16</span> / 16)</span>
+              <span>Active Game Databases (<span id="selectedGameCountLabel">17</span> / 17)</span>
               <div class="flex items-center gap-2">
-                <button type="button" id="selectAllGamesBtn" class="text-starlight-300 hover:underline cursor-pointer">All 16</button>
+                <button type="button" id="selectAllGamesBtn" class="text-starlight-300 hover:underline cursor-pointer">All 17</button>
                 <span>·</span>
                 <button type="button" id="clearGamesBtn" class="text-slate-400 hover:text-starlight-100 cursor-pointer">None</button>
               </div>
@@ -271,7 +271,7 @@
             </div>
 
             <div class="bg-abyss-900 border border-abyss-700 rounded-lg p-2 text-[10px] font-mono text-starlight-100 space-y-1">
-              <div class="text-starlight-300 font-bold">Unified Operators (Works on ALL 15 Games + Custom):</div>
+              <div class="text-starlight-300 font-bold">Unified Operators (Works on ALL 16 Games + Custom):</div>
               <div><code>t:</code>type/trait · <code>o:</code>rules · <code>c:</code>color/aspect · <code>a:</code>aspect · <code>g:</code>game</div>
               <div><code>cost&lt;=N</code> / <code>cmc=N</code> · <code>pow&gt;=N</code> / <code>atk&gt;=N</code> · <code>hp&gt;=N</code> / <code>def&gt;=N</code></div>
               <div><code>s:</code>set · <code>r:</code>rarity · <code>is:legendary</code> / <code>is:unit</code> / <code>-</code>negate / <code>OR</code></div>
@@ -346,6 +346,7 @@
             <button type="button" data-quick-term="g:swu" class="quick-chip px-2 py-0.5 rounded bg-abyss-850 hover:bg-abyss-700 border border-abyss-600 text-rose-300 cursor-pointer">g:swu</button>
             <button type="button" data-quick-term="g:chaotic" class="quick-chip px-2 py-0.5 rounded bg-abyss-850 hover:bg-abyss-700 border border-abyss-600 text-orange-300 cursor-pointer">g:chaotic</button>
             <button type="button" data-quick-term="g:gwent" class="quick-chip px-2 py-0.5 rounded bg-abyss-850 hover:bg-abyss-700 border border-abyss-600 text-teal-300 cursor-pointer">g:gwent</button>
+            <button type="button" data-quick-term="g:kryptik" class="quick-chip px-2 py-0.5 rounded bg-abyss-850 hover:bg-abyss-700 border border-abyss-600 text-violet-300 cursor-pointer">g:kryptik</button>
             <button type="button" data-quick-term="t:dragon cost<=6" class="quick-chip px-2 py-0.5 rounded bg-abyss-850 hover:bg-abyss-700 border border-abyss-600 text-sky-300 cursor-pointer">t:dragon cost&lt;=6</button>
           </div>
         </div>
@@ -354,7 +355,7 @@
         <div id="searchResultsContainer" class="flex-1 overflow-y-auto p-3 max-h-[560px] lg:max-h-[calc(100vh-300px)] space-y-2.5">
           <div id="searchResultCountsBar" class="hidden flex flex-wrap items-center gap-1.5 pb-2 border-b border-abyss-800 text-[10px] font-mono"></div>
           <div id="searchStatusMsg" class="text-xs text-slate-300 text-center py-4 px-3 leading-relaxed">
-            Use Scryfall/SWUDB syntax across <strong class="text-starlight-300">all 15 active supported games</strong>—or search <code class="text-starlight-300">g:swu</code>, <code class="text-starlight-300">g:chaotic</code>, <code class="text-starlight-300">g:gwent</code>, <code class="text-starlight-300">g:fab</code>, or leave blank to browse full pools.<br/>
+            Use Scryfall/SWUDB syntax across <strong class="text-starlight-300">all 16 active supported games</strong>—or search <code class="text-starlight-300">g:swu</code>, <code class="text-starlight-300">g:chaotic</code>, <code class="text-starlight-300">g:gwent</code>, <code class="text-starlight-300">g:fab</code>, or leave blank to browse full pools.<br/>
             Click <strong class="text-starlight-300">★</strong> on any card to bookmark it without adding it to a deck!
           </div>
           <div id="searchResultsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5"></div>
@@ -1238,6 +1239,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <script type="module" src="./js/bootstrap.js?v=20261221a"></script>
+  <script type="module" src="./js/bootstrap.js?v=20261229a"></script>
 </body>
 </html>

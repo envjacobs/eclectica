@@ -1222,6 +1222,76 @@ async function getCompleteWarpforgePool() {
   return cards;
 }
 
+// Kryptik has no online catalog; kryptik/cards.json was transcribed from the card images.
+const KRY_SETS = Object.freeze({
+  G: { name: 'Genesis', year: 2022, order: 0 },
+  W: { name: 'Wicked Prophecy', year: 2023, order: 1 },
+  A: { name: 'Atonement', year: 2025, order: 2 }
+});
+const KRY_RARITY_NAMES = Object.freeze({ C: 'Common', R: 'Rare', NR: 'Noble Rare' });
+const KRY_COLOR_NAMES = Object.freeze({ W: 'White', U: 'Blue', G: 'Green', K: 'Black', O: 'Orange' });
+
+function normalizeKryptikCard(raw) {
+  const set = KRY_SETS[raw.set];
+  const number = String(raw.number).padStart(3, '0');
+  const cost = Array.isArray(raw.cost) ? raw.cost : [];
+  const colors = (raw.pill || []).map(symbol => KRY_COLOR_NAMES[symbol]).filter(Boolean);
+  const hasStats = raw.attack !== null && raw.attack !== undefined;
+  const costText = cost.map(symbol => `{${symbol}}`).join('');
+  const typeLine = raw.typeLine || '';
+  const card = {
+    id: `kry_${raw.set.toLowerCase()}_${number}`,
+    sourceGame: 'KRY',
+    name: raw.name,
+    category: /citizen/i.test(typeLine)
+      ? 'Creature / Entity'
+      : /tether/i.test(typeLine) ? 'Permanent / Item' : 'Spell / Action',
+    colorText: colors.join(' / ') || 'Colorless',
+    rarity: KRY_RARITY_NAMES[raw.rarity] || raw.rarity || 'Common',
+    // Numbers count at face value, every other symbol counts 1, and X counts 0.
+    numericCost: cost.reduce((total, symbol) =>
+      total + (/^\d+$/.test(symbol) ? Number(symbol) : symbol === 'X' ? 0 : 1), 0),
+    soulCost: cost,
+    atkNum: hasStats ? raw.attack : null,
+    defNum: hasStats ? raw.defense : null,
+    originalYear: set.year,
+    isDigitalOnly: false,
+    statsText: [costText, hasStats && `ATK ${raw.attack} · DEF ${raw.defense}`].filter(Boolean).join(' · '),
+    typeLine,
+    rulesText: [
+      raw.text,
+      raw.hourglass && `Hourglass: ${raw.hourglass}`,
+      raw.flavor && `Flavor: ${raw.flavor}`
+    ].filter(Boolean).join('\n\n'),
+    artist: raw.artist,
+    startingDeckSize: 60,
+    startingDeckFractionPercent: getStartingDeckFractionPercent('KRY'),
+    selectedVersionIdx: 0,
+    versions: [{
+      label: `1st: ${set.name} (#${number})`,
+      setInfo: `Kryptik (${set.name})`,
+      year: set.year,
+      imageUrl: raw.image.split('/').map(encodeURIComponent).join('/')
+    }]
+  };
+  if (raw.copyLimit !== undefined) card.copyLimit = raw.copyLimit;
+  card.selectedVersionIdx = getPreferredVersionIdx(card);
+  return card;
+}
+
+async function getCompleteKryptikPool() {
+  if (state.apiCaches.kry && state.apiCaches.kry.length > 0) return state.apiCaches.kry;
+  const response = await fetch('kryptik/cards.json');
+  if (!response.ok) throw new Error(`Could not load the Kryptik card database (HTTP ${response.status}).`);
+  const raw = await response.json();
+  const cards = raw
+    .slice()
+    .sort((a, b) => KRY_SETS[a.set].order - KRY_SETS[b.set].order || a.number - b.number)
+    .map(normalizeKryptikCard);
+  state.apiCaches.kry = cards;
+  return cards;
+}
+
 // =========================================================================
 
 Object.assign(window, {
@@ -1267,5 +1337,7 @@ Object.assign(window, {
   getCompleteConquestPool,
   decodeWarpforgeText,
   normalizeWarpforgeCard,
-  getCompleteWarpforgePool
+  getCompleteWarpforgePool,
+  normalizeKryptikCard,
+  getCompleteKryptikPool
 });

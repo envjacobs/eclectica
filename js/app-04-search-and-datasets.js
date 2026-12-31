@@ -989,6 +989,9 @@ async function querySingleGameSource(gameId, clauses, rawSearchString, exactFuzz
   } else if (gameId === 'FAB') {
     const pool = await getCompleteFabPool();
     rawResults = pool.filter(c => cardMatchesUnifiedSyntax(c, clauses));
+  } else if (gameId === 'KRY') {
+    const pool = await getCompleteKryptikPool();
+    rawResults = pool.filter(c => cardMatchesUnifiedSyntax(c, clauses));
   } else if (gameId === 'CONQUEST') {
     const pool = await getCompleteConquestPool();
     rawResults = pool
@@ -1414,6 +1417,7 @@ async function drawLiveRandomCollage() {
     { source: 'MC', load: async () => pickRandomItems((await fetchCachedJson('mc', 'https://marvelcdb.com/api/public/cards/')).filter(c => c.imagesrc), 2).map(normalizeMarvelCard) },
     { source: 'FAB', load: async () => pickRandomItems(await getCompleteFabPool(), 2) },
     { source: 'GWENT', load: async () => pickRandomItems(await getCompleteGwentPool(), 2) },
+    { source: 'KRY', load: async () => pickRandomItems(await getCompleteKryptikPool(), 2) },
     { source: 'CONQUEST', load: async () => pickRandomItems(await getCompleteConquestPool(), 2) },
     { source: 'WARPFORGE', load: async () => pickRandomItems(await getCompleteWarpforgePool(), 2) }
   ];
