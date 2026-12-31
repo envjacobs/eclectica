@@ -104,12 +104,9 @@ test('only administrators can assign card values outside user-created formats', 
   assert.equal(app.canAssignCardValues(kryptik), true);
 });
 
-test('signature-less soul colours are only compatible with themselves', () => {
+test('soul colour signatures take part in union comparisons', () => {
   const app = loadApp();
-  assert.equal(app.compareOrientationSets(['KRY::White'], 'KRY::White'), 'selfsameset');
-  assert.equal(app.compareOrientationSets(['KRY::White'], 'KRY::Black'), 'incomparable');
-  const spec = vm.runInContext('SUPPORTED_GAME_ORIENTATION_SPECS', app);
-  const otherGame = Object.keys(spec).find(game => game !== 'KRY' && spec[game].orientations.some(o => o.sig));
-  const other = `${otherGame}::${spec[otherGame].orientations.find(o => o.sig).name}`;
-  assert.equal(app.compareOrientationSets([other], 'KRY::White'), 'incomparable');
+  assert.equal(app.compareOrientationSets(['KRY::White'], 'KRY::Green'), 'superset');
+  assert.equal(app.compareOrientationSets(['KRY::Green'], 'KRY::White'), 'subset');
+  assert.equal(app.compareOrientationSets(['KRY::Black'], 'KRY::White'), 'incomparable');
 });

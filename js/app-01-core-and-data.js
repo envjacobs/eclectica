@@ -512,6 +512,11 @@ HS_ROG|HS::Rogue|00001010110000
 HS_SHA|HS::Shaman|00100000100010
 HS_WLK|HS::Warlock|11101001010000
 HS_WAR|HS::Warrior|11000100000101
+KRY_W|KRY::White|10001011100100
+KRY_U|KRY::Blue|10001010100100
+KRY_G|KRY::Green|00001001000100
+KRY_K|KRY::Black|10001011010100
+KRY_O|KRY::Orange|10001011000100
 LOR_AMB|LOR::Amber|00000101000101
 LOR_AMT|LOR::Amethyst|00011001101000
 LOR_EME|LOR::Emerald|00010000111000
@@ -591,8 +596,8 @@ const NORMALIZED_ORIENTATION_MATRIX = Object.freeze(
   })
 );
 
-if (NORMALIZED_ORIENTATION_MATRIX.length !== 94) {
-  throw new Error(`Expected 94 normalized orientation matrix rows; found ${NORMALIZED_ORIENTATION_MATRIX.length}.`);
+if (NORMALIZED_ORIENTATION_MATRIX.length !== 99) {
+  throw new Error(`Expected 99  normalized orientation matrix rows; found ${NORMALIZED_ORIENTATION_MATRIX.length}.`);
 }
 
 const NORMALIZED_ORIENTATION_MATRIX_BY_GAME_AND_CODE = new Map();
@@ -903,14 +908,13 @@ const SUPPORTED_GAME_ORIENTATION_SPECS = {
     particularizesMetrons: true,
     hypermetronicMode: 'open',
     nativeTaxSummary: 'Soul costs; coloured symbols require that soul colour.',
-    particularitiesSummary: 'White, Blue, Green, Black, Orange soul colours (no N/D/O signatures).',
-    // No signatures: these match only themselves in union comparisons.
+    particularitiesSummary: 'White, Blue, Green, Black, Orange soul colours.',
     orientations: [
-      { name: 'White', code: 'W', sig: null },
-      { name: 'Blue', code: 'U', sig: null },
-      { name: 'Green', code: 'G', sig: null },
-      { name: 'Black', code: 'K', sig: null },
-      { name: 'Orange', code: 'O', sig: null }
+      { name: 'White', code: 'W', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Tempo_Displacement', 'EG_Stat_Modification'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Vitality_Protection']) },
+      { name: 'Blue', code: 'U', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Tempo_Displacement', 'EG_Stat_Modification'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Tax_Restriction', 'EG_Vitality_Protection']) },
+      { name: 'Green', code: 'G', sig: buildMorphSig(['EG_Draw_Selection', 'EG_Recursion', 'EG_Stat_Modification'], ['EG_Combatant_Removal', 'EG_Direct_Damage', 'EG_Negation_Control', 'EG_Metron_Acceleration', 'EG_Tempo_Displacement', 'EG_Vitality_Protection']) },
+      { name: 'Black', code: 'K', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Hand_Archive_Disruption', 'EG_Stat_Modification'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Tempo_Displacement']) },
+      { name: 'Orange', code: 'O', sig: buildMorphSig(['EG_Combatant_Removal', 'EG_Draw_Selection', 'EG_Metron_Acceleration', 'EG_Recursion', 'EG_Stat_Modification'], ['EG_Direct_Damage', 'EG_Negation_Control', 'EG_Tutoring', 'EG_Hand_Archive_Disruption', 'EG_Vitality_Protection']) }
     ]
   }
 };
@@ -1044,11 +1048,6 @@ function compareOrientationSets(unionKeys, targetKey) {
   const union = computeUnionMorphology(unionKeys);
   const target = CANONICAL_ORIENTATION_BY_KEY.get(targetKey);
   if (!target || union.orientations.length === 0) return 'incomparable';
-  if (!target.sig || !union.orientations.some(orientation => orientation.sig)) {
-    if (!union.keys.includes(targetKey)) return 'incomparable';
-    return union.keys.length === 1 ? 'selfsameset' : 'superset';
-  }
-
   const unionCoversTarget = encapsulatesMorphology(union.sig, target.sig);
   const targetCoversUnion = encapsulatesMorphology(target.sig, union.sig);
 

@@ -23,9 +23,11 @@ Cost symbols are stored as `W` (White), `K` (Black), `U` (Blue), `G` (Green), `O
 
 ## Orientations and metrons
 
-`js/app-01-core-and-data.js` owns the canonical game-orientation catalog, the immutable 94-row/14-axis normalized matrix, N/D/O morphology unions, archive-inclusion and live-playability checks, and the deck-detail metrics. The matrix supplies each mapped orientation's normalized N/O baseline; the curated D signature remains a deviation from that baseline. The Information page and deck inspector consume the shared catalog and evaluation helpers through the browser global scope.
+`js/app-01-core-and-data.js` owns the canonical game-orientation catalog, the immutable 99-row/14-axis normalized matrix, N/D/O morphology unions, archive-inclusion and live-playability checks, and the deck-detail metrics. The matrix supplies each mapped orientation's normalized N/O baseline; the curated D signature remains a deviation from that baseline. The Information page and deck inspector consume the shared catalog and evaluation helpers through the browser global scope.
 
 The Information page's Orientation Palette Tester combines selected orientations and shows additional orientations whose N/D/O signatures are covered by that union. This is a morphology comparison, not a format-specific legality ruling.
+
+Kryptik's soul-colour signatures come from a textual analysis of its cards. Each card counts toward each of its colours; an axis is N when at least 10% of a colour's cards have that effect, D from 3% to under 10%, and O below 3%. "Destroy target 11 year card" counts as Direct Damage, the generic hourglass clause is ignored, and Colorless has no orientation.
 
 The Star Wars: Unlimited catalog uses the browser-accessible Unlimited Damage card feed, with SWU-DB as a fallback. The feed is maintained by its publisher and may lag behind the source.
 
