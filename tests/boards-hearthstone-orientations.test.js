@@ -123,6 +123,50 @@ test('board additions and removals are independent and preserve printing identit
   assert.equal(deck.cards[0].quantity, 1);
 });
 
+test('point projections price added cards as distinct at the projected archive size', () => {
+  const app = loadApp();
+  const format = { id: 'ouroboros', cardPointOverrides: {} };
+  const card = { id: 'one', name: 'One', sourceGame: 'MTG', quantity: 1, deckZone: 'main' };
+  app.state.recordPointConfig.cardPointValues.one = 1;
+  app.testDeck = { cards: [card] };
+  app.testFormat = format;
+  const result = vm.runInContext('getOuroborosPointsProjections(testDeck, testFormat)', app);
+  assert.equal(result.hundredCardPoints, '500 / 25200');
+  assert.equal(result.proportionalPoints, '420 / 25200');
+});
+
+test('point projections retain existing copy surcharges and non-mainboard archive cards', () => {
+  const app = loadApp();
+  app.testFormat = { id: 'ouroboros', cardPointOverrides: {} };
+  app.testDeck = { cards: [
+    { id: 'a', sourceGame: 'HS', quantity: 2, deckZone: 'main' },
+    { id: 'b', sourceGame: 'YGO', quantity: 1, deckZone: 'main' },
+    { id: 'side', sourceGame: 'MTG', quantity: 2, deckZone: 'sideboard' },
+    { id: 'maybe', sourceGame: 'MTG', quantity: 9, deckZone: 'maybeboard' }
+  ] };
+  app.state.recordPointConfig.cardPointValues = { a: 10, b: 20, side: 1, maybe: 999 };
+  const result = vm.runInContext('getOuroborosPointsProjections(testDeck, testFormat)', app);
+  assert.equal(result.hundredCardPoints, '9749 / 25200');
+  assert.equal(result.proportionalPoints, '9516 / 25200');
+  app.testDeck.cards[0].quantity = 30;
+  app.testDeck.cards[1].quantity = 1;
+  const actual = vm.runInContext('getProjectedArchivePoints(testDeck, testFormat, getDeckZoneCards(testDeck, "main"))', app);
+  const complete = vm.runInContext('getOuroborosPointsProjections(testDeck, testFormat)', app);
+  assert.equal(complete.proportionalPoints, `${actual} / 25200`);
+});
+
+test('point projections report missing or empty record values', () => {
+  const app = loadApp();
+  app.testFormat = { id: 'ouroboros' };
+  app.testDeck = { cards: [] };
+  let result = vm.runInContext('getOuroborosPointsProjections(testDeck, testFormat)', app);
+  assert.equal(result.proportionalPoints, 'Cannot reach 25,200 Records');
+  app.testDeck.cards.push({ id: 'missing', sourceGame: 'CHAOTIC', quantity: 1, deckZone: 'main' });
+  result = vm.runInContext('getOuroborosPointsProjections(testDeck, testFormat)', app);
+  assert.equal(result.hundredCardPoints, 'Records not configured');
+  assert.equal(result.proportionalPoints, 'Records not configured');
+});
+
 test('grouped boards and tag sorting render cards from the selected deck and board', () => {
   const app = loadApp();
   const canvas = { innerHTML: '', querySelectorAll: () => [] };

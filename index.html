@@ -200,8 +200,26 @@
   <!-- ======================================================================= -->
   <!-- PAGE 2: DECKBUILDER STUDIO                                              -->
   <!-- ======================================================================= -->
-  <section id="pageStudio" class="hidden flex-1 flex-col lg:flex-row min-h-0">
+  <section id="pageStudio" class="hidden flex-1 flex-col min-h-0">
 
+    <!-- Active board appears before search and deck information. -->
+    <div class="tabletop-bg border-b border-abyss-700">
+      <div class="px-4 sm:px-6 pt-3">
+        <div class="inline-flex items-center gap-1.5 bg-abyss-950 border border-emerald-500/40 rounded-xl px-2.5 py-1">
+          <span class="text-[11px] text-emerald-200 font-semibold">Board:</span>
+          <select id="activeDeckZoneSelect" class="text-xs font-semibold rounded px-1.5 py-0.5 border border-abyss-700 cursor-pointer" aria-label="Select board">
+            <option value="main">Mainboard</option>
+            <option value="sideboard">Sideboard</option>
+            <option value="extraDeck">Extraboard</option>
+            <option value="commandZone">Cornerboard</option>
+            <option value="maybeboard">Maybeboard (outside Archive)</option>
+          </select>
+        </div>
+      </div>
+      <div id="deckCanvas" class="p-4 sm:p-6 max-h-[60vh] overflow-y-auto"></div>
+    </div>
+
+    <div class="flex flex-1 flex-col lg:flex-row min-h-0">
     <!-- LEFT SIDEBAR: UNIFIED SCRYFALL/SWUDB SYNTAX SEARCH + BOOKMARKS + CUSTOM CREATOR -->
     <aside id="studioLeftSidebar" class="w-full lg:w-[440px] xl:w-[470px] shrink-0 bg-abyss-900/95 border-b lg:border-b-0 lg:border-r border-abyss-700 flex flex-col">
       <div class="p-3 border-b border-abyss-700 space-y-2.5">
@@ -513,7 +531,7 @@
                 <span id="formatPointsCaption" class="text-slate-300">Points:</span>
                 <span id="formatPointsUsedLabel" class="font-bold text-emerald-300">0 / 100</span>
               </div>
-              <div id="ouroborosPointsProjections" class="hidden border-t border-abyss-700 pt-1.5 space-y-1 text-[10px]">
+              <div id="ouroborosPointsProjections" title="Projections preserve existing copies and treat added cards as distinct, with the current game and value mix." class="hidden border-t border-abyss-700 pt-1.5 space-y-1 text-[10px]">
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-slate-300">100-card Mainboard (25,200 Records):</span>
                   <span id="hundredCardPointsLabel" class="font-bold text-purple-200">—</span>
@@ -610,17 +628,6 @@
               </select>
             </div>
 
-            <div class="flex items-center gap-1.5 bg-abyss-950 border border-emerald-500/40 rounded-xl px-2.5 py-1">
-              <span class="text-[11px] text-emerald-200 font-semibold">Board:</span>
-              <select id="activeDeckZoneSelect" class="text-xs font-semibold rounded px-1.5 py-0.5 border border-abyss-700 cursor-pointer" aria-label="Select board">
-                <option value="main">Mainboard</option>
-                <option value="sideboard">Sideboard</option>
-                <option value="extraDeck">Extraboard</option>
-                <option value="commandZone">Cornerboard</option>
-                <option value="maybeboard">Maybeboard (outside Archive)</option>
-              </select>
-            </div>
-
             <button id="toggleOverlayBadgesBtn" class="px-2.5 py-1 rounded-xl bg-abyss-950 border border-abyss-700 hover:border-starlight-300/50 text-xs font-medium text-starlight-100 transition cursor-pointer">
               Overlays: <span id="overlayBadgesStateLabel" class="text-starlight-300 font-semibold">Shown</span>
             </button>
@@ -641,9 +648,8 @@
         <div id="deckTagFilterStrip" class="hidden flex items-center gap-1.5 flex-wrap pt-1 text-[11px]"></div>
       </div>
 
-      <!-- Active Deck Visual Canvas -->
-      <div id="deckCanvas" class="flex-1 p-4 sm:p-6 overflow-y-auto"></div>
     </main>
+    </div>
   </section>
 
   <!-- ======================================================================= -->
@@ -1096,6 +1102,7 @@
             <div>
               <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Card Record &amp; Points Values</div>
               <div class="text-[11px] text-slate-300">A card-level value overrides its game's default and is preserved across game-wide updates.</div>
+              <div id="inspectorValuesReadOnlyNotice" class="hidden text-[11px] text-slate-300">Only administrators can change these values.</div>
             </div>
             <div class="flex flex-wrap items-end gap-2">
               <label class="text-[10px] text-purple-200">Record value
@@ -1104,8 +1111,8 @@
               <label class="text-[10px] text-purple-200">Points value
                 <input id="inspectorGlobalPointInput" type="number" min="0" class="w-20 bg-abyss-950 border border-purple-400/50 rounded-lg px-2 py-1 text-xs font-mono text-center text-starlight-200 focus:outline-none" aria-label="Points value" />
               </label>
-              <button id="inspectorSaveGlobalValuesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">Save Values</button>
-              <button id="inspectorClearValueOverridesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-abyss-800 hover:bg-abyss-700 text-xs font-bold cursor-pointer">Use Game Defaults</button>
+              <button id="inspectorSaveGlobalValuesBtn" type="button" disabled class="px-2.5 py-1 rounded-lg bg-purple-600 enabled:hover:bg-purple-500 text-white text-xs font-bold enabled:cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">Save Values</button>
+              <button id="inspectorClearValueOverridesBtn" type="button" disabled class="px-2.5 py-1 rounded-lg bg-abyss-800 enabled:hover:bg-abyss-700 text-xs font-bold enabled:cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">Use Game Defaults</button>
             </div>
           </div>
           <div id="inspectorFormatPointCostBox" class="bg-purple-950/30 border border-purple-500/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
@@ -1239,6 +1246,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <script type="module" src="./js/bootstrap.js?v=20261231c"></script>
+  <script type="module" src="./js/bootstrap.js?v=20261231d"></script>
 </body>
 </html>

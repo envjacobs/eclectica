@@ -369,10 +369,14 @@ async function openCardInspector(card, deckContext = null) {
     if (recordInput && globalPointInput && saveGlobalValuesBtn && clearValueOverridesBtn) {
       recordInput.value = resolveCardRecordValue(card) ?? '';
       globalPointInput.value = resolveCardPointsValue(card, activeFmt);
-      recordInput.disabled = !isAdministrator();
-      globalPointInput.disabled = !isAdministrator();
-      saveGlobalValuesBtn.disabled = !isAdministrator();
-      clearValueOverridesBtn.disabled = !isAdministrator();
+      const canEditValues = isAdministrator();
+      recordInput.disabled = !canEditValues;
+      globalPointInput.disabled = !canEditValues;
+      saveGlobalValuesBtn.disabled = !canEditValues;
+      clearValueOverridesBtn.disabled = !canEditValues;
+      document.getElementById('inspectorValuesReadOnlyNotice')?.classList.toggle('hidden', canEditValues);
+      saveGlobalValuesBtn.title = canEditValues ? '' : 'Only administrators can change card values.';
+      clearValueOverridesBtn.title = canEditValues ? '' : 'Only administrators can change card values.';
       saveGlobalValuesBtn.onclick = async () => {
         if (!isAdministrator()) {
           showToast('Only administrators can change card Record and Points values.', 'error');
@@ -871,6 +875,7 @@ function switchTopPage(pageId) {
     ? 'information'
     : (pageId === 'information' && !hasInfoPage ? 'formats' : pageId);
 
+  const enteringStudio = normalizedPage === 'studio' && state.activePage !== 'studio';
   state.activePage = normalizedPage;
   const signOutButton = document.getElementById('signOutBtn');
   if (signOutButton) signOutButton.classList.toggle('hidden', normalizedPage !== 'home');
@@ -882,6 +887,7 @@ function switchTopPage(pageId) {
     pageStudio.classList.toggle('hidden', normalizedPage !== 'studio');
     if (normalizedPage === 'studio') pageStudio.classList.add('flex');
     else pageStudio.classList.remove('flex');
+    if (enteringStudio) window.scrollTo(0, 0);
   }
 
   document.getElementById('pagePlaytest')?.classList.toggle('hidden', normalizedPage !== 'playtest');

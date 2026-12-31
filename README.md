@@ -11,6 +11,8 @@ When changing application modules, update the version query on the bootstrap scr
 
 The deckslot selector chooses the active deck, and the Board selector in the deckbuilder chooses where cards are displayed and added. Shared decks are read-only; exit the shared view or open a deckslot from the vault to return to your own decks.
 
+Ouroboros point projections recalculate costs at the projected Archive size. They retain existing copies and model added cards as distinct cards with the current game and value mix, rather than assuming every addition is another copy.
+
 Preferred printings apply sitewide, except when searching for a specific printing or choosing a different printing for an archive. All printings remain available in the card inspector.
 
 Hearthstone cards use HearthstoneJSON's rendered printing images. When an image fails, the app looks up the same printing's English Blizzard-hosted image using the card ID and the public `WCIchigo/hsguru-data` image catalog. If neither image loads, the generated card placeholder is displayed.

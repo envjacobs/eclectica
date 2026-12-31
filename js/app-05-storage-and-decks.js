@@ -235,10 +235,9 @@ function computeSingleCardEntryPoints(card, format, archiveCardCount = getArchiv
     const recordValue = resolveCardRecordValue(card);
     const count = Math.max(1, Number(archiveCardCount) || 0);
     if (basePoints <= 0 || !recordValue) return 0;
-    const sizeFactor = 100 / count;
     let total = 0;
     for (let copyNumber = 1; copyNumber <= Math.max(0, Math.ceil(Number(card.quantity) || 0)); copyNumber++) {
-      total += Math.ceil(basePoints * copyNumber * (recordValue / 100) * sizeFactor);
+      total += Math.ceil(basePoints * copyNumber * recordValue / count);
     }
     return total;
   }
@@ -277,7 +276,21 @@ function scaleCardsToCount(cards, targetCount) {
       scaledCards[entry.index].card.quantity += 1;
     });
 
-  return scaledCards.filter(entry => entry.card.quantity > 0).map(entry => entry.card);
+  return scaledCards.flatMap(entry =>
+    expandProjectedCardCopies(cards[entry.index], entry.card.quantity)
+  );
+}
+
+function expandProjectedCardCopies(card, targetQuantity) {
+  const existingQuantity = Math.min(
+    targetQuantity,
+    Math.max(0, Math.ceil(Number(card.quantity) || 0))
+  );
+  const projected = existingQuantity > 0 ? [{ ...card, quantity: existingQuantity }] : [];
+  for (let i = existingQuantity; i < targetQuantity; i++) {
+    projected.push({ ...card, quantity: 1 });
+  }
+  return projected;
 }
 
 function getMainboardRecordCount(cards) {
@@ -324,10 +337,9 @@ function getOuroborosPointsProjections(deck, format) {
   let proportionalPoints = 'Records not configured';
   if (currentRecords !== null && currentRecords > 0) {
     const scaleFactor = Math.max(1, requiredRecords / currentRecords);
-    const proportionalMainboard = mainboardCards.map(card => ({
-      ...card,
-      quantity: Math.ceil(Math.max(0, Number(card.quantity) || 0) * scaleFactor)
-    }));
+    const proportionalMainboard = mainboardCards.flatMap(card =>
+      expandProjectedCardCopies(card, Math.ceil(Math.max(0, Number(card.quantity) || 0) * scaleFactor))
+    );
     proportionalPoints = `${getProjectedArchivePoints(deck, format, proportionalMainboard)} / ${requiredRecords}`;
   } else if (currentRecords === 0) {
     proportionalPoints = 'Cannot reach 25,200 Records';
