@@ -426,13 +426,13 @@ async function openCardInspector(card) {
           ? activeFmt.cardPointOverrides[card.id]
           : 0;
         pointInput.value = currentPts;
-        const canEditPoints = activeFmt.id !== 'ouroboros' || isAdministrator();
+        const canEditPoints = canAssignCardValues(activeFmt);
         pointInput.disabled = !canEditPoints;
         savePointBtn.disabled = !canEditPoints;
 
         savePointBtn.onclick = async () => {
-          if (activeFmt.id === 'ouroboros' && !isAdministrator()) {
-            showToast('Only administrators can edit Ouroboros.', 'error');
+          if (!canAssignCardValues(activeFmt)) {
+            showToast('Only administrators can assign card points in built-in formats.', 'error');
             return;
           }
           const val = Math.max(0, Number(pointInput.value) || 0);
@@ -1853,14 +1853,9 @@ function bindEvents() {
             ? imported.activeDeckId
             : state.decks[0]?.id;
           if (Array.isArray(imported.formats)) {
-            if (isAdministrator()) {
-              state.formats = imported.formats.map(normalizeFormat);
-            } else {
-              const currentCoreFormat = state.formats.find(format => format.id === 'ouroboros');
-              state.formats = imported.formats.filter(format => format.id !== 'ouroboros').map(normalizeFormat);
-              if (currentCoreFormat) state.formats.unshift(currentCoreFormat);
-            }
-            state.formats = withBuiltInFormats(state.formats);
+            state.formats = withBuiltInFormats(
+              mergeImportedFormats(state.formats, imported.formats.map(normalizeFormat))
+            );
             state.activeFormatId = imported.activeFormatId && state.formats.some(format => format.id === imported.activeFormatId)
               ? imported.activeFormatId
               : state.formats[0]?.id;

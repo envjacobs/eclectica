@@ -153,6 +153,32 @@ function isAdministrator() {
   return Boolean(state.currentUser?.email && ADMIN_EMAILS.has(state.currentUser.email.toLowerCase()));
 }
 
+const BUILT_IN_FORMAT_IDS = new Set(['ouroboros', 'kryptik-constructed']);
+// Card-specific fields that only administrators may change on built-in formats.
+const FORMAT_CARD_ASSIGNMENT_FIELDS = ['cardPointOverrides', 'cardPointEntries', 'manualBannedCards', 'customBannedCards'];
+
+function isUserCreatedFormat(format) {
+  return Boolean(format) && !format.isCoreProtected && !BUILT_IN_FORMAT_IDS.has(format.id);
+}
+
+function canAssignCardValues(format) {
+  return isAdministrator() || isUserCreatedFormat(format);
+}
+
+function mergeImportedFormats(currentFormats, importedFormats) {
+  if (isAdministrator()) return importedFormats;
+  const userFormats = importedFormats.filter(format => !BUILT_IN_FORMAT_IDS.has(format.id))
+    .map(format => ({ ...format, isCoreProtected: false }));
+  const builtIns = currentFormats.filter(format => BUILT_IN_FORMAT_IDS.has(format.id)).map(current => {
+    const imported = current.id !== 'ouroboros' && importedFormats.find(format => format.id === current.id);
+    if (!imported) return current;
+    const merged = { ...imported, isCoreProtected: true };
+    FORMAT_CARD_ASSIGNMENT_FIELDS.forEach(field => { merged[field] = current[field]; });
+    return merged;
+  });
+  return [...builtIns, ...userFormats];
+}
+
 async function publishSharedFormat(format) {
   if (format.id !== 'ouroboros') return;
   if (!isAdministrator() || !state.currentUser) {
@@ -2226,6 +2252,9 @@ Object.assign(window, {
   resolveCardRecordValue,
   resolveCardPointsValue,
   isAdministrator,
+  isUserCreatedFormat,
+  canAssignCardValues,
+  mergeImportedFormats,
   publishSharedFormat,
   publishOrientationMetronSettings,
   publishRecordPointConfig,

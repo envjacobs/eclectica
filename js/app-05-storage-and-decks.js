@@ -1001,6 +1001,8 @@ function renderFormatsStudio() {
     editorContainer.insertAdjacentHTML('afterbegin', '<div class="rounded-xl border border-amber-400/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">Ouroboros rules can only be edited by an administrator.</div>');
   }
 
+  if (!canAssignCardValues(fmt)) document.getElementById('fmtGamebreakersInput').disabled = true;
+
   renderFormatPointsList(fmt);
 
   const manualBans = Array.isArray(fmt.manualBannedCards) ? fmt.manualBannedCards : [];
@@ -1083,7 +1085,9 @@ function renderFormatsStudio() {
     fmt.eraStartYear = Number(document.getElementById('fmtEraStartInput').value) || 1993;
     fmt.eraEndYear = Number(document.getElementById('fmtEraEndInput').value) || 2030;
     fmt.firstPrintingsOnly = document.getElementById('fmtFirstPrintCheck').checked;
-    fmt.customBannedCards = document.getElementById('fmtGamebreakersInput').value.split(',').map(s => s.trim()).filter(Boolean);
+    if (canAssignCardValues(fmt)) {
+      fmt.customBannedCards = document.getElementById('fmtGamebreakersInput').value.split(',').map(s => s.trim()).filter(Boolean);
+    }
 
     if (fmt.id === 'ouroboros') {
       try {

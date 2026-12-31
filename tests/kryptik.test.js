@@ -80,6 +80,30 @@ test('Kryptik Constructed enforces deck, copy, sideboard, and game limits', () =
   assert.match(violations, /"Outsider" \[MTG\] is not allowed/);
 });
 
+test('only administrators can assign card values outside user-created formats', () => {
+  const app = loadApp();
+  const state = vm.runInContext('state', app);
+  const builtIns = app.withBuiltInFormats([]);
+  const [ouroboros, kryptik] = builtIns;
+  const own = { ...kryptik, id: 'fmt_1', isCoreProtected: false };
+  const forged = { ...kryptik, isCoreProtected: false, cardPointOverrides: { x: 9 }, customBannedCards: ['x'], minDeckSize: 70 };
+
+  assert.equal(app.canAssignCardValues(ouroboros), false);
+  assert.equal(app.canAssignCardValues(kryptik), false);
+  assert.equal(app.canAssignCardValues(forged), false);
+  assert.equal(app.canAssignCardValues(own), true);
+
+  const merged = app.mergeImportedFormats(builtIns, [forged, own]);
+  const restored = merged.find(format => format.id === 'kryptik-constructed');
+  assert.equal(Object.keys(restored.cardPointOverrides).length, 0);
+  assert.equal(restored.customBannedCards.length, 0);
+  assert.equal(restored.minDeckSize, 70);
+  assert.ok(merged.some(format => format.id === 'fmt_1'));
+
+  state.currentUser = { email: 'envjacobs@gmail.com' };
+  assert.equal(app.canAssignCardValues(kryptik), true);
+});
+
 test('signature-less soul colours are only compatible with themselves', () => {
   const app = loadApp();
   assert.equal(app.compareOrientationSets(['KRY::White'], 'KRY::White'), 'selfsameset');
