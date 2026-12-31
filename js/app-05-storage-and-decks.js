@@ -368,7 +368,7 @@ function getCardFormatViolations(card, format, deck = getActiveDeck()) {
     violations.push(`Digital-Exclusive Breach: "${card.name}" [${card.sourceGame}] is physical tabletop.`);
   }
 
-  const activeVer = getActiveVersion(card);
+  const activeVer = getActiveVersion(card, getPreferredVersionIdx(card, deck));
   const yr = format.firstPrintingsOnly ? (card.originalYear || 2000) : (activeVer.year || card.originalYear || 2000);
   if (format.eraStartYear && yr < Number(format.eraStartYear)) {
     violations.push(`Era Start Breach: "${card.name}" (${yr}) < ${format.eraStartYear}.`);
@@ -376,7 +376,7 @@ function getCardFormatViolations(card, format, deck = getActiveDeck()) {
   if (format.eraEndYear && yr > Number(format.eraEndYear)) {
     violations.push(`Era End Breach: "${card.name}" (${yr}) > ${format.eraEndYear}.`);
   }
-  if (format.firstPrintingsOnly && getPreferredVersionIdx(card) > 0) {
+  if (format.firstPrintingsOnly && getPreferredVersionIdx(card, deck) > 0) {
     violations.push(`First-Printing-Only Breach: "${card.name}" must use its 1st printed edition.`);
   }
 
@@ -1315,7 +1315,7 @@ function drawSampleOpeningHand(reset = true) {
   grid.innerHTML = state.sampleHandCards.map((c, idx) => {
     return `
       <div data-sample-hand-idx="${idx}" title="${escapeXml(c.name)} [${escapeXml(c.sourceGame)}]" class="relative tcg-aspect rounded-xl overflow-hidden bg-transparent border border-abyss-600 hover:border-sky-300 shadow-md cursor-pointer transition hover:scale-105">
-        ${renderCardVisualHtml(c)}
+        ${renderCardVisualHtml(c, '', getPreferredVersionIdx(c, deck))}
         ${renderGameBadge(c.sourceGame, 'absolute top-1 left-1 z-10 px-1.5 py-0.2 rounded text-[8px] font-mono font-extrabold')}
       </div>
     `;
@@ -1324,7 +1324,7 @@ function drawSampleOpeningHand(reset = true) {
   grid.querySelectorAll('[data-sample-hand-idx]').forEach(el => {
     el.addEventListener('click', () => {
       const card = state.sampleHandCards[Number(el.dataset.sampleHandIdx)];
-      if (card) openCardInspector(card);
+      if (card) openCardInspector(card, getActiveDeck());
     });
   });
 }
@@ -1457,7 +1457,7 @@ function buildSpoilerCardTile(card) {
   return `
     <div class="group relative rounded-2xl overflow-hidden bg-transparent border border-abyss-700 hover:border-starlight-300 card-foil-shadow select-none flex flex-col">
       <div class="relative tcg-aspect w-full bg-transparent cursor-pointer overflow-hidden" data-inspect-deck-id="${escapeXml(card.id)}" ${cardFormatViolations.length > 0 ? `title="Illegal in ${escapeXml(activeFmt.name)}: ${escapeXml(cardFormatViolationText)}"` : ''}>
-        ${renderCardVisualHtml(card)}
+        ${renderCardVisualHtml(card, '', getPreferredVersionIdx(card, activeDeck))}
         ${cardFormatViolations.length > 0
           ? `<div class="card-illegal-stripes" role="img" aria-label="Illegal in ${escapeXml(activeFmt.name)}: ${escapeXml(cardFormatViolationText)}"></div>`
           : ''}
@@ -1638,7 +1638,7 @@ function renderDeckWorkspace() {
           </thead>
           <tbody class="divide-y divide-abyss-800 text-xs">
             ${sortedCards.map(card => {
-              const ver = getActiveVersion(card);
+              const ver = getActiveVersion(card, getPreferredVersionIdx(card, deck));
               const tags = card.tags || [];
               return `
                 <tr class="hover:bg-abyss-850/90 transition">
@@ -1707,7 +1707,7 @@ function renderDeckWorkspace() {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       const card = getDeckZoneCards(getActiveDeck()).find(c => c.id === el.dataset.inspectDeckId);
-      if (card) openCardInspector(card);
+      if (card) openCardInspector(card, getActiveDeck());
     });
   });
   canvas.querySelectorAll('[data-del-tag-card]').forEach(btn => {
@@ -1743,6 +1743,8 @@ function syncAllViews() {
   renderDeckVault();
   renderFormatsStudio();
   renderBookmarksView();
+  if (state.searchResults.length && document.getElementById('searchResultsGrid')) renderSearchResults();
+  refreshHomeCollage();
 }
 
 function renderBookmarksView() {

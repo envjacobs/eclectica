@@ -302,7 +302,7 @@ function normalizeScryfallCard(raw) {
 }
 
 async function ensureOriginalSearchPrinting(card) {
-  if (card.sourceGame !== 'MTG' || card._searchExcludesEnglish || card._searchOriginalResolved) return;
+  if (card.sourceGame !== 'MTG' || card._searchPrintingSpecified || card._searchExcludesEnglish || card._searchOriginalResolved) return;
   if (card._searchOriginalPromise) return card._searchOriginalPromise;
   const query = card.oracleId ? `oracleid:${card.oracleId}` : `!"${card.name}"`;
   const url = `https://api.scryfall.com/cards/search?order=released&dir=asc&unique=prints&q=${encodeURIComponent(query)}`;
@@ -330,8 +330,11 @@ async function ensureOriginalSearchPrinting(card) {
       }];
       card.faces = normalizeScryfallFaces(original.card_faces) || card.faces;
       card.originalYear = printings?.released_at ? Number(printings.released_at.slice(0, 4)) : year;
-      card.selectedVersionIdx = 0;
-      card.searchVersionIdx = 0;
+      card.selectedVersionIdx = getPreferredVersionIdx(card);
+      const saved = state.preferredVersions[getCardPreferenceKey(card)];
+      if (typeof saved === 'string' && getVersionPreferenceKey(card.versions[card.selectedVersionIdx]) !== saved) {
+        await hydrateScryfallAllPrintings(card);
+      }
     } catch (error) {
       card.searchOriginalError = true;
       console.error(`Original Scryfall printing lookup failed for "${card.name}":`, error);
@@ -345,6 +348,9 @@ async function ensureOriginalSearchPrinting(card) {
 
 async function hydrateScryfallAllPrintings(card, onProgress) {
   if (card._printsHydrated) return;
+  const searchedVersionKey = card._searchPrintingSpecified
+    ? getVersionPreferenceKey(card.versions?.[card.searchVersionIdx || 0])
+    : '';
   let nextUrl = card.printsSearchUri || `https://api.scryfall.com/cards/search?order=released&dir=asc&q=!"${encodeURIComponent(card.name)}"&unique=prints`;
   if (card._searchLanguageConstraint) {
     const searchUrl = new URL(nextUrl);
@@ -370,11 +376,8 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
       ? allRawPrints
       : selectDefaultScryfallPrinting(allRawPrints) || allRawPrints;
     const preferenceKey = getCardPreferenceKey(card);
-    const activeDeck = getActiveDeck();
-    const hasSavedPreference = !card._searchExcludesEnglish && (
-      state.preferredVersions[preferenceKey] !== undefined ||
-      Boolean(activeDeck?.deckPreferredVersions && activeDeck.deckPreferredVersions[preferenceKey] !== undefined)
-    );
+    const hasSavedPreference = !card._searchPrintingSpecified && !card._searchExcludesEnglish &&
+      state.preferredVersions[preferenceKey] !== undefined;
 
     card.versions = allRawPrints.map((p, idx) => {
       const yr = p.released_at ? Number(p.released_at.slice(0, 4)) : 1993;
@@ -399,7 +402,10 @@ async function hydrateScryfallAllPrintings(card, onProgress) {
     });
 
     card.originalYear = allRawPrints.released_at ? Number(allRawPrints.released_at.slice(0, 4)) : card.versions.year;
-    card.selectedVersionIdx = hasSavedPreference
+    const searchedIdx = searchedVersionKey
+      ? card.versions.findIndex(version => getVersionPreferenceKey(version) === searchedVersionKey)
+      : -1;
+    card.selectedVersionIdx = searchedIdx >= 0 ? searchedIdx : hasSavedPreference
       ? getPreferredVersionIdx(card)
       : Math.max(0, card.versions.findIndex(version => version.isDefault));
     card.searchVersionIdx = card.selectedVersionIdx;

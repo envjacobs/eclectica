@@ -153,13 +153,43 @@ function getCardPreferenceKey(card) {
 
 function getPreferredVersionIdx(card, deckOverride = null) {
   if (!card) return 0;
-  const targetDeck = deckOverride || (typeof getActiveDeck === 'function' ? getActiveDeck() : null);
+  const targetDeck = deckOverride;
   const key = getCardPreferenceKey(card);
+  const saved = state.preferredVersions?.[key];
+  const storedKey = typeof saved === 'string' ? saved : getVersionPreferenceKey(saved);
+  let savedVersion = saved && typeof saved === 'object' ? saved : null;
+  if (!savedVersion && storedKey && !(card.versions || []).some(version => getVersionPreferenceKey(version) === storedKey)) {
+    const savedCards = [
+      ...state.decks.flatMap(deck => deck.cards || []),
+      ...state.bookmarkedCards,
+      ...state.customCardPool,
+      ...state.searchResults,
+      ...state.homeCollageCards
+    ];
+    savedVersion = savedCards
+      .filter(candidate => getCardPreferenceKey(candidate) === key)
+      .flatMap(candidate => candidate.versions || [])
+      .find(version => getVersionPreferenceKey(version) === storedKey);
+  }
+  if (savedVersion) {
+    if (!Array.isArray(card.versions)) card.versions = [];
+    if (!card.versions.some(version => getVersionPreferenceKey(version) === getVersionPreferenceKey(savedVersion))) {
+      card.versions.push({ ...savedVersion });
+    }
+  }
+  const deckVersion = targetDeck?.deckPreferredVersions?.[key];
+  if (deckVersion && typeof deckVersion === 'object') {
+    if (!Array.isArray(card.versions)) card.versions = [];
+    if (!card.versions.some(version => getVersionPreferenceKey(version) === getVersionPreferenceKey(deckVersion))) {
+      card.versions.push({ ...deckVersion });
+    }
+  }
   const versions = Array.isArray(card.versions) ? card.versions : [];
   const maxIdx = Math.max(0, versions.length - 1);
   const resolveIndex = stored => {
-    if (typeof stored === 'string') {
-      const found = versions.findIndex(version => getVersionPreferenceKey(version) === stored);
+    if (typeof stored === 'string' || (stored && typeof stored === 'object')) {
+      const preferenceKey = typeof stored === 'string' ? stored : getVersionPreferenceKey(stored);
+      const found = versions.findIndex(version => getVersionPreferenceKey(version) === preferenceKey);
       return found >= 0 ? found : 0;
     }
     return Math.min(maxIdx, Math.max(0, Number(stored) || 0));
@@ -169,7 +199,6 @@ function getPreferredVersionIdx(card, deckOverride = null) {
     return resolveIndex(targetDeck.deckPreferredVersions[key]);
   }
 
-  const saved = state.preferredVersions?.[key];
   if (saved !== undefined && saved !== null) {
     return resolveIndex(saved);
   }
@@ -257,9 +286,11 @@ function setDeckSpecificPreferredVersion(card, versionIdx) {
   if (!deck) return;
   const idx = Math.max(0, Number(versionIdx) || 0);
   const key = getCardPreferenceKey(card);
-  const preferenceKey = getVersionPreferenceKey(card.versions?.[idx] || {});
+  const version = card.versions?.[idx];
+  if (!version) return;
+  const preferenceKey = getVersionPreferenceKey(version);
   if (!deck.deckPreferredVersions) deck.deckPreferredVersions = {};
-  deck.deckPreferredVersions[key] = preferenceKey;
+  deck.deckPreferredVersions[key] = { ...version };
 
   (deck.cards || []).forEach(dc => {
     if (getCardPreferenceKey(dc) === key) {
@@ -290,8 +321,10 @@ function setPreferredVersionForCard(card, versionIdx) {
   const idx = Math.max(0, Number(versionIdx) || 0);
   card.selectedVersionIdx = idx;
   const key = getCardPreferenceKey(card);
-  state.preferredVersions[key] = getVersionPreferenceKey(card.versions?.[idx] || {});
-  const preferenceKey = state.preferredVersions[key];
+  const version = card.versions?.[idx];
+  if (!version) return;
+  state.preferredVersions[key] = { ...version };
+  const preferenceKey = getVersionPreferenceKey(version);
 
   state.decks.forEach(deck => {
     const hasDeckOverride = deck.deckPreferredVersions && deck.deckPreferredVersions[key] !== undefined;
@@ -306,7 +339,9 @@ function setPreferredVersionForCard(card, versionIdx) {
   });
   state.searchResults.forEach(sc => {
     if (getCardPreferenceKey(sc) === key) {
-      sc.selectedVersionIdx = idx;
+      ensurePreferredVersionAvailable(sc, card, preferenceKey);
+      sc.selectedVersionIdx = getPreferredVersionIdx(sc);
+      if (!sc._searchPrintingSpecified) delete sc.searchVersionIdx;
     }
   });
 
@@ -329,7 +364,10 @@ function toggleCardBookmark(card) {
     renderBookmarksView();
     return false;
   } else {
-    state.bookmarkedCards.unshift(JSON.parse(JSON.stringify(card)));
+    const bookmark = JSON.parse(JSON.stringify(card));
+    delete bookmark.searchVersionIdx;
+    delete bookmark._searchPrintingSpecified;
+    state.bookmarkedCards.unshift(bookmark);
     saveAllStateToStorage();
     renderBookmarksView();
     return true;
@@ -497,7 +535,18 @@ function fitCardImageToAlpha(img) {
   }
   try {
     if (new URL(src, window.location.href).hostname === 'art.hearthstonejson.com') {
-      img.classList.add('object-contain');
+      img._alphaFitBounds = {
+        x: img.naturalWidth * 0.025,
+        y: img.naturalHeight * 0.035,
+        width: img.naturalWidth * 0.95,
+        height: img.naturalHeight * 0.885
+      };
+      img.dataset.alphaFit = 'true';
+      applyAlphaFitBounds(img);
+      if (img.parentElement && alphaFitResizeObserver && !observedAlphaFitHosts.has(img.parentElement)) {
+        alphaFitResizeObserver.observe(img.parentElement);
+        observedAlphaFitHosts.add(img.parentElement);
+      }
       return;
     }
   } catch (e) {
@@ -601,6 +650,9 @@ async function handleCardImageError(img) {
       img.title = `Selected image unavailable; showing ${next.label}`;
     }
     console.warn('Card image unavailable; trying another image:', failedUrl, next.url);
+    img.style.cssText = '';
+    img._alphaFitBounds = null;
+    img.dataset.alphaFitPending = '';
     img.src = next.url;
     return;
   }
@@ -815,13 +867,9 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
   }
   const fallbackSvgEncoded = encodeURIComponent(buildGeneratedCardSvg(faceCard, ver)).replace(/'/g, '%27');
   const hearthstoneRender = /^https:\/\/art\.hearthstonejson\.com\/v1\/render\/latest\/enUS\/512x\/[a-z0-9_]+\.png$/i;
-  const alternativeImages = card.sourceGame === 'HS' && hearthstoneRender.test(imgUrl)
-    ? (Array.isArray(card.versions) ? card.versions : [])
-      .filter(version => version && version.imageUrl !== imgUrl && hearthstoneRender.test(version.imageUrl || ''))
-      .map(version => ({ url: version.imageUrl, label: version.label || version.setInfo || 'Hearthstone', alternate: true }))
-    : [];
+  const alternativeImages = [];
   const hearthstonePrintings = hearthstoneRender.test(imgUrl) && card.sourceGame === 'HS'
-    ? [{ url: imgUrl, label: ver.label, alternate: false }, ...alternativeImages].map(printing => ({
+    ? [{ url: imgUrl, label: ver.label, alternate: false }].map(printing => ({
         id: printing.url.slice(printing.url.lastIndexOf('/') + 1, -4),
         label: printing.label || 'Hearthstone',
         alternate: printing.alternate

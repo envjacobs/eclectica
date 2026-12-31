@@ -27,6 +27,12 @@ function loadApp() {
   return context;
 }
 
+function loadSearch(app) {
+  for (const file of ['app-03-homepage-and-pages.js', 'app-04-search-and-datasets.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', file), 'utf8'), app, { filename: file });
+  }
+}
+
 const versions = [
   { label: 'Original', imageUrl: 'https://example.test/original.png' },
   { label: 'Second', imageUrl: 'https://example.test/second.png' },
@@ -55,7 +61,7 @@ test('adding a missing preferred printing keeps versions as card objects', () =>
   assert.equal(app.getActiveVersion(target, 1).imageUrl, versions[1].imageUrl);
 });
 
-test('failed Hearthstone renders try labeled alternative printings before a placeholder', async () => {
+test('failed Hearthstone renders do not substitute a different printing', async () => {
   const app = loadApp();
   const url = id => `https://art.hearthstonejson.com/v1/render/latest/enUS/512x/${id}.png`;
   const card = {
@@ -63,7 +69,8 @@ test('failed Hearthstone renders try labeled alternative printings before a plac
     versions: [{ label: 'Original', imageUrl: url('EX1_001') }, { label: 'Core', imageUrl: url('CORE_EX1_001') }]
   };
   const html = app.renderCardVisualHtml(card);
-  assert.match(html, /data-alternative-images=".*CORE_EX1_001\.png/);
+  assert.match(html, /data-alternative-images="\[\]"/);
+  assert.doesNotMatch(html, /CORE_EX1_001/);
   assert.match(html, /onerror="window\.handleCardImageError\(this\);"/);
   const customHtml = app.renderCardVisualHtml({ ...card, versions: [{ label: 'Custom', imageUrl: 'https://example.test/custom.png' }, ...card.versions] });
   assert.match(customHtml, /data-alternative-images="\[\]"/);
@@ -75,21 +82,102 @@ test('failed Hearthstone renders try labeled alternative printings before a plac
     querySelector: () => notice || null,
     appendChild: element => { notice = element; }
   };
-  app.document = { createElement: () => ({ dataset: {}, remove: () => { notice = null; } }) };
+  app.document = { createElement: () => ({ dataset: {}, setAttribute: () => {} }) };
   app.console = { warn: () => {} };
   const img = {
     src: url('EX1_001'), parentElement: parent,
-    dataset: { alternativeImages: JSON.stringify([{ url: url('CORE_EX1_001'), label: 'Core', alternate: true }]), fallbackImage: 'data:image/svg+xml,test' },
+    dataset: { imageGame: 'HS', alternativeImages: '[]', fallbackImage: 'data:image/svg+xml,test' },
     classList: { remove: () => {} }, style: {}
   };
   await app.handleCardImageError(img);
-  assert.equal(img.src, url('CORE_EX1_001'));
-  assert.equal(notice.textContent, 'Alternative printing: Core');
-  assert.match(img.title, /Selected image unavailable/);
-  await app.handleCardImageError(img);
   assert.equal(img.src, 'data:image/svg+xml,test');
-  assert.equal(notice, null);
+  assert.equal(notice.textContent, 'Image unavailable');
   assert.equal(img.onerror, null);
+});
+
+test('preferred printing is available on newly loaded cards without leaking archive overrides', () => {
+  const app = loadApp();
+  vm.runInContext('saveAllStateToStorage = () => {};', app);
+  const card = { name: 'Test', sourceGame: 'HS', versions: [...versions] };
+  const key = app.getCardPreferenceKey(card);
+  app.state.decks = [{ cards: [{ ...card, versions: [...versions] }], deckPreferredVersions: { [key]: app.getVersionPreferenceKey(versions[0]) } }];
+  app.setPreferredVersionForCard(card, 2);
+  const freshlyLoaded = { name: 'Test', sourceGame: 'HS', versions: [versions[0]] };
+  assert.equal(app.getActiveVersion(freshlyLoaded).imageUrl, versions[2].imageUrl);
+  assert.equal(app.getActiveVersion(freshlyLoaded, app.getPreferredVersionIdx(freshlyLoaded, app.state.decks[0])).imageUrl, versions[0].imageUrl);
+  assert.equal(app.state.decks[0].cards[0].selectedVersionIdx, undefined);
+  assert.equal(app.state.preferredVersions[key].imageUrl, versions[2].imageUrl);
+});
+
+test('legacy printing keys recover a saved printing from an archive', () => {
+  const app = loadApp();
+  const card = { name: 'Test', sourceGame: 'HS', versions: [versions[0]] };
+  const key = app.getCardPreferenceKey(card);
+  app.state.preferredVersions[key] = app.getVersionPreferenceKey(versions[2]);
+  app.state.decks = [{ cards: [{ ...card, versions: [versions[0], versions[2]] }] }];
+  assert.equal(app.getActiveVersion(card).imageUrl, versions[2].imageUrl);
+});
+
+test('archive-specific printing survives when the loaded card lacks that version', () => {
+  const app = loadApp();
+  vm.runInContext('saveAllStateToStorage = () => {}; getActiveDeck = () => state.decks[0];', app);
+  const card = { name: 'Test', sourceGame: 'HS', versions: [...versions] };
+  app.state.decks = [{ cards: [] }];
+  app.setDeckSpecificPreferredVersion(card, 2);
+  const fresh = { name: 'Test', sourceGame: 'HS', versions: [versions[0]] };
+  assert.equal(app.getActiveVersion(fresh, app.getPreferredVersionIdx(fresh, app.state.decks[0])).imageUrl, versions[2].imageUrl);
+  assert.equal(app.getActiveVersion({ ...card, versions: [...versions] }).imageUrl, versions[0].imageUrl);
+});
+
+test('ordinary searches use the global printing while set searches show the requested printing', async () => {
+  const app = loadApp();
+  loadSearch(app);
+  const card = {
+    id: 'hs_test', name: 'Test', sourceGame: 'HS',
+    versions: [
+      { label: 'Original', setInfo: 'Legacy', imageUrl: 'https://example.test/legacy.png' },
+      { label: 'Core', setInfo: 'Core', imageUrl: 'https://example.test/core.png' }
+    ]
+  };
+  app.testPool = [card];
+  vm.runInContext('getCleanHearthstonePool = async () => testPool;', app);
+  app.state.preferredVersions[app.getCardPreferenceKey(card)] = card.versions[1];
+  const [normal] = await app.querySingleGameSource('HS', app.parseUnifiedSearchQuery('Test'), 'Test');
+  assert.equal(app.getActiveVersion(normal).imageUrl, card.versions[1].imageUrl);
+  assert.equal(normal.searchVersionIdx, undefined);
+  const [specific] = await app.querySingleGameSource('HS', app.parseUnifiedSearchQuery('Test set:legacy'), 'Test set:legacy');
+  assert.equal(specific.versions[specific.searchVersionIdx].imageUrl, card.versions[0].imageUrl);
+});
+
+test('MTG original lookup retains a saved printing instead of resetting search results', async () => {
+  const app = loadApp();
+  loadSearch(app);
+  const card = { name: 'Test', sourceGame: 'MTG', oracleId: 'oracle', versions: [versions[0]] };
+  app.state.preferredVersions[app.getCardPreferenceKey(card)] = versions[2];
+  app.testScryfallResponse = { data: [{
+    id: 'original', name: 'Test', set: 'aaa', set_name: 'Original', collector_number: '1',
+    released_at: '1993-01-01', image_uris: { normal: versions[0].imageUrl }
+  }] };
+  vm.runInContext('fetchScryfallJson = async () => testScryfallResponse;', app);
+  await app.ensureOriginalSearchPrinting(card);
+  assert.equal(app.getActiveVersion(card).imageUrl, versions[2].imageUrl);
+  assert.equal(card.searchVersionIdx, undefined);
+});
+
+test('Hearthstone rendered images fill more of the card tile', () => {
+  const app = loadApp();
+  app.URL = URL;
+  app.location = { href: 'https://example.test/' };
+  const img = {
+    src: 'https://art.hearthstonejson.com/v1/render/latest/enUS/512x/CS2_029.png',
+    naturalWidth: 512, naturalHeight: 776, dataset: {}, style: {},
+    parentElement: { clientWidth: 300, clientHeight: 420 },
+    classList: { contains: () => false, remove: () => {} }
+  };
+  app.fitCardImageToAlpha(img);
+  assert.ok(parseFloat(img.style.height) > 470);
+  assert.ok(parseFloat(img.style.top) < 0);
+  assert.equal(img.dataset.alphaFit, 'true');
 });
 
 test('failed saved Hearthstone images use the matching official printing first', async () => {

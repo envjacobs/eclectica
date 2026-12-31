@@ -53,7 +53,7 @@ function renderInspectorAccessibilityDetails(card, activeDeck, activeFmt) {
   `;
 }
 
-async function openCardInspector(card) {
+async function openCardInspector(card, deckContext = null) {
   if (!card) return;
   applyCustomVersionsToCard(card);
   const modal = document.getElementById('cardInspectorModal');
@@ -65,9 +65,13 @@ async function openCardInspector(card) {
   modal.classList.add('flex');
 
   const renderModalContents = () => {
-    const ver = getActiveVersion(card);
+    const activeIdx = deckContext
+      ? getPreferredVersionIdx(card, deckContext)
+      : card._searchPrintingSpecified && Number.isInteger(card.searchVersionIdx)
+        ? card.searchVersionIdx
+        : getPreferredVersionIdx(card);
+    const ver = getActiveVersion(card, activeIdx);
     const versions = card.versions || [ver];
-    const activeIdx = getPreferredVersionIdx(card);
     const activeFaces = ver.faces?.length ? ver.faces : card.faces;
     const faces = Array.isArray(activeFaces) && activeFaces.length ? activeFaces : null;
     const selectedFace = faces?.[Math.min(selectedFaceIdx, faces.length - 1)];
@@ -106,7 +110,7 @@ async function openCardInspector(card) {
     const imgContainer = document.getElementById('inspectorImageContainer');
     if (imgContainer) {
       imgContainer.innerHTML = `
-        <div class="tcg-aspect w-full">${renderCardVisualHtml(card, '', null, selectedFaceIdx)}</div>
+        <div class="tcg-aspect w-full">${renderCardVisualHtml(card, '', activeIdx, selectedFaceIdx)}</div>
       `;
     }
     const faceControls = document.getElementById('inspectorCardFaceControls');

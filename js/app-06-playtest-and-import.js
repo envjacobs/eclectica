@@ -123,7 +123,7 @@ function renderPlaytestBoard() {
       boardGrid.innerHTML = pt.battlefield.map((c, idx) => `
         <div>
           <div title="Click to Tap / Untap">
-            ${renderCardVisualHtml(c)}
+            ${renderCardVisualHtml(c, '', getPreferredVersionIdx(c, activeDeck))}
             ${c.counters !== 0 ? `<span>${c.counters > 0 ? '+' : ''}${c.counters}</span>` : ''}
           </div>
           <div>
@@ -154,7 +154,7 @@ function renderPlaytestBoard() {
         return `
           <div>
             <div title="${playStatus.playable ? 'Click to Play onto Battlefield' : escapeXml(playStatus.reasons.join(' ') || 'Requirements unmet at this time (click to goldfish anyway)')}">
-              ${renderCardVisualHtml(c)}
+              ${renderCardVisualHtml(c, '', getPreferredVersionIdx(c, activeDeck))}
               ${statusBadge}
               <div>
                 

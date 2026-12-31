@@ -1081,13 +1081,24 @@ async function querySingleGameSource(gameId, clauses, rawSearchString, exactFuzz
   }
 
   // Hard invariant: every card returned from querySingleGameSource(gameId) MUST carry sourceGame === gameId
-  return rawResults.map(c => ({
-    ...c,
-    sourceGame: gameId,
-    searchVersionIdx: 0,
-    _searchExcludesEnglish: gameId === 'MTG' && searchQueryExcludesEnglish(rawSearchString),
-    _searchLanguageConstraint: gameId === 'MTG' ? getScryfallLanguageConstraint(rawSearchString) : ''
-  }));
+  const setClause = clauses.find(c => c.op === 'FILTER' && !c.negated && ['s', 'e', 'set'].includes(c.field));
+  const printingSpecified = Boolean(setClause || (gameId === 'MTG' && /(?:^|\s)-?(?:lang|edition|cn|number|id|art|frame):/i.test(rawSearchString)));
+  return rawResults.map(c => {
+    const card = {
+      ...c,
+      sourceGame: gameId,
+      _searchPrintingSpecified: printingSpecified,
+      _searchExcludesEnglish: gameId === 'MTG' && searchQueryExcludesEnglish(rawSearchString),
+      _searchLanguageConstraint: gameId === 'MTG' ? getScryfallLanguageConstraint(rawSearchString) : ''
+    };
+    if (printingSpecified) {
+      const matchingIndex = setClause && gameId !== 'MTG'
+        ? (card.versions || []).findIndex(version => (version.setInfo || '').toLowerCase().includes(setClause.val))
+        : 0;
+      card.searchVersionIdx = Math.max(0, matchingIndex);
+    }
+    return card;
+  });
 }
 
 async function executeMultiverseSearch() {
@@ -1174,7 +1185,7 @@ async function executeMultiverseSearch() {
     await Promise.all(initialPageCards.map(ensureOriginalSearchPrinting));
   }
 
-  state.searchResults = merged.map(card => ({ ...card, searchVersionIdx: 0 }));
+  state.searchResults = merged;
   state.searchVisibleCount = 30;
 
   if (merged.length === 0) {
@@ -1217,7 +1228,9 @@ function renderSearchResults() {
   grid.innerHTML = visibleCards.map((card, index) => {
     applyCustomVersionsToCard(card);
     const versions = card.versions || [{ label: '1st: Original Printing' }];
-    const activeIdx = Math.min(card.versions.length - 1, Math.max(0, Number(card.searchVersionIdx) || 0));
+    const activeIdx = Number.isInteger(card.searchVersionIdx)
+      ? Math.min(versions.length - 1, Math.max(0, card.searchVersionIdx))
+      : getPreferredVersionIdx(card);
     const bookmarked = isCardBookmarked(card);
 
     return `
@@ -1239,9 +1252,7 @@ function renderSearchResults() {
         </div>
 
         <div class="px-2 pt-1.5 bg-abyss-900">
-          <select data-search-version-idx="${index}" title="Select Preferred Printing Version" class="w-full rounded px-1.5 py-0.5 text-[10px] font-mono border border-abyss-700 cursor-pointer truncate">
-            ${versions.map((v, vIdx) => `<option value="${vIdx}" ${vIdx === activeIdx ? 'selected' : ''}>${escapeXml(v.label)}</option>`).join('')}
-          </select>
+          <div class="w-full truncate text-[10px] font-mono">${escapeXml(versions[activeIdx]?.label || '')}</div>
           ${card.searchOriginalError ? '<p class="text-[9px] text-amber-300 mt-1">Original printing unavailable; showing the database result.</p>' : ''}
         </div>
 
@@ -1264,18 +1275,6 @@ function renderSearchResults() {
         renderSearchResults();
         showToast(added ? `Bookmarked ${card.name}` : `Removed bookmark for ${card.name}`, 'gold');
       }
-    });
-  });
-
-  grid.querySelectorAll('[data-search-version-idx]').forEach(sel => {
-    sel.addEventListener('change', (e) => {
-      e.stopPropagation();
-      const idx = Number(sel.dataset.searchVersionIdx);
-      state.searchResults[idx].searchVersionIdx = Number(sel.value);
-      setPreferredVersionForCard(state.searchResults[idx], Number(sel.value));
-      renderSearchResults();
-      syncAllViews();
-      showToast('Saved preferred printing version', 'gold');
     });
   });
 
@@ -1344,6 +1343,18 @@ function renderCyclicalCardFan(cards, widthPercent) {
       </div>
     `;
   }).join('');
+}
+
+function refreshHomeCollage() {
+  const grid = document.getElementById('homeCollageGrid');
+  if (!grid || !state.homeCollageCards.length) return;
+  grid.innerHTML = renderCyclicalCardFan(state.homeCollageCards, 19);
+  grid.querySelectorAll('[data-collage-idx]').forEach(el => {
+    el.addEventListener('click', () => {
+      const card = state.homeCollageCards[Number(el.dataset.collageIdx)];
+      if (card) openCardInspector(card);
+    });
+  });
 }
 
 function renderDeckSlotFan(exemplarCard, sampleCards, deck) {
@@ -1439,14 +1450,7 @@ async function drawLiveRandomCollage() {
     const shuffled = shuffleArray([...onePerGame, ...pickRandomItems(remainingCards, additionalCount)])
       .slice(0, HOME_FAN_CARD_COUNT);
     state.homeCollageCards = shuffled;
-    grid.innerHTML = renderCyclicalCardFan(shuffled, 19);
-
-    grid.querySelectorAll('[data-collage-idx]').forEach(el => {
-      el.addEventListener('click', () => {
-        const card = state.homeCollageCards[Number(el.dataset.collageIdx)];
-        if (card) openCardInspector(card);
-      });
-    });
+    refreshHomeCollage();
     if (statsText) {
       const uniqueGames = new Set(shuffled.map(card => card.sourceGame)).size;
       statsText.textContent = `${shuffled.length} cards in fan from ${uniqueGames} supported universes`;
@@ -1522,6 +1526,7 @@ Object.assign(window, {
   pickRandomItems,
   shuffleArray,
   renderCyclicalCardFan,
+  refreshHomeCollage,
   renderDeckSlotFan,
   activeCollageRun,
   drawLiveRandomCollage
