@@ -441,6 +441,90 @@ async function getCompletePokemonPool(nameFilter = '') {
   return [];
 }
 
+// Same-named Pokémon cards are one card; every set release is a selectable printing that keeps its own stats and text.
+function getPokemonCardId(name) {
+  return `pkm_name_${encodeURIComponent(String(name || '').trim().toLowerCase()).replace(/'/g, '%27')}`;
+}
+
+function groupPokemonPrintings(printings) {
+  const releaseDate = card => card.versions?.[0]?.setInfo?.match(/\((\d{4}\/\d{2}\/\d{2})\)/)?.[1] || String(card.originalYear || '');
+  const grouped = new Map();
+  [...printings].sort((a, b) => releaseDate(a).localeCompare(releaseDate(b))).forEach(printing => {
+    const id = getPokemonCardId(printing.name);
+    if (!grouped.has(id)) grouped.set(id, []);
+    grouped.get(id).push(printing);
+  });
+
+  const aliasToCanonical = new Map();
+  const cards = Array.from(grouped, ([id, group]) => {
+    const versions = group.map((printing, idx) => {
+      aliasToCanonical.set(printing.id, id);
+      const version = printing.versions[0];
+      return {
+        ...version,
+        id: getVersionPreferenceKey(version),
+        label: version.label.replace(/^1st: /, idx === 0 ? '1st: ' : `#${idx + 1}: `),
+        faces: [{
+          id: 'front',
+          label: 'Front',
+          name: printing.name,
+          imageUrl: version.imageUrl,
+          typeLine: printing.typeLine,
+          statsText: printing.statsText,
+          rulesText: printing.rulesText
+        }]
+      };
+    });
+    return { ...group[0], id, versions, selectedVersionIdx: 0 };
+  });
+
+  migratePokemonCards(aliasToCanonical, new Map(cards.map(card => [card.id, card])));
+  cards.forEach(card => { card.selectedVersionIdx = getPreferredVersionIdx(card); });
+  return cards;
+}
+
+// Moves decks, points and printing choices saved against a single printing onto the merged card.
+function migratePokemonCards(aliasToCanonical, cardsById) {
+  const keyFor = card => getCardPreferenceKey({ sourceGame: 'PKM', name: card.name });
+  let changed = false;
+  aliasToCanonical.forEach((canonicalId, oldId) => {
+    const oldKey = `PKM::${oldId}`;
+    const newKey = keyFor(cardsById.get(canonicalId));
+    [state.preferredVersions, state.customCardVersions, ...state.decks.map(deck => deck.deckPreferredVersions)]
+      .forEach(store => {
+        if (!store || store[oldKey] === undefined) return;
+        if (store[newKey] === undefined) store[newKey] = store[oldKey];
+        delete store[oldKey];
+        changed = true;
+      });
+  });
+
+  // Saved copies may hold printings that are absent from this pool.
+  [...state.decks.flatMap(deck => deck.cards || []), ...state.bookmarkedCards].forEach(entry => {
+    const card = cardsById.get(aliasToCanonical.get(entry.id));
+    if (!card) return;
+    (entry.versions || []).forEach(version => {
+      const id = getVersionPreferenceKey(version);
+      if (!card.versions.some(existing => getVersionPreferenceKey(existing) === id)) card.versions.push({ ...version, id });
+    });
+  });
+
+  migrateSwuCardIds(aliasToCanonical, cardsById);
+  if (changed) saveAllStateToStorage();
+}
+
+function queryPokemonPrintings(printings, clauses) {
+  const matches = printings.filter(card => cardMatchesUnifiedSyntax(card, clauses));
+  const matchedVersions = new Set(matches.map(card => getVersionPreferenceKey(card.versions[0])));
+  const names = new Set(matches.map(card => getPokemonCardId(card.name)));
+  return groupPokemonPrintings(printings.filter(card => names.has(getPokemonCardId(card.name)))).map(card => {
+    if (!matchedVersions.has(getVersionPreferenceKey(card.versions[card.selectedVersionIdx]))) {
+      card._matchedVersionIdx = card.versions.findIndex(version => matchedVersions.has(getVersionPreferenceKey(version)));
+    }
+    return card;
+  });
+}
+
 function extractSwuCards(payload) {
   const candidates = [
     Array.isArray(payload) ? payload : null,
@@ -686,7 +770,8 @@ function mergeSwuPrintingVersion(versions, incomingVersion) {
   const variantGroup = incomingVersion.variantGroup || 'standard';
   const existingIndex = versions.findIndex(version =>
     version.setCode === incomingVersion.setCode &&
-    (version.variantGroup || 'standard') === variantGroup
+    (version.variantGroup || 'standard') === variantGroup &&
+    Boolean(version.isHyperspace) === Boolean(incomingVersion.isHyperspace)
   );
   if (existingIndex < 0) {
     versions.push(incomingVersion);
@@ -700,7 +785,7 @@ function mergeSwuPrintingVersion(versions, incomingVersion) {
 // SWU catalog from the browser-accessible feed, with SWU-DB as a fallback.
 async function getCompleteSwuPool() {
   if (state.apiCaches.swu && state.apiCaches.swu.length > 0) return state.apiCaches.swu;
-  const fromIdb = await idbGetDataset('norm_swu_live_v17');
+  const fromIdb = await idbGetDataset('norm_swu_live_v18');
   if (Array.isArray(fromIdb) && fromIdb.length > 0) {
     state.apiCaches.swu = fromIdb;
     return fromIdb;
@@ -760,7 +845,7 @@ async function getCompleteSwuPool() {
   const cardsById = new Map(finalSwu.map(card => [card.id, card]));
   migrateSwuCardIds(aliasToCanonical, cardsById);
   state.apiCaches.swu = finalSwu;
-  idbSetDataset('norm_swu_live_v17', finalSwu);
+  idbSetDataset('norm_swu_live_v18', finalSwu);
   return finalSwu;
 }
 
@@ -1037,10 +1122,7 @@ async function querySingleGameSource(gameId, clauses, rawSearchString, exactFuzz
         }
       } else if (gameId === 'PKM') {
         const pool = await getCompletePokemonPool(nameToken);
-        if (pool.length > 0) {
-          const matches = pool.filter(c => cardMatchesUnifiedSyntax(c, clauses));
-          if (matches.length > 0 || !nameToken) rawResults = matches;
-        }
+        if (pool.length > 0) rawResults = queryPokemonPrintings(pool, clauses);
         if (rawResults.length === 0 && nameToken) {
           const qParam = exactFuzzy
             ? `q=name:"${encodeURIComponent(nameToken.replace(/"/g, ''))}"`
@@ -1048,7 +1130,7 @@ async function querySingleGameSource(gameId, clauses, rawSearchString, exactFuzz
           const res = await fetch(`https://api.pokemontcg.io/v2/cards?${qParam}&orderBy=set.releaseDate&pageSize=120`);
           if (res.ok) {
             const data = await readUtf8ResponseJson(res);
-            rawResults = (Array.isArray(data.data) ? data.data : []).map(normalizePokemonCard).filter(c => cardMatchesUnifiedSyntax(c, clauses));
+            rawResults = queryPokemonPrintings((Array.isArray(data.data) ? data.data : []).map(normalizePokemonCard), clauses);
           }
         }
       } else if (gameId === 'HS') {
@@ -1096,6 +1178,11 @@ async function querySingleGameSource(gameId, clauses, rawSearchString, exactFuzz
         ? (card.versions || []).findIndex(version => (version.setInfo || '').toLowerCase().includes(setClause.val))
         : 0;
       card.searchVersionIdx = Math.max(0, matchingIndex);
+    }
+    if (c._matchedVersionIdx >= 0) {
+      card._searchPrintingSpecified = true;
+      card.searchVersionIdx = c._matchedVersionIdx;
+      delete card._matchedVersionIdx;
     }
     return card;
   });
@@ -1411,7 +1498,7 @@ async function drawLiveRandomCollage() {
       }
     })),
     { source: 'YGO', load: async () => pickRandomItems(await fetchCachedJson('ygo', 'https://db.ygoprodeck.com/api/v7/cardinfo.php'), 2).map(normalizeYugiohCard) },
-    { source: 'PKM', load: async () => pickRandomItems(await getCompletePokemonPool(), 2) },
+    { source: 'PKM', load: async () => pickRandomItems(groupPokemonPrintings(await getCompletePokemonPool()), 2) },
     { source: 'HS', load: async () => pickRandomItems(await getCleanHearthstonePool(), 2) },
     { source: 'SWU', load: async () => pickRandomItems(await getCompleteSwuPool(), 2) },
     { source: 'CHAOTIC', load: async () => pickRandomItems(await getCompleteChaoticPool(), 2) },

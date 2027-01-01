@@ -13,7 +13,9 @@ The deckslot selector chooses the active deck, and the Board selector in the dec
 
 Ouroboros point projections recalculate costs at the projected Archive size. They retain existing copies and model added cards as distinct cards with the current game and value mix, rather than assuming every addition is another copy.
 
-Preferred printings apply sitewide, except when searching for a specific printing or choosing a different printing for an archive. All printings remain available in the card inspector.
+Preferred printings apply sitewide, except when searching for a specific printing or choosing a different printing for an archive. All printings remain available in the card inspector. Same-named Pokémon cards are one card with each set release as a printing (with that printing's own stats and text). Star Wars: Unlimited cards are matched by name and subtitle, and Hyperspace art is a selectable printing.
+
+The Export window can also download a names-only `.txt` (optionally grouped by source game), a full `.txt` that re-imports into ECG with quantities, sets and chosen printings, and a visual spoiler (use "Save as PDF" in the print dialog). Names-only files omit quantities and the Maybeboard. Orientation palettes can be copied and pasted between the Deckbuilder and the Orientation Palette Tester.
 
 Hearthstone cards use HearthstoneJSON's rendered printing images. When an image fails, the app looks up the same printing's English Blizzard-hosted image using the card ID and the public `WCIchigo/hsguru-data` image catalog. If neither image loads, the generated card placeholder is displayed.
 

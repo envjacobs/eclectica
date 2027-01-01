@@ -101,7 +101,9 @@ async function openCardInspector(card, deckContext = null) {
     setText('inspectorStats', selectedFace?.statsText || card.statsText || '—');
     setText('inspectorTypeLine', selectedFace?.typeLine || card.typeLine || '—');
     setText('inspectorSetInfo', ver.setInfo || '');
-    setText('inspectorOracleText', selectedFace?.rulesText || card.rulesText || 'No rules text.');
+    setText('inspectorOracleText', card.sourceGame === 'WARPFORGE'
+      ? getWarpforgeRulesText(card)
+      : selectedFace?.rulesText || card.rulesText || 'No rules text.');
 
     const activeDeckObj = getActiveDeck();
     const activeFmt = getActiveFormat();
@@ -810,7 +812,11 @@ function renderOrientationCombinationTester() {
           <h4 class="font-bold text-sm text-starlight-100">Choose a palette (${selectedSet.size} selected)</h4>
           <p class="text-xs text-slate-300">Select orientations from any game. Results use the shared N/D/O morphology model, not format-specific legality.</p>
         </div>
-        <button id="testerClearSelectionBtn" type="button" class="px-2.5 py-1 rounded-lg border border-abyss-600 text-xs text-slate-200 hover:bg-abyss-800">Clear selection</button>
+        <div class="flex items-center gap-1.5">
+          <button id="testerCopyPaletteBtn" type="button" class="px-2.5 py-1 rounded-lg border border-abyss-600 text-xs text-slate-200 hover:bg-abyss-800">Copy palette</button>
+          <button id="testerPastePaletteBtn" type="button" class="px-2.5 py-1 rounded-lg border border-abyss-600 text-xs text-slate-200 hover:bg-abyss-800">Paste palette</button>
+          <button id="testerClearSelectionBtn" type="button" class="px-2.5 py-1 rounded-lg border border-abyss-600 text-xs text-slate-200 hover:bg-abyss-800">Clear selection</button>
+        </div>
       </div>
 
       <div data-tester-list class="max-h-80 overflow-y-auto rounded-xl border border-abyss-700 bg-abyss-950 p-3 space-y-3">
@@ -858,6 +864,19 @@ function renderOrientationCombinationTester() {
       if (replacement) replacement.focus({ preventScroll: true });
     });
   });
+
+  const copyBtn = document.getElementById('testerCopyPaletteBtn');
+  if (copyBtn) copyBtn.onclick = () => copyOrientationPalette(state.orientationTesterSelected);
+  const pasteBtn = document.getElementById('testerPastePaletteBtn');
+  if (pasteBtn) {
+    pasteBtn.onclick = () => {
+      const palette = readOrientationPalette();
+      if (!palette) return;
+      state.orientationTesterSelected = [...new Set([...palette.primary, ...palette.secondary])];
+      renderOrientationCombinationTester();
+      document.getElementById('testerPastePaletteBtn')?.focus({ preventScroll: true });
+    };
+  }
 
   const clearBtn = document.getElementById('testerClearSelectionBtn');
   if (clearBtn) {
@@ -1808,6 +1827,45 @@ function bindEvents() {
     const textarea = document.getElementById('exportTextArea');
     if (textarea) await copyTextSafely(textarea.value);
     showToast('Copied decklist to clipboard!', 'success');
+  });
+
+  const downloadTextFile = (fileName, text) => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  const deckFileName = deck => String(deck.name || 'deck').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  [
+    ['downloadNamesTxtBtn', '_names', buildNamesDecklist],
+    ['downloadNamesByGameTxtBtn', '_names_by_game', buildNamesByGameDecklist],
+    ['downloadTransferTxtBtn', '_ecg_full', buildDeckTransferText]
+  ].forEach(([buttonId, suffix, build]) => {
+    on(buttonId, 'click', () => {
+      const deck = getActiveDeck();
+      if (deck) downloadTextFile(`${deckFileName(deck)}${suffix}.txt`, build(deck));
+    });
+  });
+  on('exportSpoilerPdfBtn', 'click', () => {
+    const deck = getActiveDeck();
+    if (!deck) return;
+    closeExport();
+    openDeckSpoiler(deck);
+  });
+  on('importDeckTxtInput', 'change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const imported = importDeckTransferText(await file.text());
+      closeExport();
+      showToast(`Imported "${imported.name}" as a new deck`, 'success');
+    } catch (error) {
+      console.error('Full deck import failed:', error);
+      showToast(`Could not import deck: ${error.message}`, 'error');
+    }
   });
 
   on('downloadJsonBtn', 'click', () => {

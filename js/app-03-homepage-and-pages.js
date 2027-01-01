@@ -653,7 +653,7 @@ function normalizeSwuRawCard(raw) {
     variantLabel: swuVariant.variantLabel,
     isHyperspace: swuVariant.isHyperspace,
     isFoil: swuVariant.isFoil,
-    label: `${setCode} #${num}`,
+    label: `${setCode} #${num}${swuVariant.isHyperspace ? ' · Hyperspace' : ''}`,
     setInfo: `Star Wars: Unlimited (${setCode} #${num})`,
     year: Number(raw.ReleaseYear || raw.releaseYear || 2024),
     imageUrl,

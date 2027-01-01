@@ -229,9 +229,9 @@ function getArchiveCardCount(deck) {
   return getArchiveCards(deck).reduce((total, card) => total + Math.max(0, Math.ceil(Number(card.quantity) || 0)), 0);
 }
 
-function computeSingleCardEntryPoints(card, format, archiveCardCount = getArchiveCardCount(getActiveDeck())) {
+function computeSingleCardEntryPoints(card, format, archiveCardCount = getArchiveCardCount(getActiveDeck()), basePointsOverride = null) {
   if (format.id === 'ouroboros') {
-    const basePoints = resolveCardPointsValue(card, format);
+    const basePoints = basePointsOverride ?? resolveCardPointsValue(card, format);
     const recordValue = resolveCardRecordValue(card);
     const count = Math.max(1, Number(archiveCardCount) || 0);
     if (basePoints <= 0 || !recordValue) return 0;
@@ -303,12 +303,12 @@ function getMainboardRecordCount(cards) {
   return records;
 }
 
-function getProjectedArchivePoints(deck, format, mainboardCards) {
+function getProjectedArchivePoints(deck, format, mainboardCards, basePointsOverride = null) {
   const otherArchiveCards = getArchiveCards(deck).filter(card => getCardZone(card) !== 'main');
   const archiveCards = [...otherArchiveCards, ...mainboardCards];
   const archiveCardCount = getArchiveCardCount({ cards: archiveCards });
   return archiveCards.reduce(
-    (total, card) => total + computeSingleCardEntryPoints(card, format, archiveCardCount),
+    (total, card) => total + computeSingleCardEntryPoints(card, format, archiveCardCount, basePointsOverride),
     0
   );
 }
@@ -335,17 +335,19 @@ function getOuroborosPointsProjections(deck, format) {
 
   const currentRecords = getMainboardRecordCount(mainboardCards);
   let proportionalPoints = 'Records not configured';
+  let onePointPoints = 'Records not configured';
   if (currentRecords !== null && currentRecords > 0) {
     const scaleFactor = Math.max(1, requiredRecords / currentRecords);
     const proportionalMainboard = mainboardCards.flatMap(card =>
       expandProjectedCardCopies(card, Math.ceil(Math.max(0, Number(card.quantity) || 0) * scaleFactor))
     );
     proportionalPoints = `${getProjectedArchivePoints(deck, format, proportionalMainboard)} / ${requiredRecords}`;
+    onePointPoints = `${getProjectedArchivePoints(deck, format, proportionalMainboard, 1)} / ${requiredRecords}`;
   } else if (currentRecords === 0) {
-    proportionalPoints = 'Cannot reach 25,200 Records';
+    proportionalPoints = onePointPoints = 'Cannot reach 25,200 Records';
   }
 
-  return { hundredCardPoints, proportionalPoints };
+  return { hundredCardPoints, proportionalPoints, onePointPoints };
 }
 
 function getCardFormatViolations(card, format, deck = getActiveDeck()) {
@@ -508,6 +510,49 @@ function setDeckOrientationRole(deck, orientationKey, role) {
   syncAllViews();
 }
 
+const STORAGE_ORIENTATION_CLIPBOARD_KEY = 'ecg_orientation_palette_clipboard';
+
+function copyOrientationPalette(primary, secondary = []) {
+  if (!primary.length && !secondary.length) {
+    showToast('There are no orientations to copy.', 'error');
+    return;
+  }
+  localStorage.setItem(STORAGE_ORIENTATION_CLIPBOARD_KEY, JSON.stringify({ primary, secondary }));
+  showToast(`Copied ${primary.length + secondary.length} orientation(s)`, 'success');
+}
+
+function readOrientationPalette() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(STORAGE_ORIENTATION_CLIPBOARD_KEY));
+  } catch (error) {
+    console.warn('The copied orientation palette could not be read:', error);
+  }
+  const palette = {
+    primary: normalizeOrientationSelectionList(saved?.primary),
+    secondary: normalizeOrientationSelectionList(saved?.secondary)
+  };
+  if (!palette.primary.length && !palette.secondary.length) {
+    showToast('Copy a palette first.', 'error');
+    return null;
+  }
+  return palette;
+}
+
+function pasteOrientationPaletteIntoDeck(deck) {
+  if (!deck || deck.isReadOnlyShared || state.sharedViewData) return;
+  const palette = readOrientationPalette();
+  if (!palette) return;
+  const all = [...new Set([...palette.primary, ...palette.secondary])];
+  // A tester palette has no roles, so keys already secondary in this deck stay secondary.
+  const secondary = new Set(palette.secondary.length ? palette.secondary : deck.secondaryOrientations || []);
+  deck.primaryOrientations = all.filter(key => !secondary.has(key));
+  deck.secondaryOrientations = all.filter(key => secondary.has(key));
+  saveAllStateToStorage();
+  syncAllViews();
+  showToast('Pasted palette into this deck', 'success');
+}
+
 function renderDeckOrientationRolesAndMetrics(deck, format) {
   const container = document.getElementById('deckOrientationMetricsPanel');
   if (!container || !deck) return;
@@ -540,6 +585,10 @@ function renderDeckOrientationRolesAndMetrics(deck, format) {
         <div>
           <h4 class="text-xs font-bold uppercase tracking-wider text-starlight-300">Deck Roles: Primary &amp; Secondary Orientations</h4>
           <p class="text-[11px] text-slate-300">User-arbitrated across any game. Does not alter underlying metron/set rules.</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="deckPaletteCopyBtn" type="button" class="px-2.5 py-1 rounded-lg border border-abyss-600 text-[11px] text-slate-200 hover:bg-abyss-800 cursor-pointer">Copy palette</button>
+          ${isReadOnly ? '' : '<button id="deckPalettePasteBtn" type="button" class="px-2.5 py-1 rounded-lg border border-abyss-600 text-[11px] text-slate-200 hover:bg-abyss-800 cursor-pointer">Paste palette</button>'}
         </div>
         ${isReadOnly ? '' : `
           <div class="flex flex-wrap items-center gap-1.5">
@@ -624,6 +673,11 @@ function renderDeckOrientationRolesAndMetrics(deck, format) {
       </div>
     </div>
   `;
+
+  const copyBtn = document.getElementById('deckPaletteCopyBtn');
+  if (copyBtn) copyBtn.onclick = () => copyOrientationPalette(selected.primary, selected.secondary);
+  const pasteBtn = document.getElementById('deckPalettePasteBtn');
+  if (pasteBtn) pasteBtn.onclick = () => pasteOrientationPaletteIntoDeck(deck);
 
   if (!isReadOnly) {
     const oriSelect = document.getElementById('deckRoleOriSelect');
@@ -1390,6 +1444,8 @@ function renderFormatSelectorAndAudit() {
       const pEl = document.getElementById('proportionalRecordsPointsLabel');
       if (hEl) hEl.textContent = projections.hundredCardPoints;
       if (pEl) pEl.textContent = projections.proportionalPoints;
+      const oEl = document.getElementById('onePointRecordsPointsLabel');
+      if (oEl) oEl.textContent = projections.onePointPoints;
     }
   }
 
@@ -1841,6 +1897,9 @@ Object.assign(window, {
   getCardFormatViolations,
   evaluateDeckAgainstFormat,
   setDeckOrientationRole,
+  copyOrientationPalette,
+  readOrientationPalette,
+  pasteOrientationPaletteIntoDeck,
   renderDeckOrientationRolesAndMetrics,
   renderFormatPointsList,
   renderFormatsStudio,

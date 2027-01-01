@@ -133,6 +133,11 @@ test('point projections price added cards as distinct at the projected archive s
   const result = vm.runInContext('getOuroborosPointsProjections(testDeck, testFormat)', app);
   assert.equal(result.hundredCardPoints, '500 / 25200');
   assert.equal(result.proportionalPoints, '420 / 25200');
+
+  app.state.recordPointConfig.cardPointValues.one = 40;
+  const expensive = vm.runInContext('getOuroborosPointsProjections(testDeck, testFormat)', app);
+  assert.notEqual(expensive.proportionalPoints, '420 / 25200');
+  assert.equal(expensive.onePointPoints, '420 / 25200');
 });
 
 test('point projections retain existing copy surcharges and non-mainboard archive cards', () => {
@@ -273,7 +278,7 @@ test('SWU feed loads searchable cards, printings, dates, and repairs old array I
   assert.equal(card.versions.find(version => version.variantGroup === 'showcase').imageUrl, 'https://cdn.swu-db.com/images/cards/SOR/253.png');
   assert.equal(app.state.decks[0].cards[0].id, card.id);
   assert.equal(app.state.bookmarkedCards[0].id, card.id);
-  assert.equal(app.cached.key, 'norm_swu_live_v17');
+  assert.equal(app.cached.key, 'norm_swu_live_v18');
   const results = await app.querySingleGameSource('SWU', app.parseUnifiedSearchQuery('g:swu leader'), 'g:swu leader', false);
   assert.equal(results[0].id, card.id);
 });
@@ -290,6 +295,82 @@ test('SWU falls back to the original API if the feed is unavailable', async () =
   const cards = await app.getCompleteSwuPool();
   assert.equal(cards[0].id, 'swu_SOR_001');
   assert.equal(cards[0].versions[0].releaseDate, '2024-03-08');
+});
+
+test('same-named Pokémon printings merge into one card and keep saved choices', async () => {
+  const app = loadApp();
+  app.testRaw = [
+    { id: 'base1-58', number: '58', name: 'Pikachu', supertype: 'Pokémon', hp: '40', set: { name: 'Base', releaseDate: '1999/01/09' }, images: { large: 'a.png' } },
+    { id: 'xy1-42', number: '42', name: 'Pikachu', supertype: 'Pokémon', hp: '60', set: { name: 'XY', releaseDate: '2014/02/05' }, images: { large: 'b.png' } }
+  ];
+  vm.runInContext('printings = testRaw.map(normalizePokemonCard); getCompletePokemonPool = async () => printings;', app);
+  const saved = JSON.parse(JSON.stringify(app.printings[1]));
+  app.state.decks = [{ cards: [{ ...saved, quantity: 2 }, { ...JSON.parse(JSON.stringify(app.printings[0])), quantity: 1 }] }];
+  app.state.preferredVersions = { 'PKM::pkm_xy1-42': app.getVersionPreferenceKey(saved.versions[0]) };
+
+  const search = query => app.querySingleGameSource('PKM', app.parseUnifiedSearchQuery(query), query, false);
+  const [card, ...others] = await search('pikachu');
+  assert.equal(others.length, 0);
+  assert.equal(card.versions.length, 2);
+  assert.equal(card.versions[card.selectedVersionIdx].faces[0].imageUrl, 'b.png');
+  assert.equal(card._searchPrintingSpecified, false);
+  assert.equal(app.state.decks[0].cards.length, 1);
+  assert.equal(app.state.decks[0].cards[0].quantity, 3);
+  assert.equal(app.state.decks[0].cards[0].id, card.id);
+
+  const [base] = await search('s:base');
+  assert.equal(base.versions[base.searchVersionIdx].faces[0].imageUrl, 'a.png');
+});
+
+test('SWU Hyperspace art is a printing of the card, not a separate card', async () => {
+  const app = loadApp();
+  app.testFeed = {
+    sets: [{ code: 'SOR', released: '2024-03-08' }],
+    cards: [{ id: 'SOR-001', set: 'SOR', n: 1, name: 'Leader', sub: 'Title', type: 'Leader', art: 'SOR/001.png' }],
+    variants: [
+      { id: 'SOR-269', number: '269', label: 'Hyperspace', base: 'SOR-001' },
+      { id: 'SOR-535', number: '535', label: 'Hyperspace Foil', base: 'SOR-001' }
+    ]
+  };
+  vm.runInContext('idbGetDataset = async () => null; idbSetDataset = () => {}; fetchWithCorsMirrorFallback = async () => testFeed;', app);
+  const cards = await app.getCompleteSwuPool();
+  assert.equal(cards.length, 1);
+  assert.deepEqual(Array.from(cards[0].versions, version => version.label), ['SOR #001', 'SOR #269 · Hyperspace']);
+});
+
+test('deck exports round-trip and names can be grouped by source game', () => {
+  const app = loadApp();
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'app-06-playtest-and-import.js'), 'utf8'), app);
+  const versions = [{ id: 'v1', setInfo: 'First', imageUrl: 'a.png' }, { id: 'v2', setInfo: 'Second', imageUrl: 'b.png' }];
+  const deck = {
+    id: 'deck_a', name: 'Mixed', cards: [
+      { id: 'mtg_1', sourceGame: 'MTG', name: 'Bolt', quantity: 3, deckZone: 'main', versions, selectedVersionIdx: 0 },
+      { id: 'pkm_1', sourceGame: 'PKM', name: 'Pikachu', quantity: 1, deckZone: 'maybeboard', versions: [] }
+    ]
+  };
+  app.state.preferredVersions = { 'MTG::bolt': 'v2' };
+  app.state.decks = [deck];
+
+  assert.equal(app.buildNamesDecklist(deck), 'Bolt');
+  assert.match(app.buildNamesByGameDecklist(deck), /^Magic.*\nBolt$/);
+
+  const text = app.buildDeckTransferText(deck);
+  app.state.preferredVersions = {};
+  const imported = app.importDeckTransferText(text);
+  assert.notEqual(imported.id, deck.id);
+  assert.deepEqual(Array.from(imported.cards, card => [card.id, card.quantity]), [['mtg_1', 3], ['pkm_1', 1]]);
+  assert.equal(app.getPreferredVersionIdx(imported.cards[0], imported), 1);
+});
+
+test('a copied orientation palette can be read back', () => {
+  const app = loadApp();
+  const store = new Map();
+  app.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  vm.runInContext('showToast = () => {};', app);
+  const [first, second] = app.ORIENTATION_CATALOG.map(entry => entry.key);
+  app.copyOrientationPalette([first], [second]);
+  const palette = app.readOrientationPalette();
+  assert.deepEqual([Array.from(palette.primary), Array.from(palette.secondary)], [[first], [second]]);
 });
 
 test('game database buttons render and toggle the selected game', () => {

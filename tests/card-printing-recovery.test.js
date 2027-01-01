@@ -175,21 +175,22 @@ test('Hearthstone rendered images fill more of the card tile', () => {
     classList: { contains: () => false, remove: () => {} }
   };
   app.fitCardImageToAlpha(img);
-  assert.ok(parseFloat(img.style.height) > 485);
-  assert.ok(parseFloat(img.style.top) < 0);
+  assert.ok(parseFloat(img.style.height) > 500);
+  assert.ok(parseFloat(img.style.top) < -30);
   assert.equal(img.dataset.alphaFit, 'true');
-  img.dataset.hearthstoneType = 'spell';
+  img.dataset.hearthstoneCrop = 'spell';
   app.fitCardImageToAlpha(img);
-  assert.equal(parseFloat(img.style.height), 525);
+  const spellHeight = parseFloat(img.style.height);
+  assert.ok(spellHeight > 525);
   img.parentElement.clientWidth = 150;
   img.parentElement.clientHeight = 210;
   app.applyAlphaFitBounds(img);
-  assert.equal(parseFloat(img.style.height), 262.5);
+  assert.equal(parseFloat(img.style.height), spellHeight / 2);
   const html = app.renderCardVisualHtml({
-    name: 'Fireball', sourceGame: 'HS', typeLine: 'Mage Spell',
+    name: 'Fireball', sourceGame: 'HS', typeLine: 'Mage Spell', rarity: 'legendary',
     versions: [{ imageUrl: img.src }]
   });
-  assert.match(html, /data-hearthstone-type="spell"/);
+  assert.match(html, /data-hearthstone-crop="spell-legendary"/);
 });
 
 test('cached image bounds continue fitting after each new tile is resized', () => {

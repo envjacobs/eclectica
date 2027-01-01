@@ -145,9 +145,6 @@ function buildCardAccessibilityBadgeHtml(card) {
 
 function getCardPreferenceKey(card) {
   if (!card) return 'CUSTOM::unknown';
-  if (card.sourceGame === 'PKM' && card.id) {
-    return `PKM::${card.id}`;
-  }
   return `${(card.sourceGame || 'CUSTOM').toUpperCase()}::${(card.name || '').trim().toLowerCase()}`;
 }
 
@@ -471,6 +468,27 @@ function buildGeneratedCardSvg(card, activeVer, includeCardArt = false) {
   `;
 }
 
+// Visible [left, top, right, bottom] fractions of hearthstonejson renders, measured per
+// card kind. The host sends no CORS header, so these cannot be probed in the browser.
+const HEARTHSTONE_CROPS = {
+  minion: [0.037, 0.084, 0.918, 0.894],
+  'minion-legendary': [0.039, 0.048, 0.934, 0.893],
+  spell: [0.061, 0.098, 0.896, 0.879],
+  'spell-legendary': [0.061, 0.088, 0.996, 0.879],
+  weapon: [0.070, 0.095, 0.936, 0.887],
+  'weapon-legendary': [0.070, 0.057, 0.936, 0.887],
+  hero: [0.070, 0.090, 0.951, 0.940],
+  location: [0.055, 0.021, 0.955, 0.888]
+};
+
+function getHearthstoneCropKey(card) {
+  const type = String(card?.typeLine || '').split('—')[0].match(/\b(spell|weapon|hero|location)\b/i)?.[1].toLowerCase() || 'minion';
+  const legendaryKey = `${type}-legendary`;
+  return String(card?.rarity || '').toLowerCase() === 'legendary' && HEARTHSTONE_CROPS[legendaryKey]
+    ? legendaryKey
+    : type;
+}
+
 const alphaFitBoundsCache = new Map();
 const observedAlphaFitHosts = new WeakSet();
 let alphaFitFallbackLogged = false;
@@ -543,14 +561,12 @@ function fitCardImageToAlpha(img) {
   }
   try {
     if (new URL(src, window.location.href).hostname === 'art.hearthstonejson.com') {
-      const crop = img.dataset.hearthstoneType === 'spell'
-        ? { x: 0.05, y: 0.09, width: 0.86, height: 0.80 }
-        : { x: 0.03, y: 0.04, width: 0.92, height: 0.86 };
+      const [left, top, right, bottom] = HEARTHSTONE_CROPS[img.dataset.hearthstoneCrop] || HEARTHSTONE_CROPS.minion;
       img._alphaFitBounds = {
-        x: img.naturalWidth * crop.x,
-        y: img.naturalHeight * crop.y,
-        width: img.naturalWidth * crop.width,
-        height: img.naturalHeight * crop.height
+        x: img.naturalWidth * left,
+        y: img.naturalHeight * top,
+        width: img.naturalWidth * (right - left),
+        height: img.naturalHeight * (bottom - top)
       };
       img.dataset.alphaFit = 'true';
       applyAlphaFitBounds(img);
@@ -772,6 +788,21 @@ function renderWarpforgeInlineText(value) {
   });
 }
 
+function getWarpforgeRulesText(card) {
+  const titleCase = value => String(value || '').replace(/^./, letter => letter.toUpperCase());
+  const expandTokens = value => String(value || '').replace(/\{([a-z0-9_-]+)\}/gi, (token, name) => titleCase(name));
+  const traitLines = (card.traitDetails || [])
+    .filter(trait => trait?.name)
+    .map(trait => {
+      const label = [titleCase(trait.name), trait.value].filter(Boolean).join(' ');
+      return trait.text ? `${label}: ${expandTokens(trait.text)}` : label;
+    });
+  const description = /^(No rules text available\.|Warhammer 40,000: Warpforge card\.)$/.test(card.rulesText || '')
+    ? ''
+    : expandTokens(card.rulesText);
+  return [...traitLines, description].filter(Boolean).join('\n') || 'No rules text available.';
+}
+
 function buildWarpforgeCardHtml(card, activeVer) {
   const artImageUrl = card.artImageUrl || activeVer?.artImageUrl || activeVer?.imageUrl || '';
   const fallbackImageUrl = card.artFallbackImageUrl || '';
@@ -888,7 +919,7 @@ function renderCardVisualHtml(card, extraClasses = '', explicitVersionIdx = null
         referrerpolicy="no-referrer"
         loading="lazy"
         data-image-game="${escapeXml(card.sourceGame || '')}"
-        ${card.sourceGame === 'HS' && /\bspell\b/i.test(card.typeLine || '') ? 'data-hearthstone-type="spell"' : ''}
+        ${card.sourceGame === 'HS' ? `data-hearthstone-crop="${getHearthstoneCropKey(card)}"` : ''}
         data-alternative-images="${escapeXml(JSON.stringify(alternativeImages))}"
         ${hearthstonePrintings.length ? `data-hearthstone-printings="${escapeXml(JSON.stringify(hearthstonePrintings))}"` : ''}
         data-fallback-image="data:image/svg+xml;charset=utf-8,${fallbackSvgEncoded}"
@@ -934,6 +965,7 @@ Object.assign(window, {
   handleWarpforgeImageError,
   WARPFORGE_CARD_LAYOUTS,
   renderWarpforgeInlineText,
+  getWarpforgeRulesText,
   buildWarpforgeCardHtml,
   renderCardVisualHtml
 });

@@ -39,7 +39,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=20270101c" />
 </head>
 <body class="bg-abyss-950 text-starlight-50 font-sans antialiased selection:bg-starlight-300/30 selection:text-starlight-100 overflow-x-hidden min-h-screen flex flex-col">
 
@@ -539,6 +539,10 @@
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-slate-300">Records filled (current game mix):</span>
                   <span id="proportionalRecordsPointsLabel" class="font-bold text-purple-200">—</span>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-slate-300">Records filled (current game mix, 1 pt each):</span>
+                  <span id="onePointRecordsPointsLabel" class="font-bold text-purple-200">—</span>
                 </div>
               </div>
             </div>
@@ -1212,6 +1216,25 @@
           <textarea id="exportTextArea" readonly rows="7" class="w-full bg-abyss-950 border border-abyss-600 rounded-xl p-3 font-mono text-xs text-starlight-50 focus:outline-none"></textarea>
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-abyss-700">
+          <button id="downloadNamesTxtBtn" type="button" class="py-2.5 px-3 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-100 text-xs font-semibold transition cursor-pointer">
+            Card Names (.txt)
+          </button>
+          <button id="downloadNamesByGameTxtBtn" type="button" class="py-2.5 px-3 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-100 text-xs font-semibold transition cursor-pointer">
+            Card Names by Source Game (.txt)
+          </button>
+          <button id="downloadTransferTxtBtn" type="button" class="py-2.5 px-3 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-300 text-xs font-semibold transition cursor-pointer">
+            Full Deck, Re-importable (.txt)
+          </button>
+          <button id="exportSpoilerPdfBtn" type="button" class="py-2.5 px-3 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-300 text-xs font-semibold transition cursor-pointer">
+            Visual Spoiler (PDF)
+          </button>
+          <label class="sm:col-span-2 flex items-center justify-center py-2.5 px-3 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-emerald-300 text-xs font-semibold transition cursor-pointer">
+            <span>Import Full Deck (.txt)</span>
+            <input id="importDeckTxtInput" type="file" accept=".txt,text/plain" class="hidden" />
+          </label>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-abyss-700">
           <button id="downloadJsonBtn" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-abyss-800 hover:bg-abyss-700 border border-abyss-600 text-starlight-100 text-xs font-semibold transition cursor-pointer">
             <span>Export Active Slot (.json)</span>
@@ -1246,6 +1269,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <script type="module" src="./js/bootstrap.js?v=20261231e"></script>
+  <script type="module" src="./js/bootstrap.js?v=20270101c"></script>
 </body>
 </html>
