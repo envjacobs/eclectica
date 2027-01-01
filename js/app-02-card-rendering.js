@@ -481,6 +481,37 @@ const HEARTHSTONE_CROPS = {
   location: [0.055, 0.021, 0.955, 0.888]
 };
 
+// Same measurements for the Blizzard-hosted fallback images, which are padded
+// differently at each of the two widths that host serves and also lack CORS.
+const HEARTHSTONE_BLIZZARD_CROPS = {
+  404: {
+    minion: [0.040, 0.061, 0.886, 0.918],
+    'minion-legendary': [0.040, 0.022, 0.906, 0.918],
+    spell: [0.057, 0.073, 0.869, 0.905],
+    'spell-legendary': [0.062, 0.066, 0.963, 0.905],
+    weapon: [0.040, 0.073, 0.906, 0.910],
+    'weapon-legendary': [0.069, 0.032, 0.906, 0.910],
+    hero: [0.025, 0, 0.975, 1],
+    location: [0.025, 0, 0.975, 1]
+  },
+  375: {
+    minion: [0, 0.050, 0.920, 0.986],
+    'minion-legendary': [0, 0.023, 0.936, 0.986],
+    spell: [0.024, 0.069, 0.896, 0.977],
+    'spell-legendary': [0.024, 0.069, 1, 0.977],
+    hero: [0.016, 0, 0.965, 1]
+  }
+};
+
+function getHearthstoneCrop(hostname, width, key) {
+  let crops = null;
+  if (hostname === 'art.hearthstonejson.com') crops = HEARTHSTONE_CROPS;
+  if (hostname === 'd15f34w2p8l1cc.cloudfront.net') {
+    crops = { ...HEARTHSTONE_BLIZZARD_CROPS[404], ...(width === 375 && HEARTHSTONE_BLIZZARD_CROPS[375]) };
+  }
+  return crops && (crops[key] || crops.minion);
+}
+
 function getHearthstoneCropKey(card) {
   const type = String(card?.typeLine || '').split('—')[0].match(/\b(spell|weapon|hero|location)\b/i)?.[1].toLowerCase() || 'minion';
   const legendaryKey = `${type}-legendary`;
@@ -560,8 +591,9 @@ function fitCardImageToAlpha(img) {
     return;
   }
   try {
-    if (new URL(src, window.location.href).hostname === 'art.hearthstonejson.com') {
-      const [left, top, right, bottom] = HEARTHSTONE_CROPS[img.dataset.hearthstoneCrop] || HEARTHSTONE_CROPS.minion;
+    const crop = getHearthstoneCrop(new URL(src, window.location.href).hostname, img.naturalWidth, img.dataset.hearthstoneCrop);
+    if (crop) {
+      const [left, top, right, bottom] = crop;
       img._alphaFitBounds = {
         x: img.naturalWidth * left,
         y: img.naturalHeight * top,

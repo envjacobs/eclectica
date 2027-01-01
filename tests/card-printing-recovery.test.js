@@ -191,6 +191,16 @@ test('Hearthstone rendered images fill more of the card tile', () => {
     versions: [{ imageUrl: img.src }]
   });
   assert.match(html, /data-hearthstone-crop="spell-legendary"/);
+  // The Blizzard fallback image must be cropped too, without a CORS probe.
+  img.src = `https://d15f34w2p8l1cc.cloudfront.net/hearthstone/${'a'.repeat(64)}.png`;
+  for (const [width, height] of [[404, 558], [375, 518]]) {
+    img.naturalWidth = width;
+    img.naturalHeight = height;
+    img.style = {};
+    app.fitCardImageToAlpha(img);
+    assert.ok(parseFloat(img.style.height) > 228);
+    assert.ok(parseFloat(img.style.top) < -10);
+  }
 });
 
 test('cached image bounds continue fitting after each new tile is resized', () => {
